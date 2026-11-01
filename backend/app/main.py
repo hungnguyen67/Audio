@@ -25,6 +25,7 @@ from app.core.logging import configure_console_encoding
 from app.repositories.database import get_connection
 from app.services.chapter_import import ChapterNotFound, fetch_chapter_from_url
 from app.services.epub_import import import_epub
+from app.services.mp4 import has_video_track
 from app.services.tts_service import (
     EDGE_TTS_RECEIVE_TIMEOUT_SECONDS,
     TTS_CONCURRENCY,
@@ -1420,12 +1421,20 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 raise ValueError("Dữ liệu video không hợp lệ.")
 
             media_url = str(payload.get("videoUrl", "")).strip()
+            additional_media_urls = payload.get("videoUrls", [])
+            if not isinstance(additional_media_urls, list):
+                raise ValueError("Danh sách luồng video không hợp lệ.")
+            media_urls = list(dict.fromkeys(
+                url.strip()
+                for url in [media_url, *additional_media_urls]
+                if isinstance(url, str) and url.strip()
+            ))[:8]
             aweme_id = str(payload.get("awemeId", "")).strip()[:128]
             title = str(payload.get("title", "")).strip()[:1000]
             author = str(payload.get("author", "")).strip()[:255]
             cover_url = str(payload.get("cover", "")).strip()[:2048]
             duration = int(payload.get("duration", 0) or 0)
-            if not title or not media_url:
+            if not title or not media_urls:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Thiếu thông tin video cần lưu."})
                 return
             if duration < 1:
@@ -1440,7 +1449,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     {"message": "Chỉ hỗ trợ lưu video có thời lượng tối đa 20 phút."},
                 )
                 return
-            if not is_allowed_douyin_media_url(media_url):
+            media_urls = [url for url in media_urls if is_allowed_douyin_media_url(url)]
+            if not media_urls:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Nguồn video không hợp lệ."})
                 return
 
@@ -1460,51 +1470,70 @@ class AudioHandler(SimpleHTTPRequestHandler):
             maximum_size_mb = maximum_size // (1024 * 1024)
             size_limit_message = f"Video vượt quá giới hạn lưu hiện tại: {maximum_size_mb} MB."
 
-            request = Request(
-                media_url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
-                    "Referer": "https://www.douyin.com/",
-                },
-            )
             opener = build_opener(DouyinMediaRedirectHandler())
-            with opener.open(request, timeout=60) as response:
-                if not is_allowed_douyin_media_url(response.geturl()):
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Nguồn chuyển hướng video không hợp lệ."})
-                    return
-                content_type = response.headers.get_content_type().lower()
-                content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > maximum_size:
-                    self.send_json(
-                        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-                        {"message": size_limit_message},
+            media_data = None
+            last_download_error = None
+            saw_oversized_video = False
+            saw_unsupported_media = False
+            for candidate_url in media_urls:
+                try:
+                    candidate_oversized = False
+                    request = Request(
+                        candidate_url,
+                        headers={
+                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+                            "Referer": "https://www.douyin.com/",
+                        },
                     )
-                    return
+                    with opener.open(request, timeout=60) as response:
+                        if not is_allowed_douyin_media_url(response.geturl()):
+                            last_download_error = "Nguồn chuyển hướng video không hợp lệ."
+                            continue
+                        content_type = response.headers.get_content_type().lower()
+                        content_length = response.headers.get("Content-Length")
+                        if content_length and int(content_length) > maximum_size:
+                            saw_oversized_video = True
+                            continue
 
-                chunks = []
-                total_size = 0
-                while True:
-                    chunk = response.read(min(65536, maximum_size - total_size + 1))
-                    if not chunk:
-                        break
-                    total_size += len(chunk)
-                    if total_size > maximum_size:
-                        self.send_json(
-                            HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
-                            {"message": size_limit_message},
-                        )
-                        return
-                    chunks.append(chunk)
+                        chunks = []
+                        total_size = 0
+                        while True:
+                            chunk = response.read(min(65536, maximum_size - total_size + 1))
+                            if not chunk:
+                                break
+                            total_size += len(chunk)
+                            if total_size > maximum_size:
+                                candidate_oversized = True
+                                saw_oversized_video = True
+                                break
+                            chunks.append(chunk)
 
-            media_data = b"".join(chunks)
-            is_mp4 = content_type in ("video/mp4", "application/mp4") or (
-                len(media_data) >= 8 and media_data[4:8] == b"ftyp"
-            )
-            if not is_mp4:
-                self.send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"message": "Nguồn tải về không phải video MP4."})
-                return
-            if not media_data:
-                self.send_json(HTTPStatus.BAD_GATEWAY, {"message": "Nguồn video trả về tệp rỗng."})
+                    if candidate_oversized:
+                        continue
+
+                    candidate_data = b"".join(chunks)
+                    is_mp4 = content_type in ("video/mp4", "application/mp4") or (
+                        len(candidate_data) >= 8 and candidate_data[4:8] == b"ftyp"
+                    )
+                    if not is_mp4 or not candidate_data or not has_video_track(candidate_data):
+                        saw_unsupported_media = True
+                        continue
+                    media_data = candidate_data
+                    break
+                except (OSError, ValueError) as error:
+                    last_download_error = str(error)
+
+            if media_data is None:
+                if saw_unsupported_media:
+                    self.send_json(
+                        HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                        {"message": "Không tìm thấy luồng MP4 có hình ảnh; các luồng tải về chỉ có âm thanh hoặc không hợp lệ."},
+                    )
+                elif saw_oversized_video:
+                    self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"message": size_limit_message})
+                else:
+                    message = f"Không tải được video từ nguồn: {last_download_error}" if last_download_error else "Nguồn video trả về tệp rỗng."
+                    self.send_json(HTTPStatus.BAD_GATEWAY, {"message": message})
                 return
 
             video_id = uuid.uuid4().hex
@@ -1870,8 +1899,7 @@ def recover_interrupted_audio_jobs():
             "SET status = 'error', "
             "error_message = COALESCE(error_message, %s), "
             f"updated_at = DATE_SUB(NOW(), INTERVAL {AUTO_AUDIO_RETRY_MINUTES + 1} MINUTE) "
-            "WHERE status = 'generating' "
-            f"AND updated_at < NOW() - INTERVAL {AUTO_AUDIO_GENERATING_LEASE_MINUTES} MINUTE",
+            "WHERE status = 'generating'",
             ("Backend restarted before audio generation finished.",),
         )
         recovered_count = cursor.rowcount

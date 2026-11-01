@@ -109,6 +109,7 @@ export function useDouyinDownloader() {
           cover: data.cover || '',
           duration,
           videoUrl,
+          videoUrls: data.video_urls?.length ? data.video_urls : [videoUrl],
         });
         savedVideos.push(saved);
         updateVideos((current) => [saved, ...current.filter((video) => video.id !== saved.id)]);

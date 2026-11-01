@@ -77,7 +77,8 @@ export async function extractDouyinVideo(rawInput) {
       }
 
       if (
-        (ct.includes('video/') || url.includes('.mp4') || (url.includes('video/tos/') && !url.includes('media-audio'))) &&
+        (ct.includes('video/') || url.includes('.mp4') || url.includes('video/tos/')) &&
+        !url.includes('media-audio') &&
         !url.includes('uuu_265.mp4')
       ) {
         mediaUrls.push(url);
@@ -118,6 +119,7 @@ export async function extractDouyinVideo(rawInput) {
         stats: { likes: 0, comments: 0, shares: 0, collects: 0 },
         cover: null,
         direct_video_url: mediaUrls[0] || pageInfo.src,
+        video_urls: [...new Set([...mediaUrls, pageInfo.src].filter(Boolean))],
         bitrates: (mediaUrls.length ? mediaUrls : [pageInfo.src]).map((u, idx) => ({
           gear_name: `Tùy chọn ${idx + 1}`,
           quality_type: idx,
@@ -151,6 +153,11 @@ export async function extractDouyinVideo(rawInput) {
                     bitRates[0]?.url ||
                     playAddrList[0] ||
                     mediaUrls[0];
+    const videoUrls = [...new Set([
+      ...bitRates.map(b => b.url),
+      ...playAddrList,
+      ...mediaUrls
+    ].filter(Boolean))];
 
     const result = {
       aweme_id: awemeDetail.aweme_id,
@@ -173,6 +180,7 @@ export async function extractDouyinVideo(rawInput) {
       cover: video.origin_cover?.url_list?.[0] || video.cover?.url_list?.[0] || '',
       dynamic_cover: video.dynamic_cover?.url_list?.[0] || '',
       direct_video_url: bestUrl,
+      video_urls: videoUrls,
       bitrates: bitRates.length > 0 ? bitRates : [{ gear_name: 'HD Quality', url: bestUrl }],
       music: music.title || music.play_url?.url_list?.[0] ? {
         title: music.title || 'Nhạc nền',
