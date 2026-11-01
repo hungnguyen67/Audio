@@ -4,7 +4,7 @@ import { ModalFooter } from "../../components/ModalChrome";
 export function getSaveLabel({ saving, pending }) {
   const count = pending.chapters.length;
   if (saving) return "Đang lưu...";
-  if (pending.fromTxt) return `Lưu ${count} tập`;
+  if (pending.fromTxt || pending.fromEpub) return `Lưu ${count} tập`;
   if (pending.mergedFrom) return count === 1 ? "Lưu 1 tập đã gộp" : `Lưu ${count} tập đã gộp`;
   return count ? `Lưu ${count} chương` : "Lưu";
 }

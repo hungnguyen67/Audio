@@ -41,13 +41,11 @@ export function useSaveChapters(editor) {
     const isMergedEpisode = pending.mergedFrom > 0 && pending.chapters.length === 1;
     const items = pending.chapters.map((chapter) => ({
       number: chapter.chapterNumber,
-      title: pending.fromTxt
+      title: pending.fromTxt || pending.fromEpub
         ? `Tập ${chapter.chapterNumber}`
-        : pending.fromEpub
+        : isMergedEpisode
           ? chapter.title || `Chương ${chapter.chapterNumber}`
-          : isMergedEpisode
-            ? chapter.title || `Chương ${chapter.chapterNumber}`
-            : `Chương ${chapter.chapterNumber}`,
+          : `Chương ${chapter.chapterNumber}`,
       content: pending.chapters.length === 1 && form.content.trim()
         ? form.content.trim()
         : chapter.content,
@@ -68,7 +66,7 @@ export function useSaveChapters(editor) {
           );
     }
 
-    const label = pending.fromTxt || pending.mergedFrom ? "tập" : "chương";
+    const label = pending.fromTxt || pending.fromEpub || pending.mergedFrom ? "tập" : "chương";
     const existing = new Set((story?.chapters || []).map((chapter) => chapter.number));
     const itemsToSave = items.filter((item) => !existing.has(item.number));
     let saved = 0;
@@ -145,7 +143,7 @@ export function useSaveChapters(editor) {
 
       await dispatch(fetchStories());
       const skippedMessage = skipped ? ` Bỏ qua ${skipped} ${label} trùng số.` : "";
-      const mergedNote = pending.fromTxt
+      const mergedNote = pending.fromTxt || pending.fromEpub
         ? ` (chia theo ký tự, khoảng ${EPISODE_TARGET_MINUTES} phút/tập)`
         : pending.mergedFrom
           ? ` (gộp từ ${pending.mergedFrom} chương nguồn)`
@@ -154,10 +152,8 @@ export function useSaveChapters(editor) {
         type: "SAVE_SUCCESS",
         status: `Đã lưu ${saved} ${label} thành công.${skippedMessage}${mergedNote}`,
       });
-      const successMessage = pending.fromTxt
+      const successMessage = pending.fromTxt || pending.fromEpub
         ? `${saved} tập được chia theo ký tự, khoảng ${EPISODE_TARGET_MINUTES} phút/tập.${skippedMessage}`
-        : pending.fromEpub
-          ? `${saved} chương đã nhập từ EPUB.${skippedMessage}`
         : pending.mergedFrom
           ? `${saved} tập gộp từ ${pending.mergedFrom} chương nguồn đã được thêm vào truyện.${skippedMessage}`
           : `${saved} chương đã được thêm vào truyện.${skippedMessage}`;

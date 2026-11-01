@@ -1,5 +1,10 @@
 import { chaptersApi } from "../../api/chapters";
 import { useEditorContext } from "../chapter-editor/EditorContext";
+import {
+  EPISODE_TARGET_MINUTES,
+  ESTIMATED_CHARACTERS_PER_MINUTE,
+  splitTextIntoEpisodes,
+} from "../../lib/textChapters";
 
 export function useEpubImport() {
   const { state, dispatch } = useEditorContext();
@@ -21,14 +26,14 @@ export function useEpubImport() {
       if (!Array.isArray(result.chapters) || !result.chapters.length) {
         throw new Error("EPUB không có chương để nhập.");
       }
-      const chapters = result.chapters.map((chapter, index) => ({
-        ...chapter,
-        chapterNumber: index + 1,
-        title: chapter.title?.trim() || `Chương ${index + 1}`,
-      }));
+      const sourceChapters = result.chapters.map((chapter) => chapter.content).filter(Boolean);
+      const text = sourceChapters.join("\n\n");
+      const episodes = splitTextIntoEpisodes(text);
+      if (!episodes.length) throw new Error("EPUB không có nội dung để chia tập.");
+      const characterCount = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().length;
       dispatch({
         type: "IMPORT_FINISH",
-        pending: { chapters, mergedFrom: 0, fromEpub: true },
+        pending: { chapters: episodes, mergedFrom: 0, fromEpub: true },
         patch: {
           story:
             !state.storyId && !state.form.story.trim()
@@ -36,7 +41,7 @@ export function useEpubImport() {
               : state.form.story,
           content: "",
         },
-        message: `Đã đọc ${chapters.length} chương từ EPUB theo thứ tự mục lục. Kiểm tra rồi bấm Lưu.`,
+        message: `Đã đọc ${sourceChapters.length} chương từ EPUB (${characterCount.toLocaleString("vi-VN")} ký tự) và chia thành ${episodes.length} tập, khoảng ${EPISODE_TARGET_MINUTES} phút/tập (ước tính ${ESTIMATED_CHARACTERS_PER_MINUTE} ký tự/phút). Kiểm tra rồi bấm Lưu.`,
       });
     } catch (error) {
       fail(`Không thể đọc tệp EPUB: ${error.message}`);

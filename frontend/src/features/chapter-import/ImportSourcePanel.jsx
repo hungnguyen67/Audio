@@ -20,7 +20,8 @@ export function ImportSourcePanel() {
         <div className="chapter-import-heading-actions">
           {imported && (
             <span className="chapter-import-count" role="status">
-              {state.pending.chapters.length} chương đã đọc
+              {state.pending.chapters.length}{" "}
+              {state.pending.fromEpub || state.pending.fromTxt ? "tập" : "chương"} đã đọc
             </span>
           )}
           <div className="chapter-import-tabs" role="tablist" aria-label="Nguồn nhập">
