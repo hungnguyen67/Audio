@@ -23,10 +23,17 @@ export function parseSourceUrl(raw) {
   const unsafe =
     url.protocol !== "https:" || (url.port && url.port !== "443") || url.username || url.password;
   if (!source || unsafe) return { ok: false, error: UNSUPPORTED_URL };
+  const chapterNumber = Number(
+    url.pathname.match(/\/chuong-(\d+)\/?$/i)?.[1] || url.searchParams.get("chapter"),
+  );
+  if (!Number.isSafeInteger(chapterNumber) || chapterNumber < 1) {
+    return { ok: false, error: "Số chương trong link phải là số nguyên dương hợp lệ." };
+  }
 
   return {
     ok: true,
     source,
+    chapterNumber,
     urlForChapter: (chapterNumber) => source.buildUrl(url, chapterNumber),
   };
 }

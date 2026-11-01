@@ -8,7 +8,10 @@ export function ImportSourcePanel() {
   const { state, busy } = useEditorContext();
   const [source, setSource] = useState("file");
   const imported =
-    state.pending.fromEpub || state.pending.fromTxt || state.pending.chapters.length > 0;
+    state.pending.fromEpub ||
+    state.pending.fromTxt ||
+    state.pending.fromUrl ||
+    state.pending.chapters.length > 0;
 
   return (
     <section className="chapter-import-panel" aria-label="Nhập chương">
@@ -21,7 +24,10 @@ export function ImportSourcePanel() {
           {imported && (
             <span className="chapter-import-count" role="status">
               {state.pending.chapters.length}{" "}
-              {state.pending.fromEpub || state.pending.fromTxt ? "tập" : "chương"} đã đọc
+              {state.pending.fromEpub || state.pending.fromTxt || state.pending.fromUrl
+                ? "tập"
+                : "chương"}{" "}
+              đã đọc
             </span>
           )}
           <div className="chapter-import-tabs" role="tablist" aria-label="Nguồn nhập">

@@ -23,7 +23,7 @@ from edge_tts.exceptions import NoAudioReceived
 from app.core.config import EDGE_VOICES, FRONTEND_ROOT, VOICE
 from app.core.logging import configure_console_encoding
 from app.repositories.database import get_connection
-from app.services.chapter_import import fetch_chapter_from_url
+from app.services.chapter_import import ChapterNotFound, fetch_chapter_from_url
 from app.services.epub_import import import_epub
 from app.services.tts_service import (
     EDGE_TTS_RECEIVE_TIMEOUT_SECONDS,
@@ -318,6 +318,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
             url = str(payload.get("url", "")).strip()
             chapter = fetch_chapter_from_url(url)
             self.send_json(HTTPStatus.OK, chapter)
+        except ChapterNotFound as error:
+            self.send_json(HTTPStatus.NOT_FOUND, {"message": str(error)})
         except (ValueError, TypeError) as error:
             self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
         except UnicodeDecodeError:

@@ -2280,7 +2280,12 @@
   }
 
   .chapter-import-content .admin-import-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+  }
+
+  .chapter-import-content .admin-import-url .form-label {
+    margin-bottom: 4px;
   }
 
   .chapter-import-content .admin-import-controls > .form-group {

@@ -16,6 +16,10 @@ CHAPTER_PAGE_USER_AGENT = (
 )
 
 
+class ChapterNotFound(RuntimeError):
+    pass
+
+
 class ChapterPageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -155,6 +159,8 @@ def fetch_chapter_from_url(url):
                 raise RuntimeError("Trang chương quá lớn, không thể nhập an toàn.")
             encoding = response.headers.get_content_charset() or "utf-8"
     except HTTPError as error:
+        if error.code in (HTTPStatus.NOT_FOUND, HTTPStatus.GONE):
+            raise ChapterNotFound(f"Đã hết chương tại chương {chapter_number}.") from error
         raise RuntimeError(f"Không tải được trang nguồn: HTTP {error.code}.") from error
     except URLError as error:
         raise RuntimeError(f"Không kết nối được trang nguồn: {error.reason}.") from error

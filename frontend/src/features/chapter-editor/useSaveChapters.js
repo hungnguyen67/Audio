@@ -41,7 +41,7 @@ export function useSaveChapters(editor) {
     const isMergedEpisode = pending.mergedFrom > 0 && pending.chapters.length === 1;
     const items = pending.chapters.map((chapter) => ({
       number: chapter.chapterNumber,
-      title: pending.fromTxt || pending.fromEpub
+      title: pending.fromTxt || pending.fromEpub || pending.fromUrl
         ? `Tập ${chapter.chapterNumber}`
         : isMergedEpisode
           ? chapter.title || `Chương ${chapter.chapterNumber}`
@@ -66,7 +66,10 @@ export function useSaveChapters(editor) {
           );
     }
 
-    const label = pending.fromTxt || pending.fromEpub || pending.mergedFrom ? "tập" : "chương";
+    const label =
+      pending.fromTxt || pending.fromEpub || pending.fromUrl || pending.mergedFrom
+        ? "tập"
+        : "chương";
     const existing = new Set((story?.chapters || []).map((chapter) => chapter.number));
     const itemsToSave = items.filter((item) => !existing.has(item.number));
     let saved = 0;
@@ -143,7 +146,7 @@ export function useSaveChapters(editor) {
 
       await dispatch(fetchStories());
       const skippedMessage = skipped ? ` Bỏ qua ${skipped} ${label} trùng số.` : "";
-      const mergedNote = pending.fromTxt || pending.fromEpub
+      const mergedNote = pending.fromTxt || pending.fromEpub || pending.fromUrl
         ? ` (chia theo ký tự, khoảng ${EPISODE_TARGET_MINUTES} phút/tập)`
         : pending.mergedFrom
           ? ` (gộp từ ${pending.mergedFrom} chương nguồn)`
@@ -152,7 +155,7 @@ export function useSaveChapters(editor) {
         type: "SAVE_SUCCESS",
         status: `Đã lưu ${saved} ${label} thành công.${skippedMessage}${mergedNote}`,
       });
-      const successMessage = pending.fromTxt || pending.fromEpub
+      const successMessage = pending.fromTxt || pending.fromEpub || pending.fromUrl
         ? `${saved} tập được chia theo ký tự, khoảng ${EPISODE_TARGET_MINUTES} phút/tập.${skippedMessage}`
         : pending.mergedFrom
           ? `${saved} tập gộp từ ${pending.mergedFrom} chương nguồn đã được thêm vào truyện.${skippedMessage}`
