@@ -21,7 +21,7 @@ export function EditorFooter({ onSubmit }) {
       primaryLabel={getSaveLabel({ saving, pending })}
       onPrimary={onSubmit}
       primaryDisabled={busy}
-      buttonsAlign="left"
+      statusOnLeft
       primaryFirst
       status={importStatus}
       liveStatus={status}

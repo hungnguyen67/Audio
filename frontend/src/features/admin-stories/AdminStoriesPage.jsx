@@ -42,10 +42,15 @@ export function AdminStoriesPage() {
           <div>
             <h1 className="hero-title">Kho truyện audio</h1>
             <p className="hero-sub">
-              Đang có {stories.length} truyện. Mở truyện để quản lý các tập hoặc tạo truyện mới.
+              Đang có {stories.length} truyện. Mở truyện để quản lý các tập hoặc
+              tạo truyện mới.
             </p>
           </div>
-          <button className="btn btn-dark" onClick={editor.actions.openNew}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={editor.actions.openNew}
+          >
             Tạo truyện
           </button>
         </div>

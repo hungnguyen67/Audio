@@ -58,11 +58,4 @@ export const douyinApi = {
   }),
 
   savedMediaUrl: (id) => `${LIBRARY_BASE}/${id}/media`,
-
-  proxyUrl(mediaUrl, opts = {}) {
-    const params = new URLSearchParams({ url: mediaUrl });
-    if (opts.download) params.set('download', '1');
-    if (opts.filename) params.set('filename', opts.filename);
-    return `${DOUYIN_BASE}/proxy-stream?${params.toString()}`;
-  },
 };

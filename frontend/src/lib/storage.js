@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   playbackRate: "audio-playback-rate",
   volume: "audio-volume",
   importUrl: "audio-story:lastChapterImportUrl",
+  darkMode: "audio-dark-mode",
 };
 
 // Giữ nguyên định dạng cũ trong localStorage (chuỗi thô) để không mất cài đặt của người dùng.

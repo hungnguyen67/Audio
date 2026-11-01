@@ -90,12 +90,12 @@ export function ExistingChapters() {
   };
 
   return (
-    <div className="mt-0 flex h-full min-h-0 flex-col border-l border-slate-200 pl-5 max-[860px]:border-l-0 max-[860px]:border-t max-[860px]:px-0 max-[860px]:pt-3.5">
+    <div className="existing-chapters-panel mt-0 flex h-full min-h-0 flex-col border-l border-slate-200 pl-5 max-[860px]:border-l-0 max-[860px]:border-t max-[860px]:px-0 max-[860px]:pt-3.5">
       <div className="mb-2 flex items-center justify-between gap-3 pb-0.5 text-xs font-bold uppercase tracking-wider text-slate-600">
         <span>Các chương hiện có</span>
         <button
           type="button"
-          className="h-[30px] shrink-0 cursor-pointer rounded-[7px] border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 [font-family:inherit] transition-colors hover:not-disabled:border-slate-300 hover:not-disabled:bg-slate-50 hover:not-disabled:text-slate-900 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
+          className="existing-chapters-delete h-[30px] shrink-0 cursor-pointer rounded-[7px] border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 [font-family:inherit] transition-colors hover:not-disabled:border-slate-300 hover:not-disabled:bg-slate-50 hover:not-disabled:text-slate-900 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
           onClick={() => setConfirmOpen(true)}
           disabled={deleting || !state.checkedIds.length}
         >
@@ -123,16 +123,9 @@ export function ExistingChapters() {
               className="size-4 shrink-0 cursor-pointer rounded border border-slate-300 accent-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-55"
               onPointerDown={(event) => {
                 if (event.button !== 0 || deleting) return;
-                event.preventDefault();
-                const shouldSelect = !checked.has(chapter.id);
-                dragSelection.current = shouldSelect;
-                setChecked(chapter.id, shouldSelect);
+                dragSelection.current = !checked.has(chapter.id);
               }}
-              onClick={(event) => {
-                event.preventDefault();
-                if (event.detail === 0)
-                  editorDispatch({ type: "TOGGLE_CHECK", id: chapter.id }); // bàn phím
-              }}
+              onChange={(event) => setChecked(chapter.id, event.target.checked)}
             />
             <span className="w-6 shrink-0 text-xs tabular-nums text-slate-400">
               {String(chapter.number).padStart(2, "0")}

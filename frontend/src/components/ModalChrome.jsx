@@ -32,26 +32,26 @@ export function ModalFooter({
   onSecondary,
   secondaryDisabled = false,
   secondaryButtonRef,
-  buttonsAlign = "right",
+  statusOnLeft = false,
   primaryFirst = false,
   status,
   liveStatus,
 }) {
-  const alignButtonsLeft = buttonsAlign === "left";
-
   return (
     <footer className="form-footer">
-      <div className="flex w-full min-w-0 items-center gap-3">
+      <div
+        className="flex w-full min-w-0 items-center gap-3"
+      >
         {status && (
           <div
-            className={`min-w-0 flex-1 text-right text-xs text-slate-500 ${alignButtonsLeft ? "order-2" : ""}`}
+            className={`min-w-0 flex-1 text-slate-500 ${statusOnLeft ? "order-2 text-left text-[11px] leading-4" : "text-right text-xs"}`}
             aria-live="polite"
           >
             {status}
           </div>
         )}
         <div
-          className={`form-footer-buttons ${alignButtonsLeft ? "order-1" : "!ml-auto"} ${primaryFirst ? "flex-row-reverse" : ""}`}
+          className={`form-footer-buttons ${statusOnLeft ? "order-1" : "!ml-auto"} ${primaryFirst ? "flex-row-reverse" : ""}`}
         >
           <button
             ref={secondaryButtonRef}

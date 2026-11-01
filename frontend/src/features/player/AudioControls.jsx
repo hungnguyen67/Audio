@@ -103,7 +103,7 @@ export function AudioControls() {
             type="range"
             min={sliderMin}
             max={sliderMax || 0}
-            step="0.1"
+            step="any"
             value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
             style={{
               "--range-progress": `${seekProgress}%`,

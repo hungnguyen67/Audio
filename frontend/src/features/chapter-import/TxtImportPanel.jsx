@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Upload } from "lucide-react";
 import {
   EPISODE_CHARACTER_LIMIT,

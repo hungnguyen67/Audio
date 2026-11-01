@@ -41,7 +41,7 @@ export function Sidebar() {
         </NavLink>
         <NavLink className={navClass} to="/douyin">
           <Download size={16} />
-          <span>Tải Douyin</span>
+          <span>Thư viện video</span>
         </NavLink>
       </nav>
     </aside>
