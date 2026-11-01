@@ -3,6 +3,10 @@ export const ESTIMATED_CHARACTERS_PER_MINUTE = 900;
 export const EPISODE_CHARACTER_LIMIT =
   EPISODE_TARGET_MINUTES * ESTIMATED_CHARACTERS_PER_MINUTE;
 
+export function formatChapterRangeTitle(from, to) {
+  return `Chương ${from} - Chương ${to}`;
+}
+
 function findEpisodeBoundary(text, limit) {
   const preferredMinimum = Math.floor(limit * 0.7);
   const paragraphBoundary = text.lastIndexOf("\n\n", limit);

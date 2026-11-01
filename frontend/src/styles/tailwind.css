@@ -2531,12 +2531,6 @@
   }
 
   /* â”€â”€ Douyin Downloader â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  .dy-page-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 20px;
-    align-items: start;
-  }
   /* Loading card */
   .dy-loading-card {
     margin-top: 16px;
@@ -2889,12 +2883,6 @@
     font-weight: 600;
   }
 
-  .dy-paste-actions {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
   .dy-save-progress {
     height: 4px;
     overflow: hidden;
@@ -2929,14 +2917,15 @@
     display: grid;
     place-items: center;
     padding: 24px;
-    background: rgba(15, 23, 42, 0.72);
+    background: rgb(0 0 0 / 0.72);
   }
 
   .dy-viewer {
     overflow: hidden;
     width: min(920px, 100%);
-    background: #0f172a;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 12px;
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
   }
@@ -2947,7 +2936,7 @@
     justify-content: space-between;
     gap: 14px;
     padding: 12px 16px;
-    color: #fff;
+    color: var(--text);
   }
 
   .dy-viewer-header > div {
@@ -2968,7 +2957,7 @@
   }
 
   .dy-viewer-header span {
-    color: #cbd5e1;
+    color: var(--text-muted);
     font-size: 11px;
   }
 
@@ -2978,7 +2967,7 @@
     height: 32px;
     flex: 0 0 32px;
     place-items: center;
-    color: #fff;
+    color: var(--text);
     background: transparent;
     border: 0;
     border-radius: 6px;
@@ -2986,7 +2975,7 @@
   }
 
   .dy-viewer-close:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--surface-2);
   }
 
   .dy-viewer-video {
