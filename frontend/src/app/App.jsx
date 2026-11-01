@@ -12,7 +12,7 @@ export function App() {
     <PlayerProvider>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to="/admin" replace />} />
+          <Route index element={<Navigate to="/library" replace />} />
           <Route path="admin" element={<AdminStoriesPage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="story/:storyId" element={<StoryPage />} />
