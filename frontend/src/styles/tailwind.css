@@ -2831,14 +2831,14 @@
 
   .dy-checkbox {
     display: inline-grid;
-    width: 18px;
-    height: 18px;
-    flex: 0 0 18px;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
     place-items: center;
     color: #fff;
     background: #fff;
     border: 1px solid #cbd5e1;
-    border-radius: 5px;
+    border-radius: 4px;
   }
 
   .dy-checkbox.is-checked {
