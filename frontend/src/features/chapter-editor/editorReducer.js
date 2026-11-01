@@ -1,5 +1,5 @@
 const emptyForm = { story: "", content: "" };
-const emptyPending = { chapters: [], mergedFrom: 0, fromTxt: false };
+const emptyPending = { chapters: [], mergedFrom: 0, fromTxt: false, fromEpub: false };
 
 export const initialEditorState = {
   open: false,

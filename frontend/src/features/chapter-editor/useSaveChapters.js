@@ -43,9 +43,11 @@ export function useSaveChapters(editor) {
       number: chapter.chapterNumber,
       title: pending.fromTxt
         ? `Tập ${chapter.chapterNumber}`
-        : isMergedEpisode
+        : pending.fromEpub
           ? chapter.title || `Chương ${chapter.chapterNumber}`
-          : `Chương ${chapter.chapterNumber}`,
+          : isMergedEpisode
+            ? chapter.title || `Chương ${chapter.chapterNumber}`
+            : `Chương ${chapter.chapterNumber}`,
       content: pending.chapters.length === 1 && form.content.trim()
         ? form.content.trim()
         : chapter.content,
@@ -154,6 +156,8 @@ export function useSaveChapters(editor) {
       });
       const successMessage = pending.fromTxt
         ? `${saved} tập được chia theo ký tự, khoảng ${EPISODE_TARGET_MINUTES} phút/tập.${skippedMessage}`
+        : pending.fromEpub
+          ? `${saved} chương đã nhập từ EPUB.${skippedMessage}`
         : pending.mergedFrom
           ? `${saved} tập gộp từ ${pending.mergedFrom} chương nguồn đã được thêm vào truyện.${skippedMessage}`
           : `${saved} chương đã được thêm vào truyện.${skippedMessage}`;

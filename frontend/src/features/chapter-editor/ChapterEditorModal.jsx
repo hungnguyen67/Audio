@@ -1,6 +1,5 @@
 import { ModalHeader } from "../../components/ModalChrome";
-import { TxtImportPanel } from "../chapter-import/TxtImportPanel";
-import { UrlImportPanel } from "../chapter-import/UrlImportPanel";
+import { ImportSourcePanel } from "../chapter-import/ImportSourcePanel";
 import { ChapterFields } from "./ChapterFields";
 import { EditorContext } from "./EditorContext";
 import { EditorFooter } from "./EditorFooter";
@@ -43,10 +42,7 @@ export function ChapterEditorModal({ editor }) {
           >
             <div className="form-modal-fields flex h-full min-h-0 flex-col">
               {!state.editing && (
-                <div className="form-group">
-                  <UrlImportPanel />
-                  <TxtImportPanel />
-                </div>
+                <ImportSourcePanel />
               )}
               <ChapterFields />
             </div>

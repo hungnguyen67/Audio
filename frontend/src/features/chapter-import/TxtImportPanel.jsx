@@ -19,8 +19,7 @@ export function TxtImportPanel() {
   };
 
   return (
-    <div className="admin-import-txt-section">
-      <div className="form-label">Lấy chương từ TXT</div>
+    <div className="chapter-import-file">
       <input
         ref={fileInput}
         type="file"
@@ -36,14 +35,14 @@ export function TxtImportPanel() {
         disabled={busy}
         aria-busy={state.importing}
       >
-        <span className="admin-import-txt-icon">
+        <span className="chapter-import-file-icon">
           <Upload size={18} />
         </span>
-        <span className="admin-import-txt-copy">
+        <span className="chapter-import-file-copy">
           <strong>{state.importing ? "Đang đọc tệp TXT..." : "Chọn tệp TXT"}</strong>
           <small>
-            Đọc toàn bộ TXT, chia khoảng {EPISODE_TARGET_MINUTES} phút/tập
-            (~{EPISODE_CHARACTER_LIMIT.toLocaleString("vi-VN")} ký tự) và tự đặt tên Tập 1, Tập 2...
+            Chia khoảng {EPISODE_TARGET_MINUTES} phút/tập
+            (~{EPISODE_CHARACTER_LIMIT.toLocaleString("vi-VN")} ký tự) · tự đánh số tập
           </small>
         </span>
       </button>

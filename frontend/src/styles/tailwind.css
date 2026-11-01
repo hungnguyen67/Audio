@@ -2182,6 +2182,169 @@
     height: 32px;
   }
 
+  .chapter-import-panel {
+    margin-bottom: 12px;
+    padding: 0;
+    background: var(--surface);
+    border-radius: var(--radius);
+  }
+
+  .chapter-import-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .chapter-import-heading h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .chapter-import-heading p {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .chapter-import-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .chapter-import-count {
+    color: #15803d;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .chapter-import-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 3px;
+    padding: 3px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+
+  .chapter-import-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 0 9px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+
+  .chapter-import-tab:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .chapter-import-tab.is-active {
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
+  }
+
+  .chapter-import-tab:focus-visible {
+    outline: 2px solid #7797c9;
+    outline-offset: 1px;
+  }
+
+  .chapter-import-tab:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+
+  .chapter-import-content .chapter-import-file .admin-import-txt-button {
+    min-height: 60px;
+    padding: 8px 10px;
+    border-style: solid;
+  }
+
+  .chapter-import-content .admin-import-controls {
+    gap: 8px;
+  }
+
+  .chapter-import-content .admin-import-controls > .form-group {
+    min-width: 64px;
+  }
+
+  .chapter-import-content .admin-import-controls > .form-group .form-label {
+    margin-bottom: 4px;
+  }
+
+  .chapter-import-content .admin-import-controls > .btn {
+    padding: 0 12px;
+  }
+
+  .chapter-import-file-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    color: #2563eb;
+    background: #dbeafe;
+    border-radius: 8px;
+  }
+
+  .chapter-import-file-copy {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .chapter-import-file-copy strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .chapter-import-file-copy small {
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 520px) {
+    .chapter-import-heading {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chapter-import-heading-actions {
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .chapter-import-tabs {
+      flex: 1 1 auto;
+    }
+
+    .chapter-import-tab {
+      flex: 1 1 0;
+    }
+  }
+
   .admin-import-txt-section {
     margin-top: 8px;
   }

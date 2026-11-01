@@ -8,4 +8,9 @@ export const chaptersApi = {
   update: (id, payload) => requestJson(`/api/chapters/${id}`, jsonRequest("PUT", payload)),
   remove: (id) => requestJson(`/api/chapters/${id}`, { method: "DELETE" }),
   importFromUrl: (url) => requestJson("/api/import-chapter", jsonRequest("POST", { url })),
+  importEpub: (file) => {
+    const body = new FormData();
+    body.append("file", file);
+    return requestJson("/api/import-epub", { method: "POST", body });
+  },
 };

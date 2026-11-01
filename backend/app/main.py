@@ -1,4 +1,6 @@
 import asyncio
+from email.parser import BytesParser
+from email.policy import default as email_policy
 import hashlib
 import ipaddress
 import json
@@ -22,6 +24,7 @@ from app.core.config import EDGE_VOICES, FRONTEND_ROOT, VOICE
 from app.core.logging import configure_console_encoding
 from app.repositories.database import get_connection
 from app.services.chapter_import import fetch_chapter_from_url
+from app.services.epub_import import import_epub
 from app.services.tts_service import (
     EDGE_TTS_RECEIVE_TIMEOUT_SECONDS,
     TTS_CONCURRENCY,
@@ -42,6 +45,7 @@ AUTO_AUDIO_GENERATING_LEASE_MINUTES = 30
 AUTO_AUDIO_WAKE = threading.Event()
 CHUNK_JOB_RETENTION_SECONDS = 60 * 60
 EDGE_TTS_CHUNK_SIZE = 1000
+MAX_EPUB_UPLOAD_BYTES = 50 * 1024 * 1024
 # Edge TTS may reject overlapping requests for the same voice.
 EDGE_TTS_CHUNK_CONCURRENCY = TTS_CONCURRENCY
 EDGE_TTS_ATTEMPTS_BEFORE_CHUNK_RESET = 3
@@ -272,6 +276,9 @@ class AudioHandler(SimpleHTTPRequestHandler):
         if path == "/api/import-chapter":
             self.import_chapter()
             return
+        if path == "/api/import-epub":
+            self.import_epub()
+            return
 
         if path == "/api/stories":
             self.create_story()
@@ -317,6 +324,47 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Dữ liệu link phải ở định dạng UTF-8."})
         except RuntimeError as error:
             self.send_json(HTTPStatus.BAD_GATEWAY, {"message": str(error)})
+
+    def import_epub(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 1:
+                raise ValueError("Vui lòng chọn một tệp EPUB.")
+            if length > MAX_EPUB_UPLOAD_BYTES + 1024 * 1024:
+                self.send_json(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    {"message": "Tệp tải lên vượt quá giới hạn 50 MB."},
+                )
+                return
+
+            content_type = self.headers.get("Content-Type", "")
+            if not content_type.lower().startswith("multipart/form-data;"):
+                raise ValueError("Yêu cầu tải EPUB không hợp lệ.")
+            message = BytesParser(policy=email_policy).parsebytes(
+                b"Content-Type: "
+                + content_type.encode("ascii", errors="strict")
+                + b"\r\nMIME-Version: 1.0\r\n\r\n"
+                + self.rfile.read(length)
+            )
+            if not message.is_multipart():
+                raise ValueError("Không đọc được dữ liệu tải lên EPUB.")
+            uploaded_file = next(
+                (
+                    part for part in message.iter_parts()
+                    if part.get_param("name", header="content-disposition") == "file"
+                ),
+                None,
+            )
+            if uploaded_file is None or not uploaded_file.get_filename():
+                raise ValueError("Vui lòng chọn một tệp EPUB.")
+            if not uploaded_file.get_filename().lower().endswith(".epub"):
+                raise ValueError("Chỉ hỗ trợ tệp có đuôi .epub.")
+            data = uploaded_file.get_payload(decode=True)
+            if not data or len(data) > MAX_EPUB_UPLOAD_BYTES:
+                raise ValueError("Tệp EPUB trống hoặc vượt quá giới hạn 50 MB.")
+            self.send_json(HTTPStatus.OK, import_epub(data))
+        except (ValueError, TypeError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
 
     def do_PUT(self):
         path = urlsplit(self.path).path
