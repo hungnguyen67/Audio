@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectStoriesStatus, selectStoryById } from "../../entities/stories/selectors";
 import { PlayerCard } from "../player/PlayerCard";
-import { PopoutPlayerButton } from "../player/PopoutPlayerButton";
 import { usePlayer } from "../player/usePlayer";
 import { StoryChapterList } from "./StoryChapterList";
 import { useStoryProgress } from "./useStoryProgress";
@@ -57,9 +56,6 @@ export function StoryPage() {
             {lastListened ? `Đã nghe đến tập ${lastListened}` : "Chưa nghe tập nào"}
           </p>
         </div>
-        {!player.externalPlayerActive && (
-          <PopoutPlayerButton className="btn btn-dark story-page-popout-button" />
-        )}
       </div>
 
       <div className="story-wrap">

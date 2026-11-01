@@ -381,24 +381,6 @@
     font-size: 13px;
   }
 
-  .story-page-popout-button {
-    padding: 8px 16px;
-    background: #0b1329;
-    border-color: #0b1329;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .story-page-popout-button:hover:not(:disabled) {
-    background: #1e293b;
-  }
-
-  .story-page-popout-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
   .library-catalog {
     min-height: 256px;
     overflow: hidden;
@@ -908,16 +890,6 @@
     flex: 1;
     max-width: 180px;
     margin-top: 0;
-  }
-
-  .player-popout-button {
-    margin-top: 14px;
-  }
-
-  .player-external-status {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 13px;
   }
 
   .ctrl-col {
@@ -1828,14 +1800,6 @@
   .story-page .story-page-hero .hero-sub {
     margin: 6px 0 0;
     font-size: 12px;
-  }
-
-  .story-page .story-page-hero .story-page-popout-button {
-    height: 32px;
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: 12px;
-    border-radius: 6px;
   }
 
   .story-wrap > .section-card {
@@ -3320,41 +3284,6 @@
     margin-top: 10px;
   }
 
-  .player-window-page {
-    width: min(100% - 32px, 340px);
-    margin: 24px auto;
-    color: var(--text);
-  }
-
-  .player-window-heading {
-    margin-bottom: 12px;
-  }
-
-  .player-window-page h1 {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.25;
-  }
-
-  .player-window-heading p,
-  .player-window-status {
-    margin: 5px 0 0;
-    color: var(--text-muted);
-    font-size: 13px;
-  }
-
-  .player-window-start {
-    margin: 0 0 16px;
-  }
-
-  .player-window-page .player-card {
-    position: static;
-    padding: 16px;
-  }
-
-  .player-window-page .player-status {
-    margin-bottom: 8px;
-  }
 }
 
 @layer utilities {
@@ -3733,18 +3662,6 @@
     color: #71717a;
   }
 
-  html.dark .story-page-popout-button {
-    color: #f2f3f5;
-    background: #202229;
-    border-color: #363942;
-  }
-
-  html.dark .story-page-popout-button:hover:not(:disabled) {
-    background: #292c34;
-    border-color: #363942;
-  }
-
-  html.dark .story-page-popout-button:focus-visible,
   html.dark .audio-play-btn:focus-visible,
   html.dark .audio-range:focus-visible,
   html.dark .audio-seek-controls button:focus-visible {

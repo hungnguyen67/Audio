@@ -5,7 +5,6 @@ import { progressApi } from "../../api/progress";
 import { selectStoryById } from "../../entities/stories/selectors";
 import { resolveAudioUrl, waitForAudioUrl } from "./audioJob";
 import { IDLE_STATUS } from "./constants";
-import { PLAYER_WINDOW_CHANNEL, postPlayerWindowMessage } from "./playerWindow";
 import { usePlaybackPersistence } from "./usePlaybackPersistence";
 import { usePlaybackSettings } from "./usePlaybackSettings";
 
@@ -38,7 +37,6 @@ export function PlayerProvider({ children }) {
   const audio = useMemo(() => new Audio(), []);
   const [current, setCurrent] = useState(null); // { storyId, chapterId }
   const [status, setStatus] = useState(IDLE_STATUS);
-  const [externalPlayerActive, setExternalPlayerActive] = useState(false);
   const settings = usePlaybackSettings(audio);
 
   const story = useSelector(selectStoryById(current?.storyId));
@@ -47,79 +45,18 @@ export function PlayerProvider({ children }) {
   const requestRef = useRef(null);
   const nextTimerRef = useRef(null);
   const loadedChapterIdRef = useRef(null);
-  const externalPlayerActiveRef = useRef(false);
   const persistence = usePlaybackPersistence({ audio, loadedChapterIdRef, settings });
 
   const latest = useRef({});
   latest.current = { story, current, settings };
-
-  useEffect(() => {
-    if (window.location.pathname === "/player-window" || !current) return undefined;
-    let lastSentAt = 0;
-    const sendState = () => {
-      const now = Date.now();
-      if (now - lastSentAt < 700) return;
-      lastSentAt = now;
-      postPlayerWindowMessage({
-        type: "playback-state",
-        current,
-        positionSeconds: audio.currentTime || 0,
-      });
-    };
-    audio.addEventListener("timeupdate", sendState);
-    sendState();
-    return () => audio.removeEventListener("timeupdate", sendState);
-  }, [audio, current]);
 
   const cancelPending = useCallback(() => {
     requestRef.current?.abort();
     clearTimeout(nextTimerRef.current);
   }, []);
 
-  const setExternalPlayer = useCallback((active) => {
-    externalPlayerActiveRef.current = active;
-    setExternalPlayerActive(active);
-  }, []);
-
-  useEffect(() => {
-    if (window.location.pathname === "/player-window" || !("BroadcastChannel" in window)) {
-      return undefined;
-    }
-    const channel = new BroadcastChannel(PLAYER_WINDOW_CHANNEL);
-    const onMessage = (event) => {
-      if (event.data?.type === "player-window-started") {
-        audio.pause();
-        setExternalPlayer(true);
-        setStatus("Đang phát trong cửa sổ nghe riêng.");
-      } else if (event.data?.type === "player-window-chapter-changed") {
-        const nextCurrent = event.data.current;
-        const activeCurrent = latest.current.current;
-        if (
-          externalPlayerActiveRef.current &&
-          nextCurrent?.storyId === activeCurrent?.storyId &&
-          nextCurrent?.chapterId
-        ) {
-          setCurrent(nextCurrent);
-        }
-      } else if (event.data?.type === "player-window-closed") {
-        setExternalPlayer(false);
-      }
-    };
-    channel.addEventListener("message", onMessage);
-    return () => {
-      channel.removeEventListener("message", onMessage);
-      channel.close();
-    };
-  }, [audio, setExternalPlayer]);
-
   const play = useCallback(
     async (storyId, target, options = {}) => {
-      if (externalPlayerActiveRef.current && "BroadcastChannel" in window) {
-        const channel = new BroadcastChannel(PLAYER_WINDOW_CHANNEL);
-        channel.postMessage({ type: "stop-player-window" });
-        channel.close();
-        setExternalPlayer(false);
-      }
       persistence.flush(); // lưu vị trí chương đang nghe trước khi chuyển
       cancelPending();
       const controller = new AbortController();
@@ -168,16 +105,10 @@ export function PlayerProvider({ children }) {
         return false;
       }
     },
-    [audio, cancelPending, persistence, setExternalPlayer],
+    [audio, cancelPending, persistence],
   );
 
   const stop = useCallback(() => {
-    if (externalPlayerActiveRef.current && "BroadcastChannel" in window) {
-      const channel = new BroadcastChannel(PLAYER_WINDOW_CHANNEL);
-      channel.postMessage({ type: "stop-player-window" });
-      channel.close();
-      setExternalPlayer(false);
-    }
     persistence.flush();
     cancelPending();
     audio.pause();
@@ -186,7 +117,7 @@ export function PlayerProvider({ children }) {
     loadedChapterIdRef.current = null;
     setCurrent(null);
     setStatus(IDLE_STATUS);
-  }, [audio, cancelPending, persistence, setExternalPlayer]);
+  }, [audio, cancelPending, persistence]);
 
   const seekBy = useCallback(
     (seconds) => {
@@ -248,9 +179,8 @@ export function PlayerProvider({ children }) {
       stop,
       seekBy,
       changeVoice,
-      externalPlayerActive,
     }),
-    [audio, current, chapter, status, settings, play, stop, seekBy, changeVoice, externalPlayerActive],
+    [audio, current, chapter, status, settings, play, stop, seekBy, changeVoice],
   );
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
