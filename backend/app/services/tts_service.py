@@ -14,6 +14,7 @@ from edge_tts.exceptions import NoAudioReceived
 from app.core.config import EDGE_VOICES, VOICE
 
 EDGE_TTS_RECEIVE_TIMEOUT_SECONDS = 120
+EDGE_TTS_TOTAL_TIMEOUT_SECONDS = 180
 EDGE_TTS_MIN_REQUEST_INTERVAL_SECONDS = 2.5
 EDGE_TTS_MIN_AUDIO_BYTES = 2048
 EDGE_TTS_MIN_AUDIO_BYTES_PER_CHARACTER = 2
@@ -191,14 +192,22 @@ async def synthesize_text(text, voice=None, progress_callback=None):
         )
         chunks = []
         stream_started_at = time.perf_counter()
-        async for chunk in communicator.stream():
-            if chunk["type"] == "audio":
-                if first_byte_seconds is None:
-                    first_byte_seconds = time.perf_counter() - stream_started_at
-                chunks.append(chunk["data"])
-                audio_bytes += len(chunk["data"])
-                if progress_callback:
-                    progress_callback(len(chunk["data"]))
+
+        async def collect_audio():
+            nonlocal first_byte_seconds, audio_bytes
+            async for chunk in communicator.stream():
+                if chunk["type"] == "audio":
+                    if first_byte_seconds is None:
+                        first_byte_seconds = time.perf_counter() - stream_started_at
+                    chunks.append(chunk["data"])
+                    audio_bytes += len(chunk["data"])
+                    if progress_callback:
+                        progress_callback(len(chunk["data"]))
+
+        await asyncio.wait_for(
+            collect_audio(),
+            timeout=EDGE_TTS_TOTAL_TIMEOUT_SECONDS,
+        )
 
         audio = b"".join(chunks)
         minimum_audio_bytes = minimum_audio_bytes_for_text(text)

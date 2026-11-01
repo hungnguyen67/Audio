@@ -27,7 +27,7 @@ from app.services.chapter_import import ChapterNotFound, fetch_chapter_from_url
 from app.services.epub_import import import_epub
 from app.services.mp4 import has_video_track
 from app.services.tts_service import (
-    EDGE_TTS_RECEIVE_TIMEOUT_SECONDS,
+    EDGE_TTS_TOTAL_TIMEOUT_SECONDS,
     TTS_CONCURRENCY,
     get_tts_stats,
     minimum_audio_bytes_for_text,
@@ -1117,7 +1117,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     except Exception as error:
                         retry_error = (
                             RuntimeError(
-                                f"Edge TTS không gửi dữ liệu trong {EDGE_TTS_RECEIVE_TIMEOUT_SECONDS} giây."
+                                f"Edge TTS không hoàn tất trong {EDGE_TTS_TOTAL_TIMEOUT_SECONDS} giây."
                             )
                             if isinstance(error, asyncio.TimeoutError)
                             else error
