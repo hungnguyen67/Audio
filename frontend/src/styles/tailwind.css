@@ -2654,6 +2654,11 @@
     padding: 14px 18px 20px;
   }
 
+  .dy-library-content:has(> .dy-library-empty) {
+    min-height: 208px;
+    padding: 0;
+  }
+
   .dy-selection-toolbar {
     min-height: 34px;
     justify-content: space-between;
