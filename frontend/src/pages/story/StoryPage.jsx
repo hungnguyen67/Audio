@@ -2,25 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { Download } from "lucide-react";
-import {
-  selectStoriesStatus,
-  selectStoryById,
-} from "../../entities/story";
+import { selectStoriesStatus, selectStoryById } from "../../entities/story";
 import { PlayerCard, usePlayer } from "../../features/audio-player";
 import { StoryChapterList } from "../../widgets/story-chapter-list";
 import { PageHero, toast } from "../../shared/ui";
 import { useStoryProgress } from "../../features/story-progress";
 import "../../shared/ui/Button/button.css";
 import "./story.css";
-
-function triggerAudioDownload(chapter) {
-  const link = document.createElement("a");
-  link.href = chapter.audioUrl;
-  link.download = "";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-}
 
 export function StoryPage() {
   const { storyId } = useParams();
@@ -30,10 +18,12 @@ export function StoryPage() {
   const { stop } = player;
   const savedChapterNumber = useStoryProgress(storyId);
   const [page, setPage] = useState(1);
+  const [isDownloading, setIsDownloading] = useState(false);
   const pageSize = 5;
   const activeStoryId = player.current?.storyId;
 
-  const playingHere = player.current?.storyId === storyId ? player.chapter : null;
+  const playingHere =
+    player.current?.storyId === storyId ? player.chapter : null;
   const lastListened = playingHere?.number ?? savedChapterNumber;
 
   useEffect(() => {
@@ -47,7 +37,9 @@ export function StoryPage() {
   // Nhảy tới trang chứa chương đang nghe / đã nghe gần nhất.
   useEffect(() => {
     if (!story || !lastListened) return;
-    const index = story.chapters.findIndex((chapter) => chapter.number === lastListened);
+    const index = story.chapters.findIndex(
+      (chapter) => chapter.number === lastListened,
+    );
     if (index >= 0) setPage(Math.floor(index / pageSize) + 1);
   }, [storyId, story?.chapters.length, lastListened, pageSize]);
 
@@ -58,24 +50,55 @@ export function StoryPage() {
           "Đang tải truyện..."
         ) : (
           <>
-            Không tìm thấy truyện.{" "}
-            <Link to="/library">
-              Quay lại thư viện
-            </Link>
+            Không tìm thấy truyện. <Link to="/library">Quay lại thư viện</Link>
           </>
         )}
       </div>
     );
   }
 
-  const visibleChapters = story.chapters.slice((page - 1) * pageSize, page * pageSize);
+  const visibleChapters = story.chapters.slice(
+    (page - 1) * pageSize,
+    page * pageSize,
+  );
   const readyChapters = story.chapters.filter((chapter) => chapter.audioUrl);
   const readyAudioCount = readyChapters.length;
 
-  const downloadAudios = () => {
-    if (!readyAudioCount) return;
-    readyChapters.forEach(triggerAudioDownload);
-    toast.success("Đang tải audio", `Đã bắt đầu tải ${readyAudioCount} file MP3.`, 4000);
+  const downloadMergedAudio = async () => {
+    if (!readyAudioCount || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      const response = await fetch(`/api/stories/${storyId}/audio-download`);
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.toLowerCase().includes("audio/mpeg")) {
+        const body = await response.text();
+        let message = `Máy chủ chưa trả về file MP3 (HTTP ${response.status}).`;
+        try {
+          const error = JSON.parse(body);
+          if (error.message) message = error.message;
+        } catch {
+          if (contentType.toLowerCase().includes("text/html")) {
+            message = "Backend chưa được khởi động lại sau cập nhật. Hãy khởi động lại backend rồi thử lại.";
+          }
+        }
+        throw new Error(message);
+      }
+
+      const audioFile = await response.blob();
+      const url = URL.createObjectURL(audioFile);
+      const link = document.createElement("a");
+      const safeTitle = story.title.replace(/[\\/:*?"<>|]+/g, "_").trim() || "audio";
+      link.href = url;
+      link.download = `${safeTitle}-gop-2x.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error("Không thể tải audio", error.message || "Vui lòng thử lại.", 6000);
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   return (
@@ -90,12 +113,18 @@ export function StoryPage() {
           <button
             type="button"
             className="btn btn-outline story-download-button"
-            onClick={downloadAudios}
-            disabled={!readyAudioCount}
-            title={!readyAudioCount ? "Chưa có tập audio nào tạo thành công" : undefined}
+            onClick={downloadMergedAudio}
+            disabled={!readyAudioCount || isDownloading}
+            title={
+              !readyAudioCount
+                ? "Chưa có tập audio nào tạo thành công"
+                : "Gộp các tập đã hoàn tất thành một file MP3 tốc độ 2×"
+            }
           >
             <Download size={12} aria-hidden="true" />
-            {`Tải audio (${readyAudioCount})`}
+            {isDownloading
+              ? "Đang ghép audio..."
+              : `Tải audio (${readyAudioCount})`}
           </button>
         }
       />

@@ -1,4 +1,3 @@
-import { Download } from "lucide-react";
 import { Pagination } from "../../shared/ui";
 import "../../shared/ui/DataTable/data-table.css";
 
@@ -42,23 +41,6 @@ export function StoryChapterList({
             <div style={{ overflow: "hidden" }}>
               <div className="ch-title">{chapter.title}</div>
             </div>
-            {chapter.audioUrl ? (
-              <a
-                className="story-chapter-download"
-                href={chapter.audioUrl}
-                download
-                aria-label={`Tải audio tập ${chapter.number}`}
-                title="Tải file MP3"
-                onClick={(event) => {
-                  event.stopPropagation();
-                }}
-                onKeyDown={(event) => event.stopPropagation()}
-              >
-                <Download size={14} aria-hidden="true" />
-              </a>
-            ) : (
-              <span aria-hidden="true" />
-            )}
           </div>
         ))}
       </div>

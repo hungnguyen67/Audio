@@ -6,7 +6,9 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -24,6 +26,7 @@ from app.core.config import EDGE_VOICES, FRONTEND_ROOT, VOICE
 from app.core.logging import configure_console_encoding
 from app.repositories.database import get_connection
 from app.services.chapter_import import ChapterNotFound, fetch_chapter_from_url
+from app.services.audio_merge import AudioMergeError, NoAudioFilesError, merge_audio_files
 from app.services.epub_import import import_epub
 from app.services.mp4 import has_video_track
 from app.services.tts_service import (
@@ -198,6 +201,11 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/stories":
             self.send_json(HTTPStatus.OK, self.list_stories())
+            return
+
+        story_audio_download_match = re.fullmatch(r"/api/stories/([a-f0-9]{32})/audio-download", path)
+        if story_audio_download_match:
+            self.download_story_audio(story_audio_download_match.group(1))
             return
 
         if path == "/api/saved-douyin-videos":
@@ -1364,6 +1372,86 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         self.end_headers()
         self.wfile.write(audio)
+
+    def download_story_audio(self, story_id):
+        connection = None
+        cursor = None
+        story_title = None
+
+        def close_database():
+            nonlocal connection, cursor
+            if cursor:
+                cursor.close()
+                cursor = None
+            if connection:
+                connection.close()
+                connection = None
+
+        def audio_files():
+            nonlocal story_title
+            try:
+                while True:
+                    chapter = cursor.fetchone()
+                    if not chapter:
+                        return
+                    if story_title is None:
+                        story_title = chapter["story_title"]
+                    yield chapter["audio_data"]
+            finally:
+                close_database()
+
+        try:
+            connection = get_connection()
+            cursor = connection.cursor(dictionary=True, buffered=False)
+            cursor.execute(
+                "SELECT s.title AS story_title, a.audio_data "
+                "FROM stories s "
+                "JOIN chapters c ON c.story_id = s.id "
+                "JOIN chapter_audios ca ON ca.id = ("
+                "SELECT ready_ca.id FROM chapter_audios ready_ca "
+                "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
+                "AND ready_ca.audio_id IS NOT NULL "
+                "AND ready_ca.content_hash = SHA2(c.content, 256) "
+                "ORDER BY ready_ca.updated_at DESC LIMIT 1) "
+                "JOIN audios a ON a.id = ca.audio_id "
+                "WHERE s.id = %s ORDER BY c.chapter_number",
+                (story_id,),
+            )
+
+            with tempfile.TemporaryDirectory(prefix="audio-story-download-") as temp_dir:
+                merged_path = os.path.join(temp_dir, "audio-gop-2x.mp3")
+                merge_audio_files(audio_files(), merged_path)
+                close_database()
+
+                safe_title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", story_title).strip(" .") or "audio"
+                fallback_title = re.sub(r"[^A-Za-z0-9._-]+", "_", safe_title).strip("._") or "audio"
+                filename = f"{fallback_title[:80]}-gop-2x.mp3"
+                encoded_filename = quote(f"{safe_title}-gop-2x.mp3", safe="")
+                file_size = os.path.getsize(merged_path)
+                with open(merged_path, "rb") as audio_file:
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "audio/mpeg")
+                    self.send_header("Content-Length", str(file_size))
+                    self.send_header(
+                        "Content-Disposition",
+                        f"attachment; filename=\"{filename}\"; filename*=UTF-8''{encoded_filename}",
+                    )
+                    self.end_headers()
+                    try:
+                        shutil.copyfileobj(audio_file, self.wfile)
+                    except ConnectionError:
+                        pass
+        except NoAudioFilesError as error:
+            self.send_json(HTTPStatus.NOT_FOUND, {"message": str(error)})
+        except AudioMergeError as error:
+            print(f"[audio download] Không thể ghép audio truyện {story_id}: {error}", flush=True)
+            self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"message": str(error)})
+        except mysql.connector.Error as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Không thể đọc audio của truyện: {error}"})
+        except OSError as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Không thể tạo file audio gộp: {error}"})
+        finally:
+            close_database()
 
     def list_stories(self):
         connection = get_connection()
