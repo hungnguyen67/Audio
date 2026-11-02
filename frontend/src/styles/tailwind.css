@@ -2355,7 +2355,8 @@
   }
 
   .chapter-import-content .admin-import-controls > .btn {
-    padding: 0 12px;
+    padding: 0 9px;
+    font-size: 11px;
   }
 
   .chapter-import-file-icon {
