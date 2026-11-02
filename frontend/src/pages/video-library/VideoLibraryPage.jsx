@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Play,
@@ -64,6 +64,10 @@ export function VideoLibraryPage() {
   const isBusy = status === "loading" || status === "saving";
   const visibleVideos = videos;
   const visibleVideoIds = visibleVideos.map((video) => video.id);
+
+  useEffect(() => {
+    if (status === "done") setIsPasteModalOpen(false);
+  }, [status]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -309,13 +313,16 @@ export function VideoLibraryPage() {
               closeDisabled={isBusy}
             />
             <div className="dy-paste-content min-h-0 flex-1 overflow-y-auto p-6">
-              <label className="dy-paste-label" htmlFor="douyin-link-input">
+              <label
+                className="dy-paste-label form-label--subdued"
+                htmlFor="douyin-link-input"
+              >
                 Link hoặc nội dung chia sẻ Douyin
               </label>
               <textarea
                 ref={inputRef}
                 id="douyin-link-input"
-                className="form-textarea"
+                className="form-textarea form-textarea--subdued"
                 rows={5}
                 placeholder={
                   "Dán một hoặc nhiều link Douyin, mỗi link một dòng...\nhttps://www.douyin.com/video/..."

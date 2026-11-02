@@ -108,13 +108,3 @@ html.dark .form-modal-backdrop .chapter-list-scroll input[type="checkbox"] {
   color-scheme: dark;
   accent-color: var(--text-muted);
 }
-
-html.dark .form-modal-backdrop .chapter-editor-modal .form-input,
-html.dark .form-modal-backdrop .chapter-editor-modal .form-textarea {
-  color: #cbd5e1;
-}
-
-html.dark .form-modal-backdrop .chapter-editor-modal .form-input::placeholder,
-html.dark .form-modal-backdrop .chapter-editor-modal .form-textarea::placeholder {
-  color: #788291;
-}

@@ -205,6 +205,12 @@
     font-size: 12.5px;
   }
 
+  .modal--compact .form-input--subdued,
+  .modal--compact .form-textarea--subdued {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+
   .form-footer-buttons {
     display: flex;
     align-items: center;

@@ -52,5 +52,46 @@
   html.dark .form-input::placeholder, html.dark .form-textarea::placeholder {
     color: #71717a;
   }
-}
 
+  .form-label--subdued {
+    color: var(--text-muted);
+  }
+
+  .form-textarea--subdued {
+    color: var(--text-2);
+    background: transparent;
+    border-color: var(--border-2);
+  }
+
+  .form-input--subdued {
+    color: var(--text-2);
+    background: transparent;
+    border-color: var(--border-2);
+  }
+
+  .form-input--subdued::placeholder,
+  .form-textarea--subdued::placeholder {
+    color: var(--text-muted);
+  }
+
+  html.dark .form-label--subdued {
+    color: var(--text-muted);
+  }
+
+  html.dark .form-input--subdued,
+  html.dark .form-textarea--subdued {
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid #484e5c;
+  }
+
+  html.dark .form-input--subdued::placeholder,
+  html.dark .form-textarea--subdued::placeholder {
+    color: var(--text-dim);
+  }
+
+  html.dark .form-input--subdued:focus,
+  html.dark .form-textarea--subdued:focus {
+    border-color: #7797c9;
+  }
+}

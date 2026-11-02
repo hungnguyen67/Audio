@@ -103,12 +103,11 @@
   }
 
   .dy-loading-title {
-    font-size: 12px;
+    margin-bottom: 10px;
+    color: var(--text-2);
+    font-size: 15px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--text-muted);
-    margin-bottom: 14px;
+    line-height: 1.4;
   }
 
   .dy-batch-current-link {
