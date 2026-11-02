@@ -187,6 +187,11 @@ def auto_generate_missing_audio():
 class AudioHandler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def log_request(self, code="-", size="-"):
+        if isinstance(code, int) and 200 <= code < 300:
+            return
+        super().log_request(code, size)
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/favicon.ico":
