@@ -4,7 +4,6 @@ import { useEditorContext } from "../model/EditorContext";
 import { FileImportPanel } from "./FileImportPanel";
 import { UrlImportPanel } from "./UrlImportPanel";
 import "./import-panel.css";
-import "../ui/chapter-editor.css";
 
 export function ImportSourcePanel() {
   const { state, busy } = useEditorContext();

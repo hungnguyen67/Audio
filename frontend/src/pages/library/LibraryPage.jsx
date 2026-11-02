@@ -11,7 +11,6 @@ import {
 import { PageHero, Pagination } from "../../shared/ui";
 import { usePlayer } from "../../features/audio-player";
 import "./library.css";
-import "../../shared/ui/PageLayout/page-layout.css";
 import "../../shared/ui/Button/button.css";
 
 export function LibraryPage() {

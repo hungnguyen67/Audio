@@ -8,7 +8,6 @@ import {
 } from "../../features/chapter-editor";
 import { StoriesTable } from "../../widgets/stories-table";
 import "./admin-stories.css";
-import "../../shared/ui/PageLayout/page-layout.css";
 import "../../shared/ui/Button/button.css";
 
 export function AdminStoriesPage() {

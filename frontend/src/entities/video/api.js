@@ -1,8 +1,8 @@
 const DOUYIN_BASE = '/api/douyin';
 const LIBRARY_BASE = '/api/saved-douyin-videos';
 
-async function requestLibrary(path, options, base = LIBRARY_BASE) {
-  const res = await fetch(`${base}${path}`, options);
+async function requestLibrary(path, options) {
+  const res = await fetch(`${LIBRARY_BASE}${path}`, options);
   const body = await res.text();
   let json;
   try {

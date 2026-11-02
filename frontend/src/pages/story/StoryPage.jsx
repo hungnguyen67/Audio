@@ -10,7 +10,6 @@ import { StoryChapterList } from "../../widgets/story-chapter-list";
 import { PageHero } from "../../shared/ui";
 import { useStoryProgress } from "../../features/story-progress";
 import "./story.css";
-import "../../shared/ui/PageLayout/page-layout.css";
 
 export function StoryPage() {
   const { storyId } = useParams();
