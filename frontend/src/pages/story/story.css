@@ -34,11 +34,6 @@
     background: #f8fafc;
   }
 
-  .ch-tbl .dt-row.progress .row-num {
-    color: var(--link);
-    font-weight: 700;
-  }
-
   .story-actions-heading {
     text-align: center;
   }
@@ -57,7 +52,7 @@
     height: 13px;
     margin: 0;
     justify-self: center;
-    accent-color: var(--link);
+    accent-color: #0f172a;
   }
 
   .story-wrap .chapter-play-button {
@@ -284,7 +279,7 @@
   }
 
   html.dark .story-wrap .ch-tbl .dt-row.progress:not(.active):not(:hover) {
-    background: #191a1f;
+    background: #202229;
   }
 
   html.dark .story-wrap .ch-tbl .dt-row:hover {
@@ -297,5 +292,10 @@
 
   html.dark .story-wrap .ch-tbl .row-num {
     color: #9aa0ad;
+  }
+
+  html.dark .story-wrap .chapter-selection-checkbox {
+    color-scheme: dark;
+    accent-color: var(--text-muted);
   }
 }
