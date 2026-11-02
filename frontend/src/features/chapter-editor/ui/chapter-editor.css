@@ -1,4 +1,11 @@
 @layer components {
+  .existing-chapters-panel,
+  .existing-chapters-panel * {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+  }
+
   .chapter-editor-modal {
     height: 640px;
   }

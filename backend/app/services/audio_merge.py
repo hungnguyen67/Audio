@@ -1,8 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+MAX_PARALLEL_CHAPTERS = 4
 
 
 class AudioMergeError(RuntimeError):
@@ -13,6 +16,54 @@ class NoAudioFilesError(AudioMergeError):
     pass
 
 
+def _run_ffmpeg(arguments):
+    try:
+        result = subprocess.run(
+            arguments,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=1800,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise AudioMergeError("Quá thời gian chờ khi ghép audio.") from error
+    except OSError as error:
+        raise AudioMergeError(f"Không thể chạy FFmpeg: {error}") from error
+
+    if result.returncode:
+        details = result.stderr.strip()[-1000:]
+        raise AudioMergeError(details or "FFmpeg không thể ghép các tập audio.")
+
+
+def _speed_up_chapter(ffmpeg, source_path, output_path):
+    _run_ffmpeg(
+        [
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-y",
+            "-i",
+            str(source_path),
+            "-map",
+            "0:a:0",
+            "-filter:a",
+            "atempo=2.0",
+            "-vn",
+            "-c:a",
+            "libmp3lame",
+            "-q:a",
+            "4",
+            str(output_path),
+        ]
+    )
+    if not output_path.is_file() or not output_path.stat().st_size:
+        raise AudioMergeError("FFmpeg không tạo được file audio chương.")
+
+
 def merge_audio_files(audio_files, output_path, ffmpeg_path=None):
     ffmpeg = ffmpeg_path or shutil.which(os.environ.get("FFMPEG_PATH") or "ffmpeg")
     if not ffmpeg:
@@ -20,59 +71,55 @@ def merge_audio_files(audio_files, output_path, ffmpeg_path=None):
 
     with tempfile.TemporaryDirectory(prefix="audio-merge-") as temp_dir:
         working_dir = Path(temp_dir)
-        playlist = working_dir / "chapters.txt"
+        chapters = []
         count = 0
-        with playlist.open("w", encoding="utf-8", newline="\n") as playlist_file:
-            for count, audio in enumerate(audio_files, start=1):
-                chapter_path = f"chapter-{count:06d}.mp3"
-                (working_dir / chapter_path).write_bytes(audio)
-                playlist_file.write(f"file '{chapter_path}'\n")
+        for count, audio in enumerate(audio_files, start=1):
+            source_path = working_dir / f"chapter-{count:06d}.mp3"
+            sped_up_path = working_dir / f"chapter-{count:06d}-2x.mp3"
+            source_path.write_bytes(audio)
+            chapters.append((source_path, sped_up_path))
 
         if not count:
             raise NoAudioFilesError("Truyện chưa có tập audio nào tạo thành công để tải.")
 
-        merged_path = working_dir / "merged.mp3"
-        try:
-            result = subprocess.run(
-                [
-                    ffmpeg,
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-nostdin",
-                    "-y",
-                    "-f",
-                    "concat",
-                    "-safe",
-                    "0",
-                    "-i",
-                    str(playlist),
-                    "-map",
-                    "0:a:0",
-                    "-filter:a",
-                    "atempo=2.0",
-                    "-vn",
-                    "-c:a",
-                    "libmp3lame",
-                    "-q:a",
-                    "4",
-                    str(merged_path),
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=1800,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise AudioMergeError("Quá thời gian chờ khi ghép audio.") from error
-        except OSError as error:
-            raise AudioMergeError(f"Không thể chạy FFmpeg: {error}") from error
+        with ThreadPoolExecutor(
+            max_workers=min(MAX_PARALLEL_CHAPTERS, count),
+            thread_name_prefix="audio-merge",
+        ) as executor:
+            futures = [
+                executor.submit(_speed_up_chapter, ffmpeg, source_path, sped_up_path)
+                for source_path, sped_up_path in chapters
+            ]
+            for future in futures:
+                future.result()
 
-        if result.returncode:
-            details = result.stderr.strip()[-1000:]
-            raise AudioMergeError(details or "FFmpeg không thể ghép các tập audio.")
-        if not merged_path.is_file() or not merged_path.stat().st_size:
+        playlist = working_dir / "chapters-2x.txt"
+        with playlist.open("w", encoding="utf-8", newline="\n") as playlist_file:
+            for _, sped_up_path in chapters:
+                playlist_file.write(f"file '{sped_up_path.name}'\n")
+
+        _run_ffmpeg(
+            [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-nostdin",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(playlist),
+                "-map",
+                "0:a:0",
+                "-c:a",
+                "copy",
+                "-f",
+                "mp3",
+                str(output_path),
+            ]
+        )
+        if not Path(output_path).is_file() or not Path(output_path).stat().st_size:
             raise AudioMergeError("FFmpeg không tạo được file audio gộp.")
-        shutil.copyfile(merged_path, output_path)

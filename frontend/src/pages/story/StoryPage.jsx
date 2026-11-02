@@ -19,6 +19,7 @@ export function StoryPage() {
   const savedChapterNumber = useStoryProgress(storyId);
   const [page, setPage] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [selectedChapterIds, setSelectedChapterIds] = useState(() => new Set());
   const pageSize = 5;
   const activeStoryId = player.current?.storyId;
 
@@ -28,6 +29,7 @@ export function StoryPage() {
 
   useEffect(() => {
     setPage(1);
+    setSelectedChapterIds(new Set());
   }, [storyId]);
 
   useEffect(() => {
@@ -69,13 +71,22 @@ export function StoryPage() {
     page * pageSize,
   );
   const readyChapters = story.chapters.filter((chapter) => chapter.audioUrl);
-  const readyAudioCount = readyChapters.length;
+  const selectedReadyChapters = readyChapters.filter((chapter) =>
+    selectedChapterIds.has(chapter.id),
+  );
+  const selectedAudioCount = selectedReadyChapters.length;
 
   const downloadMergedAudio = async () => {
-    if (!readyAudioCount || isDownloading) return;
+    if (!selectedAudioCount || isDownloading) return;
     setIsDownloading(true);
     try {
-      const response = await fetch(`/api/stories/${storyId}/audio-download`);
+      const response = await fetch(`/api/stories/${storyId}/audio-download`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chapter_ids: selectedReadyChapters.map((chapter) => chapter.id),
+        }),
+      });
       const contentType = response.headers.get("content-type") || "";
       if (!response.ok || !contentType.toLowerCase().includes("audio/mpeg")) {
         const body = await response.text();
@@ -94,9 +105,17 @@ export function StoryPage() {
       const audioFile = await response.blob();
       const url = URL.createObjectURL(audioFile);
       const link = document.createElement("a");
-      const safeTitle = story.title.replace(/[\\/:*?"<>|]+/g, "_").trim() || "audio";
       link.href = url;
-      link.download = `${safeTitle}-gop-2x.mp3`;
+      const chapterNumbers = selectedReadyChapters
+        .map((chapter) => chapter.number)
+        .sort((left, right) => left - right);
+      const firstChapter = chapterNumbers[0];
+      const lastChapter = chapterNumbers[chapterNumbers.length - 1];
+      const chapterRange =
+        firstChapter === lastChapter
+          ? `${firstChapter}`
+          : `${firstChapter}-${lastChapter}`;
+      link.download = `Chương ${chapterRange}.mp3`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -121,17 +140,17 @@ export function StoryPage() {
             type="button"
             className="btn btn-outline story-download-button"
             onClick={downloadMergedAudio}
-            disabled={!readyAudioCount || isDownloading}
+            disabled={!selectedAudioCount || isDownloading}
             title={
-              !readyAudioCount
-                ? "Chưa có tập audio nào tạo thành công"
-                : "Gộp các tập đã hoàn tất thành một file MP3 tốc độ 2×"
+              !selectedAudioCount
+                ? "Hãy chọn ít nhất một tập audio đã tạo thành công"
+                : `Gộp ${selectedAudioCount} tập đã chọn thành một file MP3 tốc độ 2×`
             }
           >
             <Download size={12} aria-hidden="true" />
             {isDownloading
               ? "Đang ghép audio..."
-              : `Tải audio (${readyAudioCount})`}
+              : `Tải audio (${selectedAudioCount})`}
           </button>
         }
       />
@@ -146,6 +165,21 @@ export function StoryPage() {
           pageSize={pageSize}
           onPageChange={setPage}
           onSelectChapter={(chapter) => player.play(storyId, chapter)}
+          selectedChapterIds={selectedChapterIds}
+          selectedReadyChapterCount={selectedAudioCount}
+          readyChapterCount={readyChapters.length}
+          onToggleChapterSelection={(chapterId, checked) => {
+            setSelectedChapterIds((current) => {
+              const next = new Set(current);
+              if (checked) next.add(chapterId);
+              else next.delete(chapterId);
+              return next;
+            });
+          }}
+          onSelectAllReady={() => {
+            setSelectedChapterIds(new Set(readyChapters.map((chapter) => chapter.id)));
+          }}
+          onClearSelection={() => setSelectedChapterIds(new Set())}
         />
         <div className="story-player-col">
           <PlayerCard />

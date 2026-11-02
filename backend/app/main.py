@@ -293,6 +293,32 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.create_story()
             return
 
+        story_audio_download_match = re.fullmatch(r"/api/stories/([a-f0-9]{32})/audio-download", path)
+        if story_audio_download_match:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 1 or length > 65536:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Danh sách tập cần gộp không hợp lệ."})
+                    return
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                chapter_ids = payload.get("chapter_ids") if isinstance(payload, dict) else None
+                if (
+                    not isinstance(chapter_ids, list)
+                    or not chapter_ids
+                    or len(chapter_ids) > 1000
+                    or any(
+                        not isinstance(chapter_id, str)
+                        or not re.fullmatch(r"[a-f0-9]{32}", chapter_id)
+                        for chapter_id in chapter_ids
+                    )
+                ):
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Hãy chọn từ 1 đến 1000 tập hợp lệ để gộp."})
+                    return
+                self.download_story_audio(story_audio_download_match.group(1), list(dict.fromkeys(chapter_ids)))
+            except (ValueError, UnicodeDecodeError):
+                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Dữ liệu danh sách tập phải ở định dạng JSON UTF-8 hợp lệ."})
+            return
+
         if path == "/api/saved-douyin-videos":
             self.save_douyin_video()
             return
@@ -1373,10 +1399,11 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(audio)
 
-    def download_story_audio(self, story_id):
+    def download_story_audio(self, story_id, chapter_ids=None):
         connection = None
         cursor = None
-        story_title = None
+        first_chapter_number = None
+        last_chapter_number = None
 
         def close_database():
             nonlocal connection, cursor
@@ -1388,14 +1415,15 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 connection = None
 
         def audio_files():
-            nonlocal story_title
+            nonlocal first_chapter_number, last_chapter_number
             try:
                 while True:
                     chapter = cursor.fetchone()
                     if not chapter:
                         return
-                    if story_title is None:
-                        story_title = chapter["story_title"]
+                    if first_chapter_number is None:
+                        first_chapter_number = chapter["chapter_number"]
+                    last_chapter_number = chapter["chapter_number"]
                     yield chapter["audio_data"]
             finally:
                 close_database()
@@ -1403,8 +1431,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
         try:
             connection = get_connection()
             cursor = connection.cursor(dictionary=True, buffered=False)
-            cursor.execute(
-                "SELECT s.title AS story_title, a.audio_data "
+            query = (
+                "SELECT c.chapter_number, a.audio_data "
                 "FROM stories s "
                 "JOIN chapters c ON c.story_id = s.id "
                 "JOIN chapter_audios ca ON ca.id = ("
@@ -1414,19 +1442,26 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 "AND ready_ca.content_hash = SHA2(c.content, 256) "
                 "ORDER BY ready_ca.updated_at DESC LIMIT 1) "
                 "JOIN audios a ON a.id = ca.audio_id "
-                "WHERE s.id = %s ORDER BY c.chapter_number",
-                (story_id,),
+                "WHERE s.id = %s"
             )
+            parameters = [story_id]
+            if chapter_ids is not None:
+                query += f" AND c.id IN ({','.join(['%s'] * len(chapter_ids))})"
+                parameters.extend(chapter_ids)
+            query += " ORDER BY c.chapter_number"
+            cursor.execute(query, tuple(parameters))
 
             with tempfile.TemporaryDirectory(prefix="audio-story-download-") as temp_dir:
                 merged_path = os.path.join(temp_dir, "audio-gop-2x.mp3")
                 merge_audio_files(audio_files(), merged_path)
                 close_database()
 
-                safe_title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", story_title).strip(" .") or "audio"
-                fallback_title = re.sub(r"[^A-Za-z0-9._-]+", "_", safe_title).strip("._") or "audio"
-                filename = f"{fallback_title[:80]}-gop-2x.mp3"
-                encoded_filename = quote(f"{safe_title}-gop-2x.mp3", safe="")
+                if first_chapter_number == last_chapter_number:
+                    chapter_range = str(first_chapter_number)
+                else:
+                    chapter_range = f"{first_chapter_number}-{last_chapter_number}"
+                filename = f"Chuong_{chapter_range}.mp3"
+                encoded_filename = quote(f"Chương {chapter_range}.mp3", safe="")
                 file_size = os.path.getsize(merged_path)
                 with open(merged_path, "rb") as audio_file:
                     self.send_response(HTTPStatus.OK)

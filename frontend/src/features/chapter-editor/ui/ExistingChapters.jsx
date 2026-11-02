@@ -11,6 +11,8 @@ export function ExistingChapters() {
     actions,
   } = useEditorContext();
   const dragSelection = useRef(null); // true/false khi đang kéo chọn, null khi không kéo
+  const suppressRowClick = useRef(false);
+  const modifierKeyDown = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { deleting, deleteSelected: deleteChapters } = useDeleteChapters({
     state,
@@ -28,11 +30,25 @@ export function ExistingChapters() {
     const stop = () => {
       dragSelection.current = null;
     };
+    const trackModifierKey = (event) => {
+      if (event.key === "Control" || event.key === "Meta") {
+        modifierKeyDown.current = event.type === "keydown";
+      }
+    };
+    const resetModifierKey = () => {
+      modifierKeyDown.current = false;
+    };
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
+    window.addEventListener("keydown", trackModifierKey);
+    window.addEventListener("keyup", trackModifierKey);
+    window.addEventListener("blur", resetModifierKey);
     return () => {
       window.removeEventListener("pointerup", stop);
       window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("keydown", trackModifierKey);
+      window.removeEventListener("keyup", trackModifierKey);
+      window.removeEventListener("blur", resetModifierKey);
     };
   }, []);
 
@@ -73,38 +89,95 @@ export function ExistingChapters() {
         {chapters.map((chapter) => (
           <div
             key={chapter.id}
-            className="grid min-h-[34px] grid-cols-[14px_24px_minmax(0,1fr)] items-center gap-2 rounded-none border-b border-slate-100 px-2 py-1.5 text-xs text-slate-700 transition-colors last:border-b-0 hover:bg-slate-50"
+            className="relative grid min-h-[34px] w-full cursor-pointer grid-cols-[14px_24px_minmax(0,1fr)] items-center gap-2 rounded-none border-b border-slate-100 px-2 py-1.5 text-xs text-slate-700 transition-colors last:border-b-0 hover:bg-slate-50"
+            onPointerDown={(event) => {
+              const isTouch = event.pointerType === "touch";
+              if (
+                event.target.closest("input") ||
+                deleting ||
+                (!isTouch && event.button !== 0)
+              ) {
+                return;
+              }
+              const isModifiedClick =
+                event.ctrlKey || event.metaKey || modifierKeyDown.current;
+              if (!isTouch && !isModifiedClick) return;
+
+              suppressRowClick.current = true;
+              setChecked(chapter.id, !checked.has(chapter.id));
+            }}
+            onPointerCancel={() => {
+              suppressRowClick.current = false;
+            }}
+            onClick={(event) => {
+              if (suppressRowClick.current) {
+                suppressRowClick.current = false;
+                event.preventDefault();
+                return;
+              }
+              if (event.target.closest("input") || deleting) return;
+              if (event.ctrlKey || event.metaKey || modifierKeyDown.current) {
+                return;
+              }
+              if (event.target.closest("button")) return;
+              setChecked(chapter.id, !checked.has(chapter.id));
+            }}
             onPointerEnter={(event) => {
               if (dragSelection.current !== null && event.buttons === 1) {
                 setChecked(chapter.id, dragSelection.current);
               }
             }}
           >
-            <input
-              type="checkbox"
-              aria-label={`Chọn chương ${chapter.number}: ${chapter.title}`}
-              checked={checked.has(chapter.id)}
-              disabled={deleting}
-              className="size-3 cursor-pointer rounded border border-slate-300 accent-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-55"
-              onPointerDown={(event) => {
-                if (event.button !== 0 || deleting) return;
-                dragSelection.current = !checked.has(chapter.id);
-              }}
-              onChange={(event) => setChecked(chapter.id, event.target.checked)}
-            />
+            <label
+              className="absolute inset-y-0 left-0 -right-1.5 z-0 cursor-pointer"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <input
+                type="checkbox"
+                aria-label={`Chọn chương ${chapter.number}: ${chapter.title}`}
+                checked={checked.has(chapter.id)}
+                disabled={deleting}
+                className="absolute left-2 top-1/2 size-3 -translate-y-1/2 cursor-pointer rounded border border-slate-300 accent-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-55"
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || deleting) return;
+                  dragSelection.current = !checked.has(chapter.id);
+                }}
+                onChange={(event) => setChecked(chapter.id, event.target.checked)}
+              />
+            </label>
+            <span aria-hidden="true" className="relative z-10" />
             <span
-              className="w-6 shrink-0 tabular-nums text-[11px] text-slate-400"
+              className="relative z-10 w-6 shrink-0 pointer-events-none tabular-nums text-[11px] text-slate-400"
             >
               {String(chapter.number).padStart(2, "0")}
             </span>
             <button
               type="button"
-              className={`min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-xs [font-family:inherit] text-slate-600 hover:text-slate-900 ${
+              className={`relative z-10 min-w-0 w-fit max-w-full justify-self-start cursor-pointer truncate border-0 bg-transparent p-0 text-left text-xs [font-family:inherit] text-slate-600 hover:text-slate-900 ${
                 state.editing?.id === chapter.id
                   ? "chapter-title--editing font-bold text-slate-900"
                   : ""
               }`}
-              onClick={() => actions.openChapter(story, chapter)}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (suppressRowClick.current) {
+                  suppressRowClick.current = false;
+                  event.preventDefault();
+                  return;
+                }
+                if (
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  modifierKeyDown.current
+                ) {
+                  if (!deleting) {
+                    setChecked(chapter.id, !checked.has(chapter.id));
+                  }
+                  return;
+                }
+                actions.openChapter(story, chapter);
+              }}
             >
               {chapter.title}
             </button>
