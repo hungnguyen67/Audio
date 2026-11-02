@@ -20,8 +20,22 @@
   .story-actions-heading {
     text-align: center;
   }
-  .ch-tbl .dt-head, .ch-tbl .dt-row {
-    grid-template-columns: 32px minmax(0, 1fr);
+  .story-wrap .ch-tbl .dt-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 0;
+    padding: 10px 18px;
+  }
+
+  .story-wrap .ch-tbl .row-num {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .story-wrap .ch-tbl .ch-title {
+    margin-bottom: 0;
+    font-size: 12px;
+    font-weight: 700;
   }
 
   .story-page .story-page-hero {
@@ -61,6 +75,11 @@
     margin-bottom: 0;
     font-size: 12px;
     letter-spacing: 0.025em;
+  }
+
+  .story-wrap > .section-card .section-sub {
+    margin-top: 4px;
+    font-size: 10px;
   }
 
   @media (max-width: 520px) {

@@ -65,7 +65,7 @@ export function StoriesTable({
                     onDeleteStory(story);
                   }}
                 >
-                  <Trash2 size={16} aria-hidden="true" />
+                  <Trash2 size={14} aria-hidden="true" />
                 </button>
               </span>
             </div>

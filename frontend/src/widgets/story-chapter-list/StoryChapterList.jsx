@@ -16,6 +16,7 @@ export function StoryChapterList({
       <div className="section-head">
         <div>
           <div className="section-title">Danh sách chương</div>
+          <div className="section-sub">{totalChapters} chương</div>
         </div>
       </div>
 
