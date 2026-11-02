@@ -163,7 +163,7 @@ def auto_generate_missing_audio():
                 connection.close()
 
             if chapter:
-                port = int(os.environ.get("PORT", "3001"))
+                port = int(os.environ.get("PORT", "50001"))
                 request = Request(
                     f"http://127.0.0.1:{port}/api/chapters/{chapter[0]}/audio-jobs?voice=edge%3A{VOICE}",
                     method="POST",
@@ -1923,7 +1923,7 @@ if __name__ == "__main__":
     ensure_playback_tables()
     ensure_douyin_tables()
     host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "3001"))
+    port = int(os.environ.get("PORT", "50001"))
     wait_for_port = os.environ.pop("AUDIO_BACKEND_WAIT_FOR_PORT", None) == "1"
     bind_attempts = 30 if wait_for_port else 1
     for attempt in range(bind_attempts):
