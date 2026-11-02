@@ -44,10 +44,17 @@ export function StoryPage() {
   }, [storyId, story?.chapters.length, lastListened, pageSize]);
 
   if (!story) {
+    const isLoading = storiesStatus === "idle" || storiesStatus === "loading";
     return (
-      <div className="story-not-found" role="status">
-        {storiesStatus === "idle" || storiesStatus === "loading" ? (
+      <div
+        className="story-status-screen"
+        role={isLoading ? "status" : storiesStatus === "failed" ? "alert" : "status"}
+        aria-live="polite"
+      >
+        {isLoading ? (
           "Đang tải truyện..."
+        ) : storiesStatus === "failed" ? (
+          "Không tải được truyện. Vui lòng tải lại trang."
         ) : (
           <>
             Không tìm thấy truyện. <Link to="/library">Quay lại thư viện</Link>
