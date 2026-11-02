@@ -626,7 +626,7 @@
 
   html.dark .video-library-page .section-toolbar {
     color: var(--text-2);
-    background: var(--surface-2);
+    background: var(--surface);
     border-color: var(--border);
   }
 
