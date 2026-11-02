@@ -57,6 +57,19 @@
     font-size: 12px;
   }
 
+  .story-page .story-page-hero {
+    flex-wrap: wrap;
+  }
+
+  .story-download-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .story-page .story-download-button {
+    font-size: 11px;
+  }
+
   .story-wrap > .section-card {
     display: flex;
     flex-direction: column;
