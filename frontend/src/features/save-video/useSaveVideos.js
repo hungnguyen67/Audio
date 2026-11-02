@@ -18,7 +18,6 @@ export function useSaveVideos() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [step, setStep] = useState(0);
   const [batchProgress, setBatchProgress] = useState(null);
-  const [loadingLibrary, setLoadingLibrary] = useState(true);
   const stepTimer1 = useRef(null);
   const stepTimer2 = useRef(null);
 
@@ -29,25 +28,12 @@ export function useSaveVideos() {
     });
   }, []);
 
-  const refreshLibrary = useCallback(async () => {
-    setLoadingLibrary(true);
-    try {
-      const savedVideos = await videoApi.listSaved();
-      setVideos(savedVideos);
-    } catch (requestError) {
-      toast.error('Không thể tải thư viện video', requestError.message, 5000);
-    } finally {
-      setLoadingLibrary(false);
-    }
-  }, []);
-
   useEffect(() => {
-    refreshLibrary();
     return () => {
       clearTimeout(stepTimer1.current);
       clearTimeout(stepTimer2.current);
     };
-  }, [refreshLibrary]);
+  }, []);
 
   const extract = useCallback(async (rawInput) => {
     const text = (typeof rawInput === 'string' ? rawInput : input).trim();
@@ -66,7 +52,6 @@ export function useSaveVideos() {
     const duplicateCount = foundLinks.length - links.length;
     const savedVideos = [];
     const failedLinks = [];
-    let hasDuplicateOnServer = false;
     setStatus('loading');
     setBatchProgress({ current: 0, total: links.length, saved: 0, failed: 0, link: '' });
 
@@ -114,7 +99,6 @@ export function useSaveVideos() {
         clearTimeout(stepTimer1.current);
         clearTimeout(stepTimer2.current);
         failedLinks.push({ link, message: requestError.message || 'Không thể lưu video.' });
-        if (requestError.status === 409) hasDuplicateOnServer = true;
       }
 
       setBatchProgress({
@@ -126,7 +110,6 @@ export function useSaveVideos() {
       });
     }
 
-    if (hasDuplicateOnServer) await refreshLibrary();
     if (savedVideos.length) {
       setSelectedIds(savedVideos.map((video) => video.id));
     }
@@ -151,7 +134,7 @@ export function useSaveVideos() {
         5000,
       );
     }
-  }, [input, refreshLibrary, updateVideos]);
+  }, [input, updateVideos]);
 
   const toggleSelected = useCallback((id) => {
     setSelectedIds((current) => (
@@ -190,9 +173,7 @@ export function useSaveVideos() {
     selectedIds,
     step,
     batchProgress,
-    loadingLibrary,
     extract,
-    refreshLibrary,
     toggleSelected,
     selectOnly,
     selectAll,

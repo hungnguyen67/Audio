@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { ArrowRight, BookOpen, Headphones } from "lucide-react";
-import { fetchStories } from "../../entities/story";
 import {
   selectStories,
   selectStoriesError,
@@ -14,7 +13,6 @@ import "./library.css";
 import "../../shared/ui/Button/button.css";
 
 export function LibraryPage() {
-  const dispatch = useDispatch();
   const stories = useSelector(selectStories);
   const status = useSelector(selectStoriesStatus);
   const error = useSelector(selectStoriesError);
@@ -35,10 +33,6 @@ export function LibraryPage() {
   useEffect(() => {
     setPage(1);
   }, [current?.storyId]);
-
-  useEffect(() => {
-    if (status === "idle") dispatch(fetchStories());
-  }, [status, dispatch]);
 
   return (
     <section className="library-page">

@@ -41,8 +41,6 @@ export const videoApi = {
     return json.data;
   },
 
-  listSaved: () => requestLibrary('', { method: 'GET' }),
-
   saveVideo: (video) => requestLibrary('', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

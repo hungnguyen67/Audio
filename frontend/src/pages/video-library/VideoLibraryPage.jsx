@@ -45,7 +45,6 @@ export function VideoLibraryPage() {
     selectedIds,
     step,
     batchProgress,
-    loadingLibrary,
     extract,
     toggleSelected,
     selectOnly,
@@ -135,7 +134,7 @@ export function VideoLibraryPage() {
       <div className="video-library-page">
         <PageHero
           title="Thư viện video"
-          description={`Đang có ${videos.length} video. Dán link để thêm video và xem trực tiếp trong ứng dụng.`}
+          description={`Đang có ${videos.length} video trong danh sách hiện tại.`}
         />
 
         <section
@@ -145,7 +144,7 @@ export function VideoLibraryPage() {
           <div className="section-head section-toolbar">
             <div>
               <div className="section-title">Danh sách video</div>
-              <div className="section-sub">{videos.length} video đã lưu</div>
+              <div className="section-sub">{videos.length} video</div>
             </div>
 
             <div className="dy-library-actions">
@@ -196,91 +195,86 @@ export function VideoLibraryPage() {
               </div>
             )}
 
-            {loadingLibrary ? (
-              <div className="empty-state">Đang tải thư viện...</div>
+            {visibleVideos.length > 0 ? (
+              <div className="dy-video-grid">
+                {visibleVideos.map((video) => {
+                  const selected = selectedIds.includes(video.id);
+                  return (
+                    <article
+                      key={video.id}
+                      className={`dy-video-item${selected ? " is-selected" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="dy-video-tile"
+                        aria-pressed={selected}
+                        onClick={() => toggleSelected(video.id)}
+                        onDoubleClick={() => {
+                          selectOnly(video.id);
+                          openVideo(video);
+                        }}
+                        title={`${video.title} · nhấp đúp để xem`}
+                      >
+                        <span className="dy-video-thumb">
+                          {video.cover ? (
+                            <img
+                              src={video.cover}
+                              alt=""
+                              loading="lazy"
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <Video size={32} aria-hidden="true" />
+                          )}
+                          <span className="dy-video-play">
+                            <Play
+                              size={18}
+                              fill="currentColor"
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <span
+                            className={`dy-checkbox dy-video-checkbox${selected ? " is-checked" : ""}`}
+                          >
+                            {selected && (
+                              <Check size={12} aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="dy-video-duration">
+                            {formatDuration(video.duration)}
+                          </span>
+                        </span>
+                        <span className="dy-video-meta">
+                          <strong className="dy-video-title">
+                            {video.title || "Video Douyin"}
+                          </strong>
+                          <span className="dy-video-subtitle">
+                            <span>
+                              {video.author ? `@${video.author}` : "Douyin"}
+                            </span>
+                            <span>{formatSize(video.fileSize)}</span>
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="dy-video-delete"
+                        onClick={(event) => handleDeleteVideo(event, video)}
+                        aria-label={`Xóa ${video.title || "video"}`}
+                        title="Xóa video"
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
             ) : (
-              <>
-                {visibleVideos.length > 0 ? (
-                  <div className="dy-video-grid">
-                    {visibleVideos.map((video) => {
-                      const selected = selectedIds.includes(video.id);
-                      return (
-                        <article
-                          key={video.id}
-                          className={`dy-video-item${selected ? " is-selected" : ""}`}
-                        >
-                          <button
-                            type="button"
-                            className="dy-video-tile"
-                            aria-pressed={selected}
-                            onClick={() => toggleSelected(video.id)}
-                            onDoubleClick={() => {
-                              selectOnly(video.id);
-                              openVideo(video);
-                            }}
-                            title={`${video.title} · nhấp đúp để xem`}
-                          >
-                            <span className="dy-video-thumb">
-                              {video.cover ? (
-                                <img
-                                  src={video.cover}
-                                  alt=""
-                                  loading="lazy"
-                                  onError={(event) => {
-                                    event.currentTarget.style.display = "none";
-                                  }}
-                                />
-                              ) : (
-                                <Video size={32} aria-hidden="true" />
-                              )}
-                              <span className="dy-video-play">
-                                <Play
-                                  size={18}
-                                  fill="currentColor"
-                                  aria-hidden="true"
-                                />
-                              </span>
-                              <span
-                                className={`dy-checkbox dy-video-checkbox${selected ? " is-checked" : ""}`}
-                              >
-                                {selected && (
-                                  <Check size={12} aria-hidden="true" />
-                                )}
-                              </span>
-                              <span className="dy-video-duration">
-                                {formatDuration(video.duration)}
-                              </span>
-                            </span>
-                            <span className="dy-video-meta">
-                              <strong className="dy-video-title">
-                                {video.title || "Video Douyin"}
-                              </strong>
-                              <span className="dy-video-subtitle">
-                                <span>
-                                  {video.author ? `@${video.author}` : "Douyin"}
-                                </span>
-                                <span>{formatSize(video.fileSize)}</span>
-                              </span>
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            className="dy-video-delete"
-                            onClick={(event) => handleDeleteVideo(event, video)}
-                            aria-label={`Xóa ${video.title || "video"}`}
-                            title="Xóa video"
-                          >
-                            <Trash2 size={13} aria-hidden="true" />
-                          </button>
-                        </article>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                {!loadingLibrary && visibleVideos.length === 0 && (
-                  <div className="empty-state">Chưa có video đã lưu.</div>
-                )}
-              </>
+              <div className="empty-state">
+                Chưa có video nào trong danh sách hiện tại.
+              </div>
             )}
           </div>
         </section>
