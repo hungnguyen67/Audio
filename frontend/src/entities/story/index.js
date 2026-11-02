@@ -1,4 +1,5 @@
 export * from "./selectors";
+export { storiesApi } from "./api";
 export {
   createStory,
   deleteStory,
@@ -7,4 +8,3 @@ export {
   storiesReducer,
   updateStory,
 } from "./slice";
-export { useStoriesAutoRefresh } from "./useStoriesAutoRefresh";

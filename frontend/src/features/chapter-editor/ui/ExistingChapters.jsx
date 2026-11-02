@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
-import { ConfirmDialog, toast } from "../../../shared/ui";
-import { deleteChapter } from "../../../entities/chapter";
-import { fetchStories } from "../../../entities/story";
+import { ConfirmDialog } from "../../../shared/ui";
 import { useEditorContext } from "../model/EditorContext";
+import { useDeleteChapters } from "../model/useDeleteChapters";
 
 export function ExistingChapters() {
   const {
@@ -12,10 +10,13 @@ export function ExistingChapters() {
     dispatch: editorDispatch,
     actions,
   } = useEditorContext();
-  const dispatch = useDispatch();
   const dragSelection = useRef(null); // true/false khi đang kéo chọn, null khi không kéo
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const { deleting, deleteSelected: deleteChapters } = useDeleteChapters({
+    state,
+    story,
+    editorDispatch,
+  });
 
   const checked = useMemo(() => new Set(state.checkedIds), [state.checkedIds]);
   const chapters = useMemo(
@@ -43,47 +44,8 @@ export function ExistingChapters() {
   const deleteSelected = async () => {
     const targets = chapters.filter((chapter) => checked.has(chapter.id));
     if (!targets.length || deleting) return;
-    setDeleting(true);
-    const deletedIds = [];
-    const failures = [];
-    try {
-      for (const chapter of targets) {
-        try {
-          await dispatch(deleteChapter(chapter.id)).unwrap();
-          deletedIds.push(chapter.id);
-        } catch (error) {
-          failures.push({ chapter, error });
-        }
-      }
-      editorDispatch({
-        type: "SET_CHECKED_IDS",
-        ids: failures.map(({ chapter }) => chapter.id),
-      });
-      if (state.editing && deletedIds.includes(state.editing.id)) {
-        editorDispatch({ type: "EDIT_DELETED" });
-      }
-      await dispatch(fetchStories()).unwrap();
-      if (failures.length) {
-        const [first] = failures;
-        toast.error(
-          `Đã xóa ${deletedIds.length}/${targets.length} chương`,
-          `Không xóa được chương ${first.chapter.number}: ${first.error.message}`,
-        );
-      } else {
-        toast.success(
-          "Đã xóa hàng loạt",
-          `${deletedIds.length} chương đã được xóa khỏi truyện "${story.title}".`,
-        );
-      }
-    } catch (error) {
-      toast.error(
-        `Đã xóa ${deletedIds.length}/${targets.length} chương`,
-        `Không thể làm mới danh sách chương: ${error.message}`,
-      );
-    } finally {
-      setConfirmOpen(false);
-      setDeleting(false);
-    }
+    await deleteChapters(targets);
+    setConfirmOpen(false);
   };
 
   return (

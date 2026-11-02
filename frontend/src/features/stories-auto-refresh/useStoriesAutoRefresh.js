@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useStore } from "react-redux";
-import { storiesApi } from "./api";
+import { fetchStories, receiveStories, storiesApi } from "../../entities/story";
 import { toast } from "../../shared/ui";
-import { fetchStories, receiveStories } from "./slice";
 
 const REFRESH_INTERVAL_MS = 5000;
 

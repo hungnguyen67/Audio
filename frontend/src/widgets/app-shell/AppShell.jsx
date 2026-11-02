@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { useStoriesAutoRefresh } from "../../entities/story";
+import { useStoriesAutoRefresh } from "../../features/stories-auto-refresh";
 import { STORAGE_KEYS, usePersistentState } from "../../shared/lib/storage";
 import { Sidebar } from "./Sidebar";
 import { TopNavigation } from "./TopNavigation";
