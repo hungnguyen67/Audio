@@ -15,11 +15,16 @@ export function StoryPage() {
   const savedChapterNumber = useStoryProgress(storyId);
   const [page, setPage] = useState(1);
   const pageSize = 5;
+  const activeStoryId = player.current?.storyId;
 
   const playingHere = player.current?.storyId === storyId ? player.chapter : null;
   const lastListened = playingHere?.number ?? savedChapterNumber;
 
   useEffect(() => setPage(1), [storyId]);
+
+  useEffect(() => {
+    if (activeStoryId && activeStoryId !== storyId) player.stop();
+  }, [activeStoryId, player.stop, storyId]);
 
   // Nhảy tới trang chứa chương đang nghe / đã nghe gần nhất.
   useEffect(() => {

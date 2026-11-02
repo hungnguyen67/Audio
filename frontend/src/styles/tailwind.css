@@ -461,7 +461,7 @@
   .library-story-card {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
-    align-content: start;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 0 13px;
     min-width: 0;
     padding: 15px;
