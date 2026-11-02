@@ -1189,13 +1189,11 @@
   .admin-nav-item:hover {
     color: var(--text);
     background: #f1f5f9;
-    border-color: #e2e8f0;
   }
 
   .admin-nav-item.active {
     color: #2563eb;
     background: #eff6ff;
-    border-color: #dbeafe;
     font-weight: 600;
   }
 
