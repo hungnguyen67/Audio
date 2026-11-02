@@ -68,7 +68,7 @@ export function ExistingChapters() {
         </button>
       </div>
       <div
-        className="chapter-list-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl rounded-tr-none rounded-b-none border border-slate-100 pr-1.5 [scrollbar-gutter:stable]"
+        className="chapter-list-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-tl-[4px] rounded-tr-none rounded-b-none border border-slate-100 pr-1.5 [scrollbar-gutter:stable]"
       >
         {chapters.map((chapter) => (
           <div
@@ -100,7 +100,9 @@ export function ExistingChapters() {
             <button
               type="button"
               className={`min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-xs [font-family:inherit] text-slate-600 hover:text-slate-900 ${
-                state.editing?.id === chapter.id ? "font-bold text-slate-900" : ""
+                state.editing?.id === chapter.id
+                  ? "chapter-title--editing font-bold text-slate-900"
+                  : ""
               }`}
               onClick={() => actions.openChapter(story, chapter)}
             >

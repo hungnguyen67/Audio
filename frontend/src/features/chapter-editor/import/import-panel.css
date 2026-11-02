@@ -318,3 +318,32 @@
     border-color: #484e5c;
   }
 }
+
+html.dark .form-modal-backdrop .chapter-import-heading h2,
+html.dark .form-modal-backdrop .chapter-import-heading p,
+html.dark .form-modal-backdrop .chapter-import-file-copy strong,
+html.dark .form-modal-backdrop .chapter-import-file-copy small {
+  color: var(--text-muted);
+}
+
+html.dark .form-modal-backdrop .chapter-import-tab,
+html.dark .form-modal-backdrop .chapter-import-tab.is-active {
+  color: var(--text-muted);
+}
+
+html.dark .form-modal-backdrop .chapter-import-tab.is-active {
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+html.dark .form-modal-backdrop .chapter-import-file-button {
+  color: var(--text-muted);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+html.dark .form-modal-backdrop .chapter-import-file-button:hover:not(:disabled) {
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-color: var(--border-2);
+}

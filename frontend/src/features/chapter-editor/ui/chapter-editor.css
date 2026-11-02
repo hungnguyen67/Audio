@@ -31,94 +31,9 @@
     resize: none;
   }
 
-  html.dark .form-modal-backdrop .existing-chapters-panel {
-    color: #9aa0ad;
-    border-left-color: #363942;
+  .chapter-editor-modal .chapter-editor-modal__content {
+    border-radius: var(--radius-sm) 0 0 0;
   }
-
-  html.dark .form-modal-backdrop .existing-chapters-panel > div:first-child {
-    color: #9aa0ad;
-  }
-
-  html.dark .form-modal-backdrop .existing-chapters-delete {
-    color: #cbd5e1;
-    background: #202229;
-    border-color: #363942;
-  }
-
-  html.dark .form-modal-backdrop .existing-chapters-delete:hover:not(:disabled) {
-    color: #f2f3f5;
-    background: #292c34;
-    border-color: #484e5c;
-  }
-
-  html.dark .form-modal-backdrop .existing-chapters-delete:disabled {
-    color: #788291;
-    background: #191a1f;
-    border-color: #30343d;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll {
-    background: #14161a;
-    border-color: #363942;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll > div {
-    color: #cbd5e1;
-    border-bottom-color: #292b32;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll > div:hover {
-    background: #202229;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll > div > span {
-    color: #9aa0ad;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll > div > button {
-    color: #cbd5e1;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll > div > button:hover {
-    color: #f2f3f5;
-  }
-
-  html.dark .form-modal-backdrop .chapter-list-scroll input[type="checkbox"] {
-    color-scheme: dark;
-    accent-color: #9aa0ad;
-  }
-
-.chapter-list-scroll {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
-
-.chapter-list-scroll::-webkit-scrollbar {
-  width: 3px;
-}
-
-.chapter-list-scroll::-webkit-scrollbar-button,
-.chapter-list-scroll::-webkit-scrollbar-button:single-button,
-.chapter-list-scroll::-webkit-scrollbar-button:double-button,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical:start:decrement,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical:end:increment,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal:start:decrement,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal:end:increment {
-  display: none;
-  -webkit-appearance: none;
-  appearance: none;
-  width: 0;
-  height: 0;
-  border: 0;
-  background: transparent;
-}
-
-.chapter-list-scroll::-webkit-scrollbar-thumb {
-  border-radius: 0;
-}
 
 @media (max-width: 860px) {
   .chapter-editor-modal {
@@ -129,4 +44,77 @@
     overflow-y: auto;
   }
 }
+}
+
+html.dark .form-modal-backdrop .existing-chapters-panel {
+  color: var(--text-muted);
+  border-left-color: var(--border-2);
+}
+
+html.dark .form-modal-backdrop .existing-chapters-panel > div:first-child {
+  color: var(--text-muted);
+}
+
+html.dark .form-modal-backdrop .existing-chapters-delete {
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-color: var(--border-2);
+}
+
+html.dark .form-modal-backdrop .existing-chapters-delete:hover:not(:disabled) {
+  color: var(--text);
+  background: #292c34;
+  border-color: #484e5c;
+}
+
+html.dark .form-modal-backdrop .existing-chapters-delete:disabled {
+  color: var(--text-dim);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll {
+  color: var(--text-2);
+  background: #14161a;
+  border-color: var(--border-2);
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div {
+  color: var(--text-2);
+  border-bottom-color: var(--border);
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div:hover {
+  background: var(--surface-2);
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div > span {
+  color: var(--text-muted);
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div > button {
+  color: #cbd5e1;
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div > button:hover {
+  color: #e2e8f0;
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll > div > button.chapter-title--editing {
+  color: #f8fafc;
+}
+
+html.dark .form-modal-backdrop .chapter-list-scroll input[type="checkbox"] {
+  color-scheme: dark;
+  accent-color: var(--text-muted);
+}
+
+html.dark .form-modal-backdrop .chapter-editor-modal .form-input,
+html.dark .form-modal-backdrop .chapter-editor-modal .form-textarea {
+  color: #cbd5e1;
+}
+
+html.dark .form-modal-backdrop .chapter-editor-modal .form-input::placeholder,
+html.dark .form-modal-backdrop .chapter-editor-modal .form-textarea::placeholder {
+  color: #788291;
 }
