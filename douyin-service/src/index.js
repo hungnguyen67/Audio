@@ -5,8 +5,8 @@ import { closeBrowser } from "./lib/browser.js";
 
 const server = createServer(app);
 
-server.listen(config.port, "127.0.0.1", () => {
-  console.log(`[Douyin Service] Running at http://127.0.0.1:${config.port}`);
+server.listen(config.port, config.host, () => {
+  console.log(`[Douyin Service] Running at http://${config.host}:${config.port}`);
 });
 
 let shuttingDown = false;

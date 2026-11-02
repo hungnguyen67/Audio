@@ -14,6 +14,7 @@ function portNumber(value) {
 }
 
 export const config = {
+  host: process.env.HOST?.trim() || "127.0.0.1",
   port: portNumber(
     process.env.AUDIO_DOUYIN_PORT ?? process.env.DOUYIN_PORT,
   ),
