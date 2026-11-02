@@ -17,7 +17,11 @@ function countNewContent(current, refreshed) {
 
 function getStoriesSignature(stories) {
   return stories
-    .map((story) => `${story.id}:${story.chapters.map((chapter) => chapter.id).join(",")}`)
+    .map((story) => (
+      `${story.id}:${story.chapters
+        .map((chapter) => `${chapter.id}:${chapter.audioCount}:${chapter.audioUrl || ""}`)
+        .join(",")}`
+    ))
     .join("|");
 }
 

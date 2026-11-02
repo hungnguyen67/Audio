@@ -6,12 +6,9 @@ import ipaddress
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 import threading
 import time
-from zipfile import ZIP_DEFLATED, ZipFile
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -201,11 +198,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/stories":
             self.send_json(HTTPStatus.OK, self.list_stories())
-            return
-
-        story_audio_download_match = re.fullmatch(r"/api/stories/([a-f0-9]{32})/audio-download", path)
-        if story_audio_download_match:
-            self.download_story_audios(story_audio_download_match.group(1))
             return
 
         if path == "/api/saved-douyin-videos":
@@ -1373,75 +1365,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(audio)
 
-    def download_story_audios(self, story_id):
-        connection = None
-        cursor = None
-        archive = None
-        try:
-            connection = get_connection()
-            cursor = connection.cursor(dictionary=True)
-            cursor.execute(
-                "SELECT s.title AS story_title, c.chapter_number, c.title AS chapter_title, a.audio_data "
-                "FROM stories s "
-                "JOIN chapters c ON c.story_id = s.id "
-                "JOIN chapter_audios ca ON ca.chapter_id = c.id "
-                "JOIN audios a ON a.id = ca.audio_id "
-                "WHERE s.id = %s AND ca.status = 'ready' "
-                "AND ca.content_hash = SHA2(c.content, 256) "
-                "ORDER BY c.chapter_number",
-                (story_id,),
-            )
-            archive = tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024)
-            story_title = None
-            chapter_count = 0
-            with ZipFile(archive, "w", ZIP_DEFLATED) as zip_file:
-                while True:
-                    chapter = cursor.fetchone()
-                    if not chapter:
-                        break
-                    story_title = story_title or chapter["story_title"]
-                    chapter_count += 1
-                    number = chapter["chapter_number"]
-                    title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", chapter["chapter_title"]).strip(" .")
-                    filename = f"Tập {number:03d} - {title or f'tap-{number}'}.mp3"
-                    zip_file.writestr(filename, chapter["audio_data"])
-            archive_size = archive.tell()
-            cursor.close()
-            cursor = None
-            connection.close()
-            connection = None
-
-            if not chapter_count:
-                self.send_json(
-                    HTTPStatus.NOT_FOUND,
-                    {"message": "Truyện chưa có tập audio nào tạo thành công để tải."},
-                )
-                return
-
-            safe_title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", story_title).strip(" .") or "audio"
-            fallback_title = re.sub(r"[^A-Za-z0-9._-]+", "_", safe_title).strip("._") or "audio"
-            filename = f"{fallback_title[:80]}-audio.zip"
-            encoded_filename = quote(f"{safe_title}-audio.zip", safe="")
-            archive.seek(0)
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Length", str(archive_size))
-            self.send_header(
-                "Content-Disposition",
-                f"attachment; filename=\"{filename}\"; filename*=UTF-8''{encoded_filename}",
-            )
-            self.end_headers()
-            shutil.copyfileobj(archive, self.wfile)
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Không thể tải audio của truyện: {error}"})
-        finally:
-            if archive:
-                archive.close()
-            if cursor:
-                cursor.close()
-            if connection and connection.is_connected():
-                connection.close()
-
     def list_stories(self):
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
@@ -1450,6 +1373,11 @@ class AudioHandler(SimpleHTTPRequestHandler):
         for story in stories:
             cursor.execute(
                 "SELECT c.id, c.chapter_number, c.title, c.created_at, "
+                "(SELECT ready_audio.id FROM chapter_audios ready_ca "
+                "JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id "
+                "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
+                "AND ready_ca.content_hash = SHA2(c.content, 256) "
+                "ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id, "
                 "(SELECT COUNT(DISTINCT ready_ca.chapter_id) FROM chapter_audios ready_ca "
                 "JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id "
                 "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
@@ -1464,6 +1392,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     "number": chapter["chapter_number"],
                     "title": chapter["title"],
                     "audioCount": chapter["audio_count"],
+                    "audioUrl": f"/api/audio/{chapter['audio_id']}?download=1" if chapter["audio_id"] else None,
                     "createdAt": chapter["created_at"].isoformat(),
                 }
                 for chapter in cursor.fetchall()

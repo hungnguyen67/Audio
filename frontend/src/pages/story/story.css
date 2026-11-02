@@ -21,9 +21,20 @@
     text-align: center;
   }
   .story-wrap .ch-tbl .dt-row {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 64px minmax(0, 1fr) 28px;
     gap: 0;
     padding: 10px 18px;
+  }
+
+  .story-chapter-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+  }
+
+  .story-chapter-download:hover {
+    color: var(--link);
   }
 
   .story-wrap .ch-tbl .row-num {
