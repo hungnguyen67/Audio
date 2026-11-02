@@ -148,7 +148,7 @@ export function DouyinDownloaderPage() {
                 onClick={() => setPendingBulkAction({ type: "delete" })}
                 disabled={!selectedIds.length}
               >
-                <Trash2 size={15} aria-hidden="true" />
+                <Trash2 size={14} aria-hidden="true" />
                 Xóa đã chọn
                 {selectedIds.length ? ` (${selectedIds.length})` : ""}
               </button>
@@ -160,7 +160,7 @@ export function DouyinDownloaderPage() {
                   window.setTimeout(() => inputRef.current?.focus(), 0);
                 }}
               >
-                <Plus size={15} aria-hidden="true" />
+                <Plus size={14} aria-hidden="true" />
                 Dán link
               </button>
             </div>
@@ -304,7 +304,7 @@ export function DouyinDownloaderPage() {
               onClose={() => setIsPasteModalOpen(false)}
               closeDisabled={isBusy}
             />
-            <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            <div className="dy-paste-content min-h-0 flex-1 overflow-y-auto p-6">
               <label className="dy-paste-label" htmlFor="douyin-link-input">
                 Link hoặc nội dung chia sẻ Douyin
               </label>

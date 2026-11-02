@@ -10,13 +10,11 @@ export function UrlImportPanel() {
   return (
     <div className="admin-import-controls">
       <div className="admin-import-url">
-        <label className="form-label" htmlFor="chapter-source-url">
-          Lấy chương từ link
-        </label>
         <input
           id="chapter-source-url"
           className="form-input"
           type="url"
+          aria-label="Link chương"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="Dán link chương tại đây"

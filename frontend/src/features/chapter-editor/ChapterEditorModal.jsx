@@ -15,6 +15,7 @@ export function ChapterEditorModal({ editor }) {
   const title = state.editing ? "Sửa chương" : state.storyId ? "Thêm chương" : "Tạo truyện mới";
   const single = story ? "" : " form-panel-single";
   const editing = state.editing ? " form-panel-editing" : "";
+  const compact = !state.editing ? " form-panel-compact-editor" : "";
 
   return (
     <EditorContext.Provider value={editor}>
@@ -26,7 +27,7 @@ export function ChapterEditorModal({ editor }) {
         }}
       >
         <div
-          className={`form-panel${single}${editing} h-[640px] max-[860px]:h-auto`}
+          className={`form-panel${single}${editing}${compact} h-[640px] max-[860px]:h-auto`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="chapter-editor-title"
