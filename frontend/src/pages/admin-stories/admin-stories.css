@@ -92,6 +92,16 @@
     font-size: 10px;
   }
 
+  .admin-stories-page .admin-stories-empty {
+    display: flex;
+    min-height: 208px;
+    align-items: center;
+    justify-content: center;
+    color: #9aa0ad;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
   .admin-stories-page .adm-tbl .dt-head, .admin-stories-page .adm-tbl .dt-row {
     grid-template-columns: 64px minmax(0, 1fr) 176px 112px;
     gap: 0;

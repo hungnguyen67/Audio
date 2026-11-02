@@ -32,7 +32,9 @@ export function StoriesTable({
         )}
 
         {stories.length === 0 ? (
-          <div className="empty-state">Chưa có truyện nào.</div>
+          <div className="empty-state admin-stories-empty">
+            <p>Chưa có truyện nào.</p>
+          </div>
         ) : (
           rows.map((story, index) => (
             <div

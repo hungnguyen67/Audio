@@ -198,13 +198,13 @@
   }
 
   .dy-library-content:has(> .empty-state) {
-    min-height: 176px;
+    min-height: 208px;
     padding: 0;
   }
 
   .video-library-page .empty-state {
     display: grid;
-    min-height: 176px;
+    min-height: 208px;
     place-items: center;
     padding: 24px;
     color: var(--text-muted);
@@ -406,12 +406,14 @@
 
   .video-library-page .dy-library-content > .empty-state {
     display: grid;
-    min-height: 176px;
+    min-height: 208px;
     justify-items: center;
     align-content: center;
-    gap: 9px;
-    color: var(--text-muted);
+    gap: 0;
+    color: #9aa0ad;
     font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
     text-align: center;
   }
 
