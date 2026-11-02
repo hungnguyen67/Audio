@@ -1,0 +1,40 @@
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.13s;
+    text-decoration: none;
+    border: 1px solid transparent;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .btn-dark {
+    background: var(--text);
+    color: #fff;
+    border-color: var(--text);
+  }
+
+  .btn-dark:hover {
+    background: #1e293b;
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text-2);
+    border-color: var(--border-2);
+  }
+
+  .btn-outline:hover {
+    background: var(--surface-2);
+  }
+}
+

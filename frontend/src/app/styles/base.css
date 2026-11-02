@@ -1,0 +1,76 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text-2);
+    font: 14px/1.5 "Inter", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark body {
+    color: var(--text-2);
+    background: var(--bg);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.chapter-list-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.chapter-list-scroll::-webkit-scrollbar {
+  width: 3px;
+}
+
+.chapter-list-scroll::-webkit-scrollbar-button,
+.chapter-list-scroll::-webkit-scrollbar-button:single-button,
+.chapter-list-scroll::-webkit-scrollbar-button:double-button,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical:start:decrement,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical:end:increment,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal:start:decrement,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal:end:increment {
+  display: none;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0;
+  height: 0;
+  border: 0;
+  background: transparent;
+}
+
+.chapter-list-scroll::-webkit-scrollbar-thumb {
+  border-radius: 0;
+}
+

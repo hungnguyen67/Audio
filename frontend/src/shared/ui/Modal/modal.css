@@ -1,0 +1,390 @@
+@layer components {
+  .form-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(4px);
+  }
+
+  .form-modal-backdrop .form-panel {
+    width: min(100%, 1024px);
+    height: fit-content;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: #fff;
+    border: 1px solid #f1f5f9;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  }
+
+  .form-modal-backdrop .modal--sm {
+    width: min(100%, 800px);
+  }
+
+  .modal--shared-chrome .form-panel-header {
+    min-height: 56px;
+    padding: 12px 20px;
+  }
+
+  .form-modal-backdrop .modal--shared-chrome .form-panel-title {
+    font-size: 16px;
+  }
+
+  .modal--shared-chrome .form-panel-close {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .modal--shared-chrome .form-panel-close svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .form-panel-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 68px;
+    padding: 16px 24px;
+    background: #fff;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .form-modal-backdrop .form-panel-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  .form-panel-close {
+    display: grid;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    padding: 0;
+    color: #94a3b8;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      color 0.14s,
+      background 0.14s;
+  }
+
+  .form-panel-close:hover:not(:disabled) {
+    color: #475569;
+    background: #f1f5f9;
+  }
+
+  .form-panel-close:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .form-modal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(340px, 5fr);
+    gap: 24px;
+    align-items: start;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 24px;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .modal-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal--shared-chrome .form-modal-grid {
+    padding: 18px;
+  }
+
+  .modal--editing .form-modal-grid {
+    flex: 0 1 auto;
+  }
+
+  .form-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-top: 20px;
+  }
+
+  .form-panel-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 14px;
+  }
+
+  .form-footer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-top: 0;
+    padding: 16px 24px;
+    border-top: 1px solid #f1f5f9;
+    background: #fff;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .btn {
+    min-height: 40px;
+    padding: 9px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .btn-dark {
+    padding-right: 24px;
+    padding-left: 24px;
+    background: #0b1329;
+    border-color: #0b1329;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .btn-dark:hover:not(:disabled) {
+    background: #1e293b;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .btn-outline {
+    color: #334155;
+    background: #fff;
+    border-color: #e2e8f0;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .btn-outline:hover:not(:disabled) {
+    background: #f8fafc;
+  }
+
+  .modal--shared-chrome .form-footer {
+    padding: 12px 20px;
+  }
+
+  .form-modal-backdrop .modal--shared-chrome .form-footer-buttons .modal-action-button {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  .form-footer-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .modal-header-title {
+    margin-bottom: 0;
+    font-size: 18px;
+  }
+
+  .form-modal-backdrop .form-footer-buttons .modal-action-button {
+    min-height: 36px;
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+
+  .form-footer-buttons.is-status-on-left {
+    order: 1;
+    margin-left: 0;
+  }
+
+  .form-footer-buttons.is-primary-first {
+    flex-direction: row-reverse;
+  }
+
+  @media (max-width: 860px) {
+
+    .form-modal-backdrop .form-panel {
+      max-height: calc(100vh - 24px);
+    }
+  }
+
+  @media (max-width: 860px) {
+
+    .form-modal-grid {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-footer {
+      align-items: stretch;
+      flex-direction: column;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-footer-buttons {
+      flex-wrap: wrap;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-modal-backdrop {
+      padding: 12px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-modal-backdrop .form-panel {
+      max-height: calc(100vh - 24px);
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-panel-header {
+      min-height: 60px;
+      padding: 14px 18px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-modal-grid {
+      padding: 18px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-footer {
+      padding: 14px 18px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .form-footer {
+      flex-wrap: wrap;
+    }
+  }
+
+  html.dark .form-modal-backdrop .form-panel, html.dark .form-panel {
+    color: var(--text-2);
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  html.dark .form-panel-header, html.dark .form-footer {
+    color: var(--text-2);
+    background: var(--surface-2);
+    border-color: var(--border);
+  }
+
+  html.dark .form-modal-backdrop .form-panel, html.dark .form-panel {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  html.dark .form-modal-backdrop .form-panel-title, html.dark .form-panel-title {
+    color: var(--text);
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-outline {
+    color: #cbd5e1;
+    background: #1b1e24;
+    border-color: #3c424e;
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-outline:hover:not(:disabled) {
+    background: #232731;
+  }
+
+  html.dark .form-modal-backdrop {
+    background: rgb(8 9 13 / 0.72);
+  }
+
+  html.dark .form-modal-backdrop .form-panel {
+    background: #191a1f;
+    border-color: #292b32;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.48);
+  }
+
+  html.dark .form-modal-backdrop .form-panel-header, html.dark .form-modal-backdrop .form-footer {
+    background: #191a1f;
+    border-color: #292b32;
+  }
+
+  html.dark .form-modal-backdrop .form-panel-title {
+    color: #f2f3f5;
+  }
+
+  html.dark .form-modal-backdrop .form-panel-close {
+    color: #9aa0ad;
+  }
+
+  html.dark .form-modal-backdrop .form-panel-close:hover:not(:disabled) {
+    color: #f2f3f5;
+    background: #292c34;
+  }
+
+  html.dark .form-modal-backdrop .form-label {
+    color: #9aa0ad;
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-dark {
+    color: #cbd5e1;
+    background: #292c34;
+    border-color: #3c424e;
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-dark:hover:not(:disabled) {
+    color: #f2f3f5;
+    background: #363942;
+    border-color: #484e5c;
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-dark:focus-visible, html.dark .form-modal-backdrop .form-footer-buttons .btn-outline:focus-visible {
+    outline: 1px solid #7797c9;
+    outline-offset: 2px;
+  }
+
+  html.dark .form-modal-backdrop .form-footer-buttons .btn-dark:disabled {
+    color: #9aa0ad;
+    background: #202229;
+    border-color: #363942;
+  }
+
+  html.dark .form-modal-backdrop .form-input, html.dark .form-modal-backdrop .form-textarea {
+    color: #f2f3f5;
+    background: #14161a;
+    border-color: #333742;
+  }
+
+  html.dark .form-modal-backdrop .form-input:focus, html.dark .form-modal-backdrop .form-textarea:focus {
+    border-color: #7797c9;
+    box-shadow: 0 0 0 1px rgb(119 151 201 / 0.2);
+  }
+}

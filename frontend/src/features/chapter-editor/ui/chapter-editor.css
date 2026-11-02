@@ -1,0 +1,132 @@
+@layer components {
+  .chapter-editor-modal {
+    height: 640px;
+  }
+
+  .chapter-editor-modal__grid {
+    overflow-y: hidden;
+  }
+
+  .chapter-editor-modal__fields {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+    padding-bottom: 2px;
+    overflow-y: auto;
+  }
+
+  .chapter-editor-modal__content-group {
+    flex: 0 0 auto;
+  }
+
+  .chapter-editor-modal__content {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: 240px;
+    min-height: 240px;
+    max-height: 240px;
+    resize: none;
+  }
+
+  html.dark .form-modal-backdrop .existing-chapters-panel {
+    color: #9aa0ad;
+    border-left-color: #363942;
+  }
+
+  html.dark .form-modal-backdrop .existing-chapters-panel > div:first-child {
+    color: #9aa0ad;
+  }
+
+  html.dark .form-modal-backdrop .existing-chapters-delete {
+    color: #cbd5e1;
+    background: #202229;
+    border-color: #363942;
+  }
+
+  html.dark .form-modal-backdrop .existing-chapters-delete:hover:not(:disabled) {
+    color: #f2f3f5;
+    background: #292c34;
+    border-color: #484e5c;
+  }
+
+  html.dark .form-modal-backdrop .existing-chapters-delete:disabled {
+    color: #788291;
+    background: #191a1f;
+    border-color: #30343d;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll {
+    background: #14161a;
+    border-color: #363942;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll > div {
+    color: #cbd5e1;
+    border-bottom-color: #292b32;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll > div:hover {
+    background: #202229;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll > div > span {
+    color: #9aa0ad;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll > div > button {
+    color: #cbd5e1;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll > div > button:hover {
+    color: #f2f3f5;
+  }
+
+  html.dark .form-modal-backdrop .chapter-list-scroll input[type="checkbox"] {
+    color-scheme: dark;
+    accent-color: #9aa0ad;
+  }
+
+.chapter-list-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.chapter-list-scroll::-webkit-scrollbar {
+  width: 3px;
+}
+
+.chapter-list-scroll::-webkit-scrollbar-button,
+.chapter-list-scroll::-webkit-scrollbar-button:single-button,
+.chapter-list-scroll::-webkit-scrollbar-button:double-button,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical:start:decrement,
+.chapter-list-scroll::-webkit-scrollbar-button:vertical:end:increment,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal:start:decrement,
+.chapter-list-scroll::-webkit-scrollbar-button:horizontal:end:increment {
+  display: none;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0;
+  height: 0;
+  border: 0;
+  background: transparent;
+}
+
+.chapter-list-scroll::-webkit-scrollbar-thumb {
+  border-radius: 0;
+}
+
+@media (max-width: 860px) {
+  .chapter-editor-modal {
+    height: auto;
+  }
+
+  .chapter-editor-modal__grid {
+    overflow-y: auto;
+  }
+}
+}

@@ -1,0 +1,84 @@
+@layer components {
+
+  .confirm-modal-backdrop {
+    z-index: 300;
+  }
+
+  .form-modal-backdrop .confirm-dialog-panel {
+    width: min(100%, 480px);
+  }
+
+  .confirm-dialog-body {
+    padding: 24px;
+  }
+
+  .confirm-dialog-description {
+    margin: 0;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .confirm-dialog-delete {
+    color: #fff;
+    background: #dc2626;
+    border: 1px solid #dc2626;
+  }
+
+  .confirm-dialog-delete:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+
+  .confirm-dialog-delete:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.3);
+    outline-offset: 2px;
+  }
+
+  .confirm-dialog-delete:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+
+  @media (max-width: 520px) {
+
+    .confirm-dialog-body {
+      padding: 18px;
+    }
+  }
+
+  html.dark .confirm-dialog-description {
+    color: #cbd5e1;
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-panel {
+    background: #191a1f;
+    border-color: #292b32;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.48);
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-body {
+    background: #191a1f;
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-description {
+    color: #cbd5e1;
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-delete {
+    color: #fff;
+    background: #dc2626;
+    border-color: #dc2626;
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-delete:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+
+  html.dark .confirm-modal-backdrop .confirm-dialog-delete:focus-visible {
+    outline: 2px solid rgb(248 113 113 / 0.45);
+    outline-offset: 2px;
+  }
+}

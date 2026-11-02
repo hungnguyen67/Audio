@@ -1,0 +1,320 @@
+@layer components {
+
+  .admin-import-controls {
+    display: grid;
+    grid-template-columns: minmax(100px, 1fr) 72px 72px auto;
+    align-items: end;
+    gap: 6px;
+  }
+
+  .admin-import-controls > .form-group .form-label {
+    white-space: nowrap;
+  }
+
+  .admin-import-url {
+    min-width: 0;
+  }
+
+  .admin-import-controls > .form-group {
+    margin-bottom: 0;
+  }
+
+  .admin-import-controls > .admin-import-url > .form-input, .admin-import-controls > .form-group > .form-input, .admin-import-controls > .btn {
+    height: 32px;
+  }
+
+  .chapter-import-panel {
+    margin-bottom: 12px;
+    padding: 0;
+    background: transparent;
+    border-radius: var(--radius);
+  }
+
+  .chapter-import-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .chapter-import-heading h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .chapter-import-heading p {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .chapter-import-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .chapter-import-count {
+    color: #15803d;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .chapter-import-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+
+  .chapter-import-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 26px;
+    padding: 0 7px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+
+  .chapter-import-tab:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .chapter-import-tab.is-active {
+    color: var(--text);
+  }
+
+  .chapter-import-tab:focus-visible {
+    outline: 2px solid #7797c9;
+    outline-offset: 1px;
+  }
+
+  .chapter-import-tab:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+
+  .chapter-import-content .chapter-import-file-button {
+    min-height: 60px;
+    padding: 8px 10px;
+    border-style: dashed;
+  }
+
+  .modal--compact .chapter-import-content .chapter-import-file-button {
+    min-height: 52px;
+    padding: 7px 9px;
+  }
+
+  .modal--compact .chapter-import-panel {
+    margin-bottom: 8px;
+  }
+
+  .modal--compact .chapter-import-heading {
+    margin-bottom: 7px;
+  }
+
+  .modal--compact .chapter-import-heading h2 {
+    font-size: 12px;
+  }
+
+  .modal--compact .chapter-import-heading p {
+    font-size: 10px;
+  }
+
+  .modal--compact .chapter-import-file-icon {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .modal--compact .chapter-import-file-copy strong {
+    font-size: 11px;
+  }
+
+  .modal--compact .chapter-import-file-copy small {
+    font-size: 10px;
+  }
+
+  .chapter-import-content .admin-import-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .chapter-import-content .admin-import-url .form-label {
+    margin-bottom: 4px;
+  }
+
+  .chapter-import-content .admin-import-controls > .form-group {
+    min-width: 64px;
+  }
+
+  .chapter-import-content .admin-import-controls > .form-group .form-label {
+    margin-bottom: 4px;
+  }
+
+  .chapter-import-content .admin-import-controls > .btn {
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .chapter-import-file-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    color: #2563eb;
+    background: #dbeafe;
+    border-radius: 8px;
+  }
+
+  .chapter-import-file-copy {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .chapter-import-file-copy strong {
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .chapter-import-file-copy small {
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 520px) {
+    .chapter-import-heading {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .chapter-import-heading-actions {
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .chapter-import-tabs {
+      flex: 1 1 auto;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .chapter-import-tab {
+      flex: 1 1 0;
+    }
+  }
+
+  .chapter-import-file-button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 0;
+    padding: 11px 13px;
+    color: var(--text-2);
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: var(--radius);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background 0.14s,
+      border-color 0.14s,
+      color 0.14s;
+  }
+
+  .chapter-import-file-button:hover:not(:disabled) {
+    color: #1d4ed8;
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .chapter-import-file-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+
+  @media (max-width: 860px) {
+
+    .admin-import-controls {
+      grid-template-columns: minmax(120px, 1fr) 72px 72px auto;
+    }
+  }
+
+  @media (max-width: 860px) {
+
+    .admin-import-controls > .form-group {
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .admin-import-controls {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+
+    .admin-import-url, .admin-import-controls > .btn {
+      grid-column: 1 / -1;
+    }
+  }
+
+  html.dark .form-modal-backdrop .chapter-import-file-button {
+    color: #e4e6eb;
+    background: #14161a;
+    border-color: #3c424e;
+  }
+
+  html.dark .form-modal-backdrop .chapter-import-file-button:hover:not(:disabled) {
+    color: #f2f3f5;
+    background: #202229;
+    border-color: #7797c9;
+  }
+
+  html.dark .form-modal-backdrop .chapter-import-file-icon {
+    color: #a9c2e8;
+    background: #252f40;
+  }
+
+  html.dark .form-modal-backdrop .admin-import-controls > .btn {
+    color: #f2f3f5;
+    background: #202229;
+    border-color: #363942;
+  }
+
+  html.dark .form-modal-backdrop .admin-import-controls > .btn:hover:not(:disabled) {
+    background: #292c34;
+    border-color: #484e5c;
+  }
+}
