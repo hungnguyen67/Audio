@@ -74,9 +74,6 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    depends_on:
-      backend:
-        condition: service_healthy
     ports:
       - "${FRONTEND_PORT:-50000}:80"
     restart: unless-stopped
