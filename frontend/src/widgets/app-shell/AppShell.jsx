@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { useStoriesAutoRefresh } from "../../features/stories-auto-refresh";
+import { useStoriesInitialLoad } from "../../features/stories-initial-load";
 import { STORAGE_KEYS, usePersistentState } from "../../shared/lib/storage";
 import { Sidebar } from "./Sidebar";
 import { TopNavigation } from "./TopNavigation";
@@ -8,7 +8,7 @@ import "./app-shell.css";
 import "../../shared/ui/PageLayout/page-layout.css";
 
 export function AppShell() {
-  useStoriesAutoRefresh();
+  useStoriesInitialLoad();
   const [collapsed, setCollapsed] = useState(
     () => window.matchMedia("(max-width: 860px)").matches,
   );
