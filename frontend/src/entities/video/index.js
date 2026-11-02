@@ -1,2 +1,2 @@
-export { douyinApi, videoApi } from "./api";
+export { videoApi } from "./api";
 export { savedMediaUrl } from "./api";

@@ -10,27 +10,6 @@
     color: #dc2626;
   }
 
-  .library-page {
-    padding-top: 28px;
-  }
-
-  .library-page .library-page-hero {
-    align-items: flex-start;
-    padding: 0 0 24px;
-    margin-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .library-page .library-page-hero .hero-title {
-    margin-bottom: 4px;
-    font-size: 26px;
-    line-height: 1.2;
-  }
-
-  .library-page .library-page-hero .hero-sub {
-    font-size: 13px;
-  }
-
   .library-catalog {
     min-height: 256px;
     overflow: hidden;
@@ -39,10 +18,6 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
-  }
-
-  .library-page {
-    padding-top: 0;
   }
 
   .library-page .page-hero {
@@ -336,5 +311,4 @@
     font-size: 12px;
   }
 }
-
 

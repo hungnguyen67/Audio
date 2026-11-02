@@ -17,36 +17,11 @@
     font-weight: 700;
   }
 
-  .story-page {
-    padding-top: 28px;
-  }
-
-  .story-page .story-page-hero {
-    align-items: flex-start;
-    padding: 0 0 24px;
-    margin-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .story-page .story-page-hero .hero-title {
-    margin-bottom: 4px;
-    font-size: 26px;
-    line-height: 1.2;
-  }
-
-  .story-page .story-page-hero .hero-sub {
-    font-size: 13px;
-  }
-
   .story-actions-heading {
     text-align: center;
   }
   .ch-tbl .dt-head, .ch-tbl .dt-row {
     grid-template-columns: 32px minmax(0, 1fr);
-  }
-
-  .story-page {
-    padding-top: 0;
   }
 
   .story-page .story-page-hero {
@@ -167,4 +142,3 @@
     color: #9aa0ad;
   }
 }
-

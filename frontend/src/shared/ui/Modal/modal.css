@@ -190,6 +190,21 @@
     font-size: 12px;
   }
 
+  .modal--compact .form-group {
+    margin-bottom: 8px;
+  }
+
+  .modal--compact .form-label {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .modal--compact .form-input,
+  .modal--compact .form-textarea {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
   .form-footer-buttons {
     display: flex;
     align-items: center;

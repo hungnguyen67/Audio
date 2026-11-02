@@ -59,6 +59,4 @@ export const videoApi = {
 
 };
 
-export const douyinApi = videoApi;
-
 export const savedMediaUrl = (id) => `${LIBRARY_BASE}/${id}/media`;

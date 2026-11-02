@@ -43,34 +43,3 @@
   background: #94a3b8;
 }
 
-.chapter-list-scroll {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
-
-.chapter-list-scroll::-webkit-scrollbar {
-  width: 3px;
-}
-
-.chapter-list-scroll::-webkit-scrollbar-button,
-.chapter-list-scroll::-webkit-scrollbar-button:single-button,
-.chapter-list-scroll::-webkit-scrollbar-button:double-button,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical:start:decrement,
-.chapter-list-scroll::-webkit-scrollbar-button:vertical:end:increment,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal:start:decrement,
-.chapter-list-scroll::-webkit-scrollbar-button:horizontal:end:increment {
-  display: none;
-  -webkit-appearance: none;
-  appearance: none;
-  width: 0;
-  height: 0;
-  border: 0;
-  background: transparent;
-}
-
-.chapter-list-scroll::-webkit-scrollbar-thumb {
-  border-radius: 0;
-}
-
