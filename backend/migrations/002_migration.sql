@@ -59,7 +59,17 @@ CREATE TABLE IF NOT EXISTS audio_chunks (
 	chapter_audio_id CHAR(32) NOT NULL,
 	chunk_index INT NOT NULL,
 	audio_data LONGBLOB NOT NULL,
+	is_isolated BOOLEAN NOT NULL DEFAULT FALSE,
+	status VARCHAR(16) NOT NULL DEFAULT 'ready',
+	chunk_hash CHAR(64) NOT NULL DEFAULT '',
+	error_message VARCHAR(500) NULL,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	CONSTRAINT fk_audio_chunks_cache FOREIGN KEY (chapter_audio_id) REFERENCES chapter_audios(id) ON DELETE CASCADE,
 	UNIQUE KEY unique_audio_chunk (chapter_audio_id, chunk_index)
+);
+
+CREATE TABLE IF NOT EXISTS tts_blocklist (
+	word VARCHAR(255) NOT NULL PRIMARY KEY,
+	replacement TEXT NULL,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { AudioLines, Download } from "lucide-react";
+import { AudioLines, Download, ListChecks } from "lucide-react";
 import { BrandIcon } from "../../shared/ui";
 import "./sidebar.css";
 
@@ -20,6 +20,10 @@ export function Sidebar() {
 
       <div className="admin-sidebar-label">WORKSPACE</div>
       <nav className="admin-sidebar-nav" aria-label="Điều hướng chính">
+        <NavLink className={navClass} to="/tts-blocklist">
+          <ListChecks size={16} />
+          <span>Từ xử lý audio</span>
+        </NavLink>
         <NavLink className={navClass} to="/admin">
           <svg
             width="18"

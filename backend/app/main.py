@@ -26,9 +26,15 @@ from app.core.config import EDGE_VOICES, FRONTEND_ROOT, VOICE
 from app.core.logging import configure_console_encoding
 from app.repositories.database import get_connection
 from app.services.chapter_import import ChapterNotFound, fetch_chapter_from_url
-from app.services.audio_merge import AudioMergeError, NoAudioFilesError, merge_audio_files
+from app.services.audio_merge import (
+    AudioMergeError,
+    NoAudioFilesError,
+    concatenate_audio_chunks,
+    merge_audio_files,
+)
 from app.services.epub_import import import_epub
 from app.services.mp4 import has_video_track
+from app.services.tts_chunks import hash_tts_chunk, split_tts_content
 from app.services.tts_service import (
     EDGE_TTS_TOTAL_TIMEOUT_SECONDS,
     TTS_CONCURRENCY,
@@ -49,17 +55,27 @@ AUTO_AUDIO_GENERATING_LEASE_MINUTES = 30
 AUTO_AUDIO_WAKE = threading.Event()
 CHUNK_JOB_RETENTION_SECONDS = 60 * 60
 EDGE_TTS_CHUNK_SIZE = 1000
+AUDIO_ASSEMBLY_VERSION = "mp3-trimmed-continuous-v2"
 MAX_EPUB_UPLOAD_BYTES = 50 * 1024 * 1024
 # Edge TTS may reject overlapping requests for the same voice.
 EDGE_TTS_CHUNK_CONCURRENCY = TTS_CONCURRENCY
-EDGE_TTS_ATTEMPTS_BEFORE_CHUNK_RESET = 3
+EDGE_TTS_MAX_ATTEMPTS = 5
 EDGE_TTS_EXECUTOR = ThreadPoolExecutor(max_workers=EDGE_TTS_CHUNK_CONCURRENCY, thread_name_prefix="edge-tts")
+
+
+class AudioChunkGenerationError(RuntimeError):
+    pass
 
 
 def _tts_retry_delay(error, attempt):
     if isinstance(error, NoAudioReceived):
         return min(60, 15 * 2 ** min(attempt - 1, 2))
     return min(60, 2 ** min(attempt, 6))
+
+
+def audio_content_hash(voice, content):
+    fingerprint = f"{voice}\n{content}\n{AUDIO_ASSEMBLY_VERSION}"
+    return hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
 
 
 def _prune_finished_chunk_jobs_locked():
@@ -140,6 +156,10 @@ def auto_generate_missing_audio():
                     "AND ca.voice = %s AND ca.content_hash = SHA2(c.content, 256) "
                     "AND (ca.status = 'ready' OR (ca.status = 'generating' "
                     f"AND ca.updated_at >= NOW() - INTERVAL {AUTO_AUDIO_GENERATING_LEASE_MINUTES} MINUTE)) "
+                    "AND (ca.status != 'ready' OR ca.audio_id = ("
+                    "SELECT a.id FROM audios a WHERE a.content_hash = "
+                    f"SHA2(CONCAT(ca.voice, CHAR(10), c.content, CHAR(10), '{AUDIO_ASSEMBLY_VERSION}'), 256) "
+                    "LIMIT 1)) "
                     "WHERE ca.id IS NULL "
                     "AND NOT EXISTS ("
                     "SELECT 1 FROM chapter_audios failed_ca "
@@ -153,6 +173,10 @@ def auto_generate_missing_audio():
                     "AND earlier_ca.voice = %s "
                     "AND earlier_ca.content_hash = SHA2(earlier.content, 256) "
                     "AND earlier_ca.status = 'ready' "
+                    "AND earlier_ca.audio_id = ("
+                    "SELECT a.id FROM audios a WHERE a.content_hash = "
+                    f"SHA2(CONCAT(earlier_ca.voice, CHAR(10), earlier.content, CHAR(10), '{AUDIO_ASSEMBLY_VERSION}'), 256) "
+                    "LIMIT 1) "
                     "WHERE earlier.story_id = c.story_id "
                     "AND earlier.chapter_number < c.chapter_number "
                     "AND earlier_ca.id IS NULL) "
@@ -206,6 +230,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/stories":
             self.send_json(HTTPStatus.OK, self.list_stories())
+            return
+
+        if path == "/api/tts-blocklist":
+            self.list_tts_blocklist()
             return
 
         story_audio_download_match = re.fullmatch(r"/api/stories/([a-f0-9]{32})/audio-download", path)
@@ -287,6 +315,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/api/tts-blocklist":
+            self.create_tts_blocklist_entry()
+            return
+
         if path == "/api/import-chapter":
             self.import_chapter()
             return
@@ -410,6 +442,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
     def do_PUT(self):
         path = urlsplit(self.path).path
+        if path == "/api/tts-blocklist":
+            self.update_tts_blocklist_entry()
+            return
+
         story_match = re.fullmatch(r"/api/stories/([a-f0-9]+)", path)
         if story_match:
             self.update_story(story_match.group(1))
@@ -429,6 +465,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.update_chapter(chapter_match.group(1))
 
     def do_DELETE(self):
+        if urlsplit(self.path).path == "/api/tts-blocklist":
+            self.delete_tts_blocklist_entry()
+            return
+
         douyin_video_match = re.fullmatch(r"/api/saved-douyin-videos/([a-f0-9]{32})", urlsplit(self.path).path)
         if douyin_video_match:
             self.delete_douyin_video(douyin_video_match.group(1))
@@ -784,8 +824,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if not cache:
                 return None
 
+            cursor.execute("SELECT word, replacement FROM tts_blocklist ORDER BY word")
+            blocklist = cursor.fetchall()
             cursor.execute(
-                "SELECT id, chunk_index FROM audio_chunks "
+                "SELECT id, chunk_index, is_isolated, status, error_message FROM audio_chunks "
                 "WHERE chapter_audio_id = %s ORDER BY chunk_index",
                 (cache_id,),
             )
@@ -803,12 +845,15 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 "completedChunks": [
                     {
                         "index": chunk["chunk_index"],
+                        "isIsolated": bool(chunk["is_isolated"]),
+                        "chunkStatus": chunk["status"],
+                        "error": chunk["error_message"],
                         "url": f"/api/audio-chunks/{chunk['id']}",
                     }
                     for chunk in stored_chunks
                 ],
                 "completedCount": len(stored_chunks),
-                "totalChunks": len(self.split_content(cache["content"])),
+                "totalChunks": len(split_tts_content(cache["content"], blocklist)),
                 "activeChunks": [],
                 "voice": cache["voice"],
             }
@@ -823,44 +868,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if connection.is_connected():
                 connection.close()
 
-    @staticmethod
-    def split_content(content, max_size=EDGE_TTS_CHUNK_SIZE):
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", content) if part.strip()]
-        if not paragraphs:
-            return [content]
-
-        chunks = []
-        current = ""
-        for paragraph in paragraphs:
-            if len(paragraph) <= max_size:
-                if current and len(current) + len(paragraph) + 2 > max_size:
-                    chunks.append(current)
-                    current = ""
-                current = f"{current}\n\n{paragraph}".strip()
-                continue
-
-            while len(paragraph) > max_size:
-                cut = paragraph.rfind(" ", 0, max_size)
-                cut = cut if cut > 400 else max_size
-                piece, paragraph = paragraph[:cut].strip(), paragraph[cut:].strip()
-                if current:
-                    chunks.append(current)
-                    current = ""
-                if len(piece) > max_size:
-                    chunks.append(piece[:max_size])
-                    piece = piece[max_size:]
-                chunks.append(piece)
-
-            if current and len(current) + len(paragraph) + 2 > max_size:
-                chunks.append(current)
-                current = ""
-            current = f"{current}\n\n{paragraph}".strip()
-
-        if current:
-            chunks.append(current)
-
-        return chunks or [content]
-
     def start_audio_job(self, chapter_id, query):
         with AUDIO_JOB_START_LOCK:
             self._start_audio_job_locked(chapter_id, query)
@@ -872,6 +879,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
             voice = self.normalize_voice(query.get("voice", [None])[0])
             connection = get_connection()
             cursor = connection.cursor(dictionary=True)
+            cursor.execute("SELECT word, replacement FROM tts_blocklist ORDER BY word")
+            blocklist = cursor.fetchall()
             cursor.execute(
                 "SELECT id, chapter_number, title, content FROM chapters WHERE id = %s FOR UPDATE",
                 (chapter_id,),
@@ -882,31 +891,49 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 return
             content_hash = hashlib.sha256(chapter["content"].encode("utf-8")).hexdigest()
             cursor.execute(
-                "SELECT id, audio_id, status, "
+                "SELECT ca.id, ca.audio_id, ca.status, "
+                "(SELECT content_hash FROM audios WHERE id = ca.audio_id) AS audio_content_hash, "
                 f"(status = 'generating' AND updated_at >= NOW() - INTERVAL {AUTO_AUDIO_GENERATING_LEASE_MINUTES} MINUTE) "
-                "AS generation_active FROM chapter_audios "
-                "WHERE chapter_id = %s AND voice = %s AND content_hash = %s FOR UPDATE",
+                "AS generation_active FROM chapter_audios ca "
+                "WHERE ca.chapter_id = %s AND ca.voice = %s AND ca.content_hash = %s FOR UPDATE",
                 (chapter_id, voice, content_hash),
             )
             cache = cursor.fetchone()
             if cache and cache["status"] == "ready" and cache["audio_id"]:
                 cursor.execute(
-                    "SELECT id, chunk_index, OCTET_LENGTH(audio_data) AS audio_bytes FROM audio_chunks "
+                    "SELECT id, chunk_index, OCTET_LENGTH(audio_data) AS audio_bytes, "
+                    "is_isolated, status, chunk_hash "
+                    "FROM audio_chunks "
                     "WHERE chapter_audio_id = %s ORDER BY chunk_index",
                     (cache["id"],),
                 )
                 stored_chunks = cursor.fetchall()
-                chapter_chunks = self.split_content(chapter["content"])
-                cache_is_valid = len(stored_chunks) == len(chapter_chunks) and all(
+                chapter_chunks = split_tts_content(chapter["content"], blocklist)
+                cache_is_valid = (
+                    cache["audio_content_hash"] == audio_content_hash(voice, chapter["content"])
+                    and len(stored_chunks) == len(chapter_chunks)
+                    and all(
                     chunk["chunk_index"] == index
-                    and chunk["audio_bytes"] is not None
-                    and chunk["audio_bytes"] >= minimum_audio_bytes_for_text(chapter_chunks[index])
+                    and bool(chunk["is_isolated"]) == chapter_chunks[index]["is_isolated"]
+                    and chunk["chunk_hash"] == hash_tts_chunk(chapter_chunks[index])
+                    and (
+                        chunk["status"] == "ready"
+                        and chunk["audio_bytes"] is not None
+                        and chunk["audio_bytes"] >= minimum_audio_bytes_for_text(
+                            chapter_chunks[index]["replacement"]
+                            if chapter_chunks[index]["is_isolated"] and chapter_chunks[index]["replacement"]
+                            else chapter_chunks[index]["text"]
+                        )
+                    )
                     for index, chunk in enumerate(stored_chunks)
+                    )
                 )
                 if cache_is_valid:
                     response_chunks = [
                         {
                             "index": chunk["chunk_index"],
+                            "isIsolated": bool(chunk["is_isolated"]),
+                            "chunkStatus": chunk["status"],
                             "url": f"/api/audio-chunks/{chunk['id']}",
                         }
                         for chunk in stored_chunks
@@ -974,6 +1001,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     chapter["title"],
                     voice,
                     chapter["content"],
+                    blocklist,
                     queued_at,
                 ),
                 daemon=True,
@@ -989,16 +1017,30 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if connection and connection.is_connected():
                 connection.close()
 
-    def store_chunk(self, job_id, cache_id, index, audio):
+    def store_chunk(
+        self,
+        job_id,
+        cache_id,
+        index,
+        audio,
+        is_isolated,
+        status,
+        chunk_hash,
+        error_message=None,
+    ):
         chunk_id = uuid.uuid4().hex
         connection = get_connection()
         cursor = None
         try:
             cursor = connection.cursor()
             cursor.execute(
-                "INSERT INTO audio_chunks (id, chapter_audio_id, chunk_index, audio_data) VALUES (%s, %s, %s, %s) "
-                "ON DUPLICATE KEY UPDATE audio_data = VALUES(audio_data)",
-                (chunk_id, cache_id, index, audio),
+                "INSERT INTO audio_chunks "
+                "(id, chapter_audio_id, chunk_index, audio_data, is_isolated, status, chunk_hash, error_message) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON DUPLICATE KEY UPDATE audio_data = VALUES(audio_data), "
+                "is_isolated = VALUES(is_isolated), status = VALUES(status), "
+                "chunk_hash = VALUES(chunk_hash), error_message = VALUES(error_message)",
+                (chunk_id, cache_id, index, audio, is_isolated, status, chunk_hash, error_message),
             )
             cursor.execute(
                 "SELECT id FROM audio_chunks WHERE chapter_audio_id = %s AND chunk_index = %s",
@@ -1019,7 +1061,13 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if connection.is_connected():
                 connection.close()
         with CHUNK_JOBS_LOCK:
-            CHUNK_JOBS[job_id]["completedChunks"].append({"index": index, "url": f"/api/audio-chunks/{chunk_id}"})
+            CHUNK_JOBS[job_id]["completedChunks"].append({
+                "index": index,
+                "isIsolated": is_isolated,
+                "chunkStatus": status,
+                "error": error_message,
+                "url": f"/api/audio-chunks/{chunk_id}",
+            })
 
     async def synthesize_chunks_parallel(
         self,
@@ -1042,20 +1090,38 @@ class AudioHandler(SimpleHTTPRequestHandler):
         try:
             cursor = connection.cursor()
             cursor.execute(
-                "SELECT id, chunk_index, OCTET_LENGTH(audio_data) "
+                "SELECT id, chunk_index, OCTET_LENGTH(audio_data), is_isolated, status, chunk_hash, error_message "
                 "FROM audio_chunks WHERE chapter_audio_id = %s ORDER BY chunk_index",
                 (cache_id,),
             )
             stored_chunks = cursor.fetchall()
             existing_chunks = []
             invalid_chunk_ids = []
-            for chunk_id, chunk_index, audio_bytes in stored_chunks:
+            for chunk_id, chunk_index, audio_bytes, is_isolated, status, chunk_hash, error_message in stored_chunks:
+                chunk = chunks[chunk_index] if 0 <= chunk_index < len(chunks) else None
+                expected_text = (
+                    chunk["replacement"]
+                    if chunk and chunk["is_isolated"] and chunk["replacement"]
+                    else chunk["text"] if chunk else ""
+                )
                 if (
-                    0 <= chunk_index < len(chunks)
-                    and audio_bytes is not None
-                    and audio_bytes >= minimum_audio_bytes_for_text(chunks[chunk_index])
+                    chunk is not None
+                    and bool(is_isolated) == chunk["is_isolated"]
+                    and chunk_hash == hash_tts_chunk(chunk)
+                    and (
+                        status == "ready"
+                        and audio_bytes is not None
+                        and audio_bytes >= minimum_audio_bytes_for_text(expected_text)
+                    )
                 ):
-                    existing_chunks.append((chunk_id, chunk_index))
+                    existing_chunks.append((chunk_id, chunk_index, is_isolated, status, error_message))
+                elif (
+                    chunk is not None
+                    and bool(is_isolated) == chunk["is_isolated"]
+                    and chunk_hash == hash_tts_chunk(chunk)
+                    and status == "error"
+                ):
+                    continue
                 else:
                     invalid_chunk_ids.append((chunk_id,))
             if invalid_chunk_ids:
@@ -1067,16 +1133,28 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if connection.is_connected():
                 connection.close()
 
-        completed_indices = {chunk_index for _, chunk_index in existing_chunks}
+        completed_indices = {chunk_index for _, chunk_index, _, _, _ in existing_chunks}
         with CHUNK_JOBS_LOCK:
             CHUNK_JOBS[job_id]["completedChunks"] = [
-                {"index": chunk_index, "url": f"/api/audio-chunks/{chunk_id}"}
-                for chunk_id, chunk_index in existing_chunks
+                {
+                    "index": chunk_index,
+                    "isIsolated": bool(is_isolated),
+                    "chunkStatus": status,
+                    "error": error_message,
+                    "url": f"/api/audio-chunks/{chunk_id}",
+                }
+                for chunk_id, chunk_index, is_isolated, status, error_message in existing_chunks
             ]
-            CHUNK_JOBS[job_id]["completedCount"] = len(existing_chunks)
+            CHUNK_JOBS[job_id]["completedCount"] = len(completed_indices)
         first_chunk_ready = 0 in completed_indices
 
-        async def synth_one(index, text):
+        async def synth_one(index, chunk):
+            text = (
+                chunk["replacement"]
+                if chunk["is_isolated"] and chunk["replacement"]
+                else chunk["text"]
+            )
+            text_preview = " ".join(text.split())[:200]
             received_audio_bytes = 0
             next_progress_bytes = 1024 * 1024
             chunk_started_at = 0.0
@@ -1098,10 +1176,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
             try:
                 attempt = 0
-                attempts_since_reset = 0
-                while True:
+                while attempt < EDGE_TTS_MAX_ATTEMPTS:
                     attempt += 1
-                    attempts_since_reset += 1
                     if active_chunk is not None:
                         with CHUNK_JOBS_LOCK:
                             active_chunk.update({
@@ -1121,6 +1197,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                                     "attempt": attempt,
                                     "receivedBytes": 0,
                                     "state": "generating",
+                                    "textPreview": text_preview,
                                 }
                                 with CHUNK_JOBS_LOCK:
                                     CHUNK_JOBS[job_id]["activeChunks"].append(active_chunk)
@@ -1143,7 +1220,11 @@ class AudioHandler(SimpleHTTPRequestHandler):
                             audio = await asyncio.get_running_loop().run_in_executor(
                                 EDGE_TTS_EXECUTOR,
                                 asyncio.run,
-                                self.synthesize(text, voice, report_audio_progress),
+                                self.synthesize(
+                                    text,
+                                    voice,
+                                    report_audio_progress,
+                                ),
                             )
                         print(
                             f"[audio {job_id}] [{chapter_tag}] Đã tạo đoạn {index + 1}/{len(chunks)} "
@@ -1152,7 +1233,14 @@ class AudioHandler(SimpleHTTPRequestHandler):
                             flush=True,
                         )
                         os.environ.pop("AUDIO_TTS_RESTARTED_AFTER_NO_AUDIO", None)
-                        return index, audio, time.perf_counter() - chunk_started_at, attempt - 1
+                        return (
+                            index,
+                            audio,
+                            time.perf_counter() - chunk_started_at,
+                            attempt - 1,
+                            "ready",
+                            None,
+                        )
                     except Exception as error:
                         retry_error = (
                             RuntimeError(
@@ -1162,32 +1250,39 @@ class AudioHandler(SimpleHTTPRequestHandler):
                             else error
                         )
                         retry_delay = _tts_retry_delay(retry_error, attempt)
-                        cycle_attempt = attempts_since_reset
+                        final_attempt = attempt >= EDGE_TTS_MAX_ATTEMPTS
                         with CHUNK_JOBS_LOCK:
                             if active_chunk is not None:
                                 active_chunk.update({
-                                    "state": "retrying",
+                                    "state": "failed" if final_attempt else "retrying",
                                     "error": str(retry_error)[:160],
-                                    "retryInSeconds": retry_delay,
+                                    "retryInSeconds": 0 if final_attempt else retry_delay,
                                 })
-                        if attempts_since_reset >= EDGE_TTS_ATTEMPTS_BEFORE_CHUNK_RESET:
-                            print(
-                                f"[audio {job_id}] [{chapter_tag}] Đoạn {index + 1}/{len(chunks)} "
-                                f"lỗi {attempts_since_reset} lần liên tiếp; làm mới và chỉ tạo lại đoạn này. "
-                                f"Chương vẫn tiếp tục, chưa chuyển sang chương kế.",
-                                flush=True,
-                            )
-                            attempts_since_reset = 0
                         print(
                             f"[audio {job_id}] [{chapter_tag}] Lỗi đoạn {index + 1}/{len(chunks)} "
-                            f"(lần {attempt}, "
-                            f"{cycle_attempt}/{EDGE_TTS_ATTEMPTS_BEFORE_CHUNK_RESET} trước lần làm mới, "
+                            f"(lần {attempt}/{EDGE_TTS_MAX_ATTEMPTS}, "
                             f"{type(retry_error).__name__}, "
                             f"{time.perf_counter() - attempt_started_at:.2f}s, "
                             f"{received_audio_bytes:,} byte): {retry_error}. "
-                            f"Thử lại sau {retry_delay}s.",
+                            f"Nội dung: {text_preview!r}. "
+                            f"{'Đã hết lượt thử.' if final_attempt else f'Thử lại sau {retry_delay}s.'}",
                             flush=True,
                         )
+                        if final_attempt:
+                            excerpt = " ".join(text.split())[:200]
+                            error_message = (
+                                f"Đoạn {index + 1}/{len(chunks)} "
+                                f"(lần thử {attempt}/{EDGE_TTS_MAX_ATTEMPTS}), "
+                                f"nội dung: {excerpt!r}: {retry_error}"
+                            )
+                            return (
+                                index,
+                                b"",
+                                time.perf_counter() - chunk_started_at,
+                                attempt - 1,
+                                "error",
+                                error_message[:500],
+                            )
                         for seconds_left in range(retry_delay - 1, -1, -1):
                             await asyncio.sleep(1)
                             with CHUNK_JOBS_LOCK:
@@ -1200,25 +1295,35 @@ class AudioHandler(SimpleHTTPRequestHandler):
                             CHUNK_JOBS[job_id]["activeChunks"].remove(active_chunk)
 
         pending_chunks = [
-            (index, text)
-            for index, text in enumerate(chunks)
+            (index, chunk)
+            for index, chunk in enumerate(chunks)
             if index not in completed_indices
         ]
         completed_count = len(existing_chunks)
         results = []
         tasks = [
-            asyncio.create_task(synth_one(index, text))
-            for index, text in pending_chunks
+            asyncio.create_task(synth_one(index, chunk))
+            for index, chunk in pending_chunks
         ]
         for task in asyncio.as_completed(tasks):
             result = await task
             results.append(result)
-            index, audio, chunk_latency, retries = result
-            chunk_latencies.append(chunk_latency)
+            index, audio, chunk_latency, retries, status, error_message = result
+            if status == "ready":
+                chunk_latencies.append(chunk_latency)
             retry_count += retries
             retried_chunk_count += retries > 0
             store_started_at = time.perf_counter()
-            self.store_chunk(job_id, cache_id, index, audio)
+            self.store_chunk(
+                job_id,
+                cache_id,
+                index,
+                audio,
+                chunks[index]["is_isolated"],
+                status,
+                hash_tts_chunk(chunks[index]),
+                error_message,
+            )
             chunk_store_seconds += time.perf_counter() - store_started_at
             if index == 0 and not first_chunk_ready:
                 first_chunk_ready = True
@@ -1231,6 +1336,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
             with CHUNK_JOBS_LOCK:
                 CHUNK_JOBS[job_id]["completedCount"] = completed_count
         results.sort(key=lambda item: item[0])
+        failed_results = [result for result in results if result[4] == "error"]
         synthesis_wall_seconds = time.perf_counter() - generation_started_at
         average_chunk_seconds = sum(chunk_latencies) / len(chunk_latencies) if chunk_latencies else 0
         max_chunk_seconds = max(chunk_latencies, default=0)
@@ -1243,6 +1349,9 @@ class AudioHandler(SimpleHTTPRequestHandler):
             f"{synthesis_wall_seconds:.2f}s (ghi chunk {chunk_store_seconds:.2f}s).",
             flush=True,
         )
+        if failed_results:
+            details = "; ".join(result[5] for result in failed_results)
+            raise AudioChunkGenerationError(details[:500])
         return {
             "chunkCount": len(chunk_latencies),
             "averageChunkSeconds": average_chunk_seconds,
@@ -1264,12 +1373,13 @@ class AudioHandler(SimpleHTTPRequestHandler):
         chapter_title,
         voice,
         content,
+        blocklist,
         queued_at,
     ):
         job_started_at = time.perf_counter()
         thread_start_delay = job_started_at - queued_at
         split_started_at = time.perf_counter()
-        chunks = self.split_content(content)
+        chunks = split_tts_content(content, blocklist)
         split_seconds = time.perf_counter() - split_started_at
         chapter_label = " ".join(chapter_title.split())
         with CHUNK_JOBS_LOCK:
@@ -1309,13 +1419,13 @@ class AudioHandler(SimpleHTTPRequestHandler):
             read_chunks_seconds = time.perf_counter() - read_started_at
 
             join_started_at = time.perf_counter()
-            full_audio = b"".join(row[0] for row in audio_rows)
+            full_audio = concatenate_audio_chunks([row[0] for row in audio_rows])
             join_seconds = time.perf_counter() - join_started_at
 
             persist_started_at = time.perf_counter()
             connection = get_connection()
             cursor = connection.cursor()
-            audio_hash = hashlib.sha256(f"{voice}\n{content}".encode("utf-8")).hexdigest()
+            audio_hash = audio_content_hash(voice, content)
             cursor.execute("SELECT id FROM audios WHERE content_hash = %s", (audio_hash,))
             existing_audio = cursor.fetchone()
             audio_id = existing_audio[0] if existing_audio else uuid.uuid4().hex
@@ -1529,6 +1639,134 @@ class AudioHandler(SimpleHTTPRequestHandler):
         cursor.close()
         connection.close()
         return stories
+
+    @staticmethod
+    def read_tts_blocklist_payload(handler):
+        length = int(handler.headers.get("Content-Length", "0"))
+        if length < 1 or length > 65536:
+            raise ValueError("Dữ liệu từ cần xử lý không hợp lệ.")
+        payload = json.loads(handler.rfile.read(length).decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Dữ liệu từ cần xử lý không hợp lệ.")
+        word = str(payload.get("word", "")).strip()
+        replacement = payload.get("replacement")
+        if replacement is not None:
+            replacement = str(replacement).strip()
+        if not word or len(word) > 255:
+            raise ValueError("Từ hoặc cụm từ phải có từ 1 đến 255 ký tự.")
+        if replacement is not None and len(replacement) > 2000:
+            raise ValueError("Từ thay thế không được dài quá 2000 ký tự.")
+        return word, replacement
+
+    def list_tts_blocklist(self):
+        connection = get_connection()
+        cursor = None
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT word, replacement, created_at FROM tts_blocklist ORDER BY word"
+            )
+            entries = cursor.fetchall()
+            for entry in entries:
+                entry["replacement"] = entry["replacement"] or ""
+                entry["createdAt"] = entry.pop("created_at").isoformat()
+            self.send_json(HTTPStatus.OK, entries)
+        except mysql.connector.Error as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
+        finally:
+            if cursor:
+                cursor.close()
+            if connection.is_connected():
+                connection.close()
+
+    def create_tts_blocklist_entry(self):
+        try:
+            word, replacement = self.read_tts_blocklist_payload(self)
+            connection = get_connection()
+            cursor = None
+            try:
+                cursor = connection.cursor()
+                cursor.execute(
+                    "INSERT INTO tts_blocklist (word, replacement) VALUES (%s, %s)",
+                    (word, replacement),
+                )
+                connection.commit()
+                self.send_json(
+                    HTTPStatus.CREATED,
+                    {"word": word, "replacement": replacement or ""},
+                )
+            except mysql.connector.IntegrityError as error:
+                connection.rollback()
+                if error.errno == 1062:
+                    self.send_json(HTTPStatus.CONFLICT, {"message": "Từ hoặc cụm từ này đã có trong danh sách."})
+                else:
+                    raise
+            finally:
+                if cursor:
+                    cursor.close()
+                if connection.is_connected():
+                    connection.close()
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
+        except mysql.connector.Error as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
+
+    def update_tts_blocklist_entry(self):
+        try:
+            word, replacement = self.read_tts_blocklist_payload(self)
+            connection = get_connection()
+            cursor = None
+            try:
+                cursor = connection.cursor()
+                cursor.execute(
+                    "UPDATE tts_blocklist SET replacement = %s WHERE word = %s",
+                    (replacement, word),
+                )
+                if cursor.rowcount == 0:
+                    cursor.execute("SELECT word FROM tts_blocklist WHERE word = %s", (word,))
+                    if not cursor.fetchone():
+                        self.send_json(HTTPStatus.NOT_FOUND, {"message": "Không tìm thấy từ trong danh sách."})
+                        return
+                connection.commit()
+                self.send_json(
+                    HTTPStatus.OK,
+                    {"word": word, "replacement": replacement or ""},
+                )
+            except mysql.connector.IntegrityError as error:
+                connection.rollback()
+                self.send_json(HTTPStatus.CONFLICT, {"message": "Không thể cập nhật mục từ này."})
+            finally:
+                if cursor:
+                    cursor.close()
+                if connection.is_connected():
+                    connection.close()
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
+        except mysql.connector.Error as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
+
+    def delete_tts_blocklist_entry(self):
+        try:
+            word, _ = self.read_tts_blocklist_payload(self)
+            connection = get_connection()
+            cursor = None
+            try:
+                cursor = connection.cursor()
+                cursor.execute("DELETE FROM tts_blocklist WHERE word = %s", (word,))
+                if cursor.rowcount == 0:
+                    self.send_json(HTTPStatus.NOT_FOUND, {"message": "Không tìm thấy từ trong danh sách."})
+                    return
+                connection.commit()
+                self.send_json(HTTPStatus.OK, {"word": word, "deleted": True})
+            finally:
+                if cursor:
+                    cursor.close()
+                if connection.is_connected():
+                    connection.close()
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
+        except mysql.connector.Error as error:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
 
     def list_douyin_videos(self):
         connection = get_connection()
@@ -1938,7 +2176,12 @@ class AudioHandler(SimpleHTTPRequestHandler):
         except ConnectionError:
             pass
 
-    async def synthesize(self, text, voice=f"edge:{VOICE}", progress_callback=None):
+    async def synthesize(
+        self,
+        text,
+        voice=f"edge:{VOICE}",
+        progress_callback=None,
+    ):
         return await synthesize_text(text, voice, progress_callback)
 
     def send_json(self, status, payload):
@@ -1964,7 +2207,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
-        if isinstance(sys.exc_info()[1], ConnectionAbortedError):
+        if isinstance(
+            sys.exc_info()[1],
+            (ConnectionAbortedError, ConnectionResetError, BrokenPipeError),
+        ):
             return
         super().handle_error(request, client_address)
 
@@ -2025,6 +2271,44 @@ def ensure_douyin_tables():
     connection.close()
 
 
+def ensure_tts_tables():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS tts_blocklist ("
+        "word VARCHAR(255) NOT NULL PRIMARY KEY,"
+        "replacement TEXT NULL,"
+        "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    )
+    cursor.execute("SHOW COLUMNS FROM audio_chunks LIKE 'is_isolated'")
+    if not cursor.fetchone():
+        cursor.execute(
+            "ALTER TABLE audio_chunks "
+            "ADD COLUMN is_isolated BOOLEAN NOT NULL DEFAULT FALSE"
+        )
+    cursor.execute("SHOW COLUMNS FROM audio_chunks LIKE 'status'")
+    if not cursor.fetchone():
+        cursor.execute(
+            "ALTER TABLE audio_chunks "
+            "ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'ready'"
+        )
+    cursor.execute("SHOW COLUMNS FROM audio_chunks LIKE 'chunk_hash'")
+    if not cursor.fetchone():
+        cursor.execute(
+            "ALTER TABLE audio_chunks "
+            "ADD COLUMN chunk_hash CHAR(64) NOT NULL DEFAULT ''"
+        )
+    cursor.execute("SHOW COLUMNS FROM audio_chunks LIKE 'error_message'")
+    if not cursor.fetchone():
+        cursor.execute(
+            "ALTER TABLE audio_chunks "
+            "ADD COLUMN error_message VARCHAR(500) NULL"
+        )
+    connection.commit()
+    cursor.close()
+    connection.close()
+
+
 def recover_interrupted_audio_jobs():
     connection = get_connection()
     cursor = None
@@ -2058,6 +2342,7 @@ def recover_interrupted_audio_jobs():
 if __name__ == "__main__":
     ensure_playback_tables()
     ensure_douyin_tables()
+    ensure_tts_tables()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "50001"))
     wait_for_port = os.environ.pop("AUDIO_BACKEND_WAIT_FOR_PORT", None) == "1"

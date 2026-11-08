@@ -3,7 +3,7 @@ const MISSING_DATA = "Không tìm thấy dữ liệu chương trên trang Truy�
 export const truyenH = {
   id: "truyen-h",
   matches: (url) =>
-    url.hostname === "truyen-h.com" &&
+    ["truyen-h.com", "www.truyen-h.com"].includes(url.hostname) &&
     url.pathname === "/reader" &&
     /^[A-Za-z0-9_-]{1,200}$/.test(url.searchParams.get("story") || "") &&
     /^\d+$/.test(url.searchParams.get("chapter") || ""),

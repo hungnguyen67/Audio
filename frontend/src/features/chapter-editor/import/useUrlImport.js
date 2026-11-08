@@ -37,8 +37,9 @@ export function useUrlImport() {
     let failure = null;
     let reachedEnd = false;
     let reachedLimit = false;
+    const chapterLimit = parsed.source.maxChapters ?? MAX_URL_IMPORT_CHAPTERS;
     try {
-      for (let offset = 0; offset < MAX_URL_IMPORT_CHAPTERS; offset += 1) {
+      for (let offset = 0; offset < chapterLimit; offset += 1) {
         const chapterNumber = parsed.chapterNumber + offset;
         dispatch({
           type: "IMPORT_MESSAGE",
@@ -63,7 +64,11 @@ export function useUrlImport() {
           break;
         }
       }
-      reachedLimit = !reachedEnd && !failure && fetched.length === MAX_URL_IMPORT_CHAPTERS;
+      reachedLimit =
+        !parsed.source.maxChapters &&
+        !reachedEnd &&
+        !failure &&
+        fetched.length === MAX_URL_IMPORT_CHAPTERS;
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;
     }
@@ -95,6 +100,8 @@ export function useUrlImport() {
         }`
       : reachedLimit
         ? ` Đã đạt giới hạn an toàn ${MAX_URL_IMPORT_CHAPTERS} chương.`
+        : parsed.source.maxChapters && fetched.length === parsed.source.maxChapters
+          ? " Nguồn này chỉ nhập chương theo link; không tự đoán link các chương tiếp theo."
         : "";
 
     dispatch({

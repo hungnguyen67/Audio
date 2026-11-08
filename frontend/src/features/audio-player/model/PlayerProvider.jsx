@@ -56,6 +56,11 @@ export function PlayerProvider({ children }) {
 
   const play = useCallback(
     async (storyId, target, options = {}) => {
+      if (!/^[a-f0-9]{32}$/.test(target?.id ?? "")) {
+        setStatus("Mã chương không hợp lệ. Hãy tải lại danh sách chương.");
+        return false;
+      }
+
       persistence.flush(); // lưu vị trí chương đang nghe trước khi chuyển
       cancelPending();
       const controller = new AbortController();
