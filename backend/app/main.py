@@ -54,12 +54,12 @@ AUTO_AUDIO_RETRY_MINUTES = 3
 AUTO_AUDIO_GENERATING_LEASE_MINUTES = 30
 AUTO_AUDIO_WAKE = threading.Event()
 CHUNK_JOB_RETENTION_SECONDS = 60 * 60
-EDGE_TTS_CHUNK_SIZE = 1000
+EDGE_TTS_CHUNK_WORD_LIMIT = 30
 AUDIO_ASSEMBLY_VERSION = "mp3-trimmed-continuous-v2"
 MAX_EPUB_UPLOAD_BYTES = 50 * 1024 * 1024
 # Edge TTS may reject overlapping requests for the same voice.
 EDGE_TTS_CHUNK_CONCURRENCY = TTS_CONCURRENCY
-EDGE_TTS_MAX_ATTEMPTS = 5
+EDGE_TTS_MAX_ATTEMPTS = 3
 EDGE_TTS_EXECUTOR = ThreadPoolExecutor(max_workers=EDGE_TTS_CHUNK_CONCURRENCY, thread_name_prefix="edge-tts")
 
 
@@ -232,10 +232,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, self.list_stories())
             return
 
-        if path == "/api/tts-blocklist":
-            self.list_tts_blocklist()
-            return
-
         story_audio_download_match = re.fullmatch(r"/api/stories/([a-f0-9]{32})/audio-download", path)
         if story_audio_download_match:
             self.download_story_audio(story_audio_download_match.group(1))
@@ -254,7 +250,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {
                 "pythonExecutable": sys.executable,
                 "edgeTtsVersion": edge_tts.__version__,
-                "chunkSize": EDGE_TTS_CHUNK_SIZE,
+                "chunkWordLimit": EDGE_TTS_CHUNK_WORD_LIMIT,
                 "chunkConcurrency": EDGE_TTS_CHUNK_CONCURRENCY,
                 "ttsStats": get_tts_stats(),
             })
@@ -315,10 +311,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path == "/api/tts-blocklist":
-            self.create_tts_blocklist_entry()
-            return
-
         if path == "/api/import-chapter":
             self.import_chapter()
             return
@@ -442,10 +434,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
 
     def do_PUT(self):
         path = urlsplit(self.path).path
-        if path == "/api/tts-blocklist":
-            self.update_tts_blocklist_entry()
-            return
-
         story_match = re.fullmatch(r"/api/stories/([a-f0-9]+)", path)
         if story_match:
             self.update_story(story_match.group(1))
@@ -465,10 +453,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.update_chapter(chapter_match.group(1))
 
     def do_DELETE(self):
-        if urlsplit(self.path).path == "/api/tts-blocklist":
-            self.delete_tts_blocklist_entry()
-            return
-
         douyin_video_match = re.fullmatch(r"/api/saved-douyin-videos/([a-f0-9]{32})", urlsplit(self.path).path)
         if douyin_video_match:
             self.delete_douyin_video(douyin_video_match.group(1))
@@ -824,8 +808,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if not cache:
                 return None
 
-            cursor.execute("SELECT word, replacement FROM tts_blocklist ORDER BY word")
-            blocklist = cursor.fetchall()
             cursor.execute(
                 "SELECT id, chunk_index, is_isolated, status, error_message FROM audio_chunks "
                 "WHERE chapter_audio_id = %s ORDER BY chunk_index",
@@ -853,7 +835,12 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     for chunk in stored_chunks
                 ],
                 "completedCount": len(stored_chunks),
-                "totalChunks": len(split_tts_content(cache["content"], blocklist)),
+                "totalChunks": len(
+                    split_tts_content(
+                        cache["content"],
+                        max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+                    )
+                ),
                 "activeChunks": [],
                 "voice": cache["voice"],
             }
@@ -879,8 +866,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
             voice = self.normalize_voice(query.get("voice", [None])[0])
             connection = get_connection()
             cursor = connection.cursor(dictionary=True)
-            cursor.execute("SELECT word, replacement FROM tts_blocklist ORDER BY word")
-            blocklist = cursor.fetchall()
             cursor.execute(
                 "SELECT id, chapter_number, title, content FROM chapters WHERE id = %s FOR UPDATE",
                 (chapter_id,),
@@ -908,7 +893,10 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     (cache["id"],),
                 )
                 stored_chunks = cursor.fetchall()
-                chapter_chunks = split_tts_content(chapter["content"], blocklist)
+                chapter_chunks = split_tts_content(
+                    chapter["content"],
+                    max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+                )
                 cache_is_valid = (
                     cache["audio_content_hash"] == audio_content_hash(voice, chapter["content"])
                     and len(stored_chunks) == len(chapter_chunks)
@@ -1001,7 +989,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     chapter["title"],
                     voice,
                     chapter["content"],
-                    blocklist,
                     queued_at,
                 ),
                 daemon=True,
@@ -1373,13 +1360,15 @@ class AudioHandler(SimpleHTTPRequestHandler):
         chapter_title,
         voice,
         content,
-        blocklist,
         queued_at,
     ):
         job_started_at = time.perf_counter()
         thread_start_delay = job_started_at - queued_at
         split_started_at = time.perf_counter()
-        chunks = split_tts_content(content, blocklist)
+        chunks = split_tts_content(
+            content,
+            max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+        )
         split_seconds = time.perf_counter() - split_started_at
         chapter_label = " ".join(chapter_title.split())
         with CHUNK_JOBS_LOCK:
@@ -1639,134 +1628,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
         cursor.close()
         connection.close()
         return stories
-
-    @staticmethod
-    def read_tts_blocklist_payload(handler):
-        length = int(handler.headers.get("Content-Length", "0"))
-        if length < 1 or length > 65536:
-            raise ValueError("Dữ liệu từ cần xử lý không hợp lệ.")
-        payload = json.loads(handler.rfile.read(length).decode("utf-8"))
-        if not isinstance(payload, dict):
-            raise ValueError("Dữ liệu từ cần xử lý không hợp lệ.")
-        word = str(payload.get("word", "")).strip()
-        replacement = payload.get("replacement")
-        if replacement is not None:
-            replacement = str(replacement).strip()
-        if not word or len(word) > 255:
-            raise ValueError("Từ hoặc cụm từ phải có từ 1 đến 255 ký tự.")
-        if replacement is not None and len(replacement) > 2000:
-            raise ValueError("Từ thay thế không được dài quá 2000 ký tự.")
-        return word, replacement
-
-    def list_tts_blocklist(self):
-        connection = get_connection()
-        cursor = None
-        try:
-            cursor = connection.cursor(dictionary=True)
-            cursor.execute(
-                "SELECT word, replacement, created_at FROM tts_blocklist ORDER BY word"
-            )
-            entries = cursor.fetchall()
-            for entry in entries:
-                entry["replacement"] = entry["replacement"] or ""
-                entry["createdAt"] = entry.pop("created_at").isoformat()
-            self.send_json(HTTPStatus.OK, entries)
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
-        finally:
-            if cursor:
-                cursor.close()
-            if connection.is_connected():
-                connection.close()
-
-    def create_tts_blocklist_entry(self):
-        try:
-            word, replacement = self.read_tts_blocklist_payload(self)
-            connection = get_connection()
-            cursor = None
-            try:
-                cursor = connection.cursor()
-                cursor.execute(
-                    "INSERT INTO tts_blocklist (word, replacement) VALUES (%s, %s)",
-                    (word, replacement),
-                )
-                connection.commit()
-                self.send_json(
-                    HTTPStatus.CREATED,
-                    {"word": word, "replacement": replacement or ""},
-                )
-            except mysql.connector.IntegrityError as error:
-                connection.rollback()
-                if error.errno == 1062:
-                    self.send_json(HTTPStatus.CONFLICT, {"message": "Từ hoặc cụm từ này đã có trong danh sách."})
-                else:
-                    raise
-            finally:
-                if cursor:
-                    cursor.close()
-                if connection.is_connected():
-                    connection.close()
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
-
-    def update_tts_blocklist_entry(self):
-        try:
-            word, replacement = self.read_tts_blocklist_payload(self)
-            connection = get_connection()
-            cursor = None
-            try:
-                cursor = connection.cursor()
-                cursor.execute(
-                    "UPDATE tts_blocklist SET replacement = %s WHERE word = %s",
-                    (replacement, word),
-                )
-                if cursor.rowcount == 0:
-                    cursor.execute("SELECT word FROM tts_blocklist WHERE word = %s", (word,))
-                    if not cursor.fetchone():
-                        self.send_json(HTTPStatus.NOT_FOUND, {"message": "Không tìm thấy từ trong danh sách."})
-                        return
-                connection.commit()
-                self.send_json(
-                    HTTPStatus.OK,
-                    {"word": word, "replacement": replacement or ""},
-                )
-            except mysql.connector.IntegrityError as error:
-                connection.rollback()
-                self.send_json(HTTPStatus.CONFLICT, {"message": "Không thể cập nhật mục từ này."})
-            finally:
-                if cursor:
-                    cursor.close()
-                if connection.is_connected():
-                    connection.close()
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
-
-    def delete_tts_blocklist_entry(self):
-        try:
-            word, _ = self.read_tts_blocklist_payload(self)
-            connection = get_connection()
-            cursor = None
-            try:
-                cursor = connection.cursor()
-                cursor.execute("DELETE FROM tts_blocklist WHERE word = %s", (word,))
-                if cursor.rowcount == 0:
-                    self.send_json(HTTPStatus.NOT_FOUND, {"message": "Không tìm thấy từ trong danh sách."})
-                    return
-                connection.commit()
-                self.send_json(HTTPStatus.OK, {"word": word, "deleted": True})
-            finally:
-                if cursor:
-                    cursor.close()
-                if connection.is_connected():
-                    connection.close()
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"message": str(error)})
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
 
     def list_douyin_videos(self):
         connection = get_connection()
@@ -2271,15 +2132,9 @@ def ensure_douyin_tables():
     connection.close()
 
 
-def ensure_tts_tables():
+def ensure_audio_chunk_tables():
     connection = get_connection()
     cursor = connection.cursor()
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS tts_blocklist ("
-        "word VARCHAR(255) NOT NULL PRIMARY KEY,"
-        "replacement TEXT NULL,"
-        "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-    )
     cursor.execute("SHOW COLUMNS FROM audio_chunks LIKE 'is_isolated'")
     if not cursor.fetchone():
         cursor.execute(
@@ -2342,7 +2197,7 @@ def recover_interrupted_audio_jobs():
 if __name__ == "__main__":
     ensure_playback_tables()
     ensure_douyin_tables()
-    ensure_tts_tables()
+    ensure_audio_chunk_tables()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "50001"))
     wait_for_port = os.environ.pop("AUDIO_BACKEND_WAIT_FOR_PORT", None) == "1"

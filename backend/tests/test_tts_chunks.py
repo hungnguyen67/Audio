@@ -14,52 +14,57 @@ class TtsChunksTests(unittest.TestCase):
             "Á B\n\nC",
         )
 
-    def test_sensitive_word_is_isolated_and_matches_case_insensitively(self):
-        chunks = split_tts_content(
-            "Trước TỪ nhạy cảm sau.",
-            [{"word": "từ nhạy cảm", "replacement": "cụm thay thế"}],
-        )
+    def test_regular_content_splits_only_between_words(self):
+        chunks = split_tts_content("từ " * 1200, max_words=30)
+        self.assertTrue(all(20 <= len(chunk["text"].split()) <= 30 for chunk in chunks))
+        self.assertEqual(" ".join(chunk["text"] for chunk in chunks), " ".join(["từ"] * 1200))
+
+    def test_short_paragraphs_are_grouped_into_twenty_to_thirty_word_chunks(self):
+        paragraphs = [f"Đây là đoạn văn ngắn số {index}." for index in range(1, 101)]
+
+        chunks = split_tts_content("\n\n".join(paragraphs), max_words=30)
+
+        self.assertTrue(all(20 <= len(chunk["text"].split()) <= 30 for chunk in chunks))
         self.assertEqual(
-            chunks,
-            [
-                {"text": "Trước", "is_isolated": False, "replacement": ""},
-                {"text": "TỪ nhạy cảm", "is_isolated": True, "replacement": "cụm thay thế"},
-                {"text": "sau.", "is_isolated": False, "replacement": ""},
-            ],
+            " ".join(" ".join(chunk["text"].split()) for chunk in chunks),
+            " ".join("\n\n".join(paragraphs).split()),
         )
 
-    def test_sensitive_word_uses_whole_word_boundaries(self):
-        chunks = split_tts_content(
-            "cat scatter cat",
-            [{"word": "cat", "replacement": ""}],
-        )
+    def test_long_paragraph_chunks_stay_within_word_range(self):
+        sentence = "Đây là một câu dài để kiểm tra ranh giới chunk trong văn bản đọc truyện."
+        content = " ".join([sentence] * 10)
+
+        chunks = split_tts_content(content, max_words=30)
+
+        self.assertTrue(all(20 <= len(chunk["text"].split()) <= 30 for chunk in chunks))
         self.assertEqual(
-            [chunk["text"] for chunk in chunks],
-            ["cat", "scatter", "cat"],
+            " ".join(chunk["text"] for chunk in chunks),
+            content,
         )
-        self.assertEqual([chunk["is_isolated"] for chunk in chunks], [True, False, True])
 
-    def test_three_matches_isolates_the_middle_match(self):
+    def test_story_text_chunks_stay_within_word_range(self):
+        first_sentence = (
+            "Đương nhiên, tại đây tu luyện bên trong, tô mực cũng không có quên "
+            "chiếu cố Chu Trúc Thanh mẹ Chu khanh nguyệt này mỹ phụ nhân."
+        )
+        second_sentence = (
+            "Trải qua tô mực ngày đêm chiếu cố, hiện tại Chu khanh nguyệt là càng ngà."
+        )
+
         chunks = split_tts_content(
-            "đầu X giữa X cuối X hết",
-            [{"word": "X", "replacement": "ích"}],
+            f"{first_sentence} {second_sentence}",
+            max_words=30,
         )
+
+        self.assertTrue(all(20 <= len(chunk["text"].split()) <= 30 for chunk in chunks))
         self.assertEqual(
-            chunks,
-            [
-                {"text": "đầu X giữa", "is_isolated": False, "replacement": ""},
-                {"text": "X", "is_isolated": True, "replacement": "ích"},
-                {"text": "cuối X hết", "is_isolated": False, "replacement": ""},
-            ],
+            " ".join(chunk["text"] for chunk in chunks),
+            f"{first_sentence} {second_sentence}",
         )
 
-    def test_regular_content_still_obeys_chunk_size(self):
-        chunks = split_tts_content("a " * 1200, [], max_size=1000)
-        self.assertTrue(all(len(chunk["text"]) <= 1000 for chunk in chunks))
-
-    def test_chunk_hash_changes_when_replacement_changes(self):
-        source = split_tts_content("word", [{"word": "word", "replacement": "first"}])[0]
-        changed = split_tts_content("word", [{"word": "word", "replacement": "second"}])[0]
+    def test_chunk_hash_changes_when_text_changes(self):
+        source = split_tts_content("first")[0]
+        changed = split_tts_content("second")[0]
         self.assertNotEqual(hash_tts_chunk(source), hash_tts_chunk(changed))
 
 if __name__ == "__main__":

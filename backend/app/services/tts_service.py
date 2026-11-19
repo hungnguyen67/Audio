@@ -18,9 +18,9 @@ EDGE_TTS_TOTAL_TIMEOUT_SECONDS = 180
 EDGE_TTS_MIN_REQUEST_INTERVAL_SECONDS = 2.5
 EDGE_TTS_MIN_AUDIO_BYTES = 2048
 EDGE_TTS_MIN_AUDIO_BYTES_PER_CHARACTER = 2
-TTS_CONCURRENCY = int(os.environ.get("TTS_CONCURRENCY", "3"))
-if not 1 <= TTS_CONCURRENCY <= 4:
-    raise ValueError("TTS_CONCURRENCY phải nằm trong khoảng 1 đến 4.")
+TTS_CONCURRENCY = int(os.environ.get("TTS_CONCURRENCY", "10"))
+if not 1 <= TTS_CONCURRENCY <= 10:
+    raise ValueError("TTS_CONCURRENCY phải nằm trong khoảng 1 đến 10.")
 
 EDGE_TTS_REQUEST_SLOTS = threading.BoundedSemaphore(TTS_CONCURRENCY)
 _REQUEST_START_LOCK = threading.Lock()

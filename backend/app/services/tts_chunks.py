@@ -16,95 +16,54 @@ def normalize_tts_text(text):
     return normalized.strip()
 
 
-def _split_regular_content(content, max_size):
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", content) if part.strip()]
-    if not paragraphs:
-        paragraphs = [content]
+def _split_regular_content(content, max_words):
+    word_spans = list(re.finditer(r"\S+", content))
+    if not word_spans:
+        return [content] if content else []
 
+    min_words = min(20, max_words)
     chunks = []
-    current = ""
-    for paragraph in paragraphs:
-        if len(paragraph) <= max_size:
-            if current and len(current) + len(paragraph) + 2 > max_size:
-                chunks.append(current)
-                current = ""
-            current = f"{current}\n\n{paragraph}".strip()
-            continue
+    start = 0
+    while start < len(word_spans):
+        remaining = len(word_spans) - start
+        if remaining <= max_words or remaining < min_words * 2:
+            chunks.append(content[word_spans[start].start():].strip())
+            break
 
-        while len(paragraph) > max_size:
-            cut = paragraph.rfind(" ", 0, max_size)
-            cut = cut if cut > 400 else max_size
-            piece, paragraph = paragraph[:cut].strip(), paragraph[cut:].strip()
-            if current:
-                chunks.append(current)
-                current = ""
-            chunks.append(piece)
-
-        if current and len(current) + len(paragraph) + 2 > max_size:
-            chunks.append(current)
-            current = ""
-        current = f"{current}\n\n{paragraph}".strip()
-
-    if current:
-        chunks.append(current)
-    return chunks or [content]
-
-
-def split_tts_content(content, blocklist, max_size=1000):
-    normalized = normalize_tts_text(content)
-    entries = [
-        {
-            "word": normalize_tts_text(entry.get("word")),
-            "replacement": normalize_tts_text(entry.get("replacement") or ""),
-        }
-        for entry in blocklist
-        if normalize_tts_text(entry.get("word"))
-    ]
-    if not entries:
-        return [
-            {"text": text, "is_isolated": False, "replacement": ""}
-            for text in _split_regular_content(normalized, max_size)
+        chunk_count = (remaining + max_words - 1) // max_words
+        max_cut = min(max_words, remaining - (chunk_count - 1) * min_words)
+        target_cut = (remaining + chunk_count - 1) // chunk_count
+        window = word_spans[start:start + max_cut]
+        sentence_cuts = [
+            index + 1
+            for index, word in enumerate(window)
+            if re.search(r"""[.!?…！？。]["'”’」』】）)]*$""", word.group())
+        ]
+        clause_cuts = [
+            index + 1
+            for index, word in enumerate(window)
+            if re.search(r"""[,，;；:：]["'”’」』】）)]*$""", word.group())
         ]
 
-    alternatives = sorted({entry["word"] for entry in entries}, key=len, reverse=True)
-    matcher = re.compile(
-        rf"(?<!\w)(?:{'|'.join(re.escape(word) for word in alternatives)})(?!\w)",
-        re.IGNORECASE,
-    )
-    entries_by_word = {entry["word"].casefold(): entry for entry in entries}
-    matches = list(matcher.finditer(normalized))
-    if not matches:
-        return [
-            {"text": text, "is_isolated": False, "replacement": ""}
-            for text in _split_regular_content(normalized, max_size)
-        ]
+        def preferred_cut(candidates):
+            valid = [point for point in candidates if min_words <= point <= max_cut]
+            return min(valid, key=lambda point: abs(point - target_cut)) if valid else 0
 
-    isolated_indices = {1} if len(matches) == 3 else set(range(len(matches)))
-    chunks = []
-    position = 0
-
-    def append_normal(text):
-        if not text.strip():
-            return
-        chunks.extend(
-            {"text": part, "is_isolated": False, "replacement": ""}
-            for part in _split_regular_content(text, max_size)
+        cut = preferred_cut(sentence_cuts) or preferred_cut(clause_cuts) or target_cut
+        chunks.append(
+            content[word_spans[start].start():window[cut - 1].end()].strip()
         )
+        start += cut
 
-    for index, match in enumerate(matches):
-        if index not in isolated_indices:
-            continue
-        append_normal(normalized[position:match.start()])
-        entry = entries_by_word[match.group().casefold()]
-        chunks.append({
-            "text": match.group(),
-            "is_isolated": True,
-            "replacement": entry["replacement"],
-        })
-        position = match.end()
-
-    append_normal(normalized[position:])
     return chunks
+
+
+def split_tts_content(content, max_words=30):
+    normalized = normalize_tts_text(content)
+    return [
+        {"text": text, "is_isolated": False, "replacement": ""}
+        for text in _split_regular_content(normalized, max_words)
+    ]
 
 
 def hash_tts_chunk(chunk):
