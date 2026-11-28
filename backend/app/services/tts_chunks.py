@@ -58,11 +58,39 @@ def _split_regular_content(content, max_words):
     return chunks
 
 
-def split_tts_content(content, max_words=30):
+def split_tts_content(content, max_words=30, max_bytes=None):
     normalized = normalize_tts_text(content)
+    chunks = _split_regular_content(normalized, max_words)
+    if max_bytes is not None:
+        if max_bytes < 1:
+            raise ValueError("max_bytes phải lớn hơn 0.")
+        if not chunks:
+            return []
+
+        def fits_byte_limit(candidate):
+            return all(len(chunk.encode("utf-8")) <= max_bytes for chunk in candidate)
+
+        lower = max_words
+        while lower > 1 and not fits_byte_limit(chunks):
+            lower = max(1, lower // 2)
+            chunks = _split_regular_content(normalized, lower)
+        if not fits_byte_limit(chunks):
+            raise ValueError("Một từ trong nội dung vượt quá giới hạn byte của đoạn TTS.")
+
+        word_count = len(re.findall(r"\S+", normalized))
+        upper = max(lower, word_count)
+        while lower < upper:
+            candidate_limit = (lower + upper + 1) // 2
+            candidate_chunks = _split_regular_content(normalized, candidate_limit)
+            if fits_byte_limit(candidate_chunks):
+                lower = candidate_limit
+                chunks = candidate_chunks
+            else:
+                upper = candidate_limit - 1
+
     return [
         {"text": text, "is_isolated": False, "replacement": ""}
-        for text in _split_regular_content(normalized, max_words)
+        for text in chunks
     ]
 
 

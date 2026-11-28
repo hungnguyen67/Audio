@@ -55,6 +55,7 @@ AUTO_AUDIO_GENERATING_LEASE_MINUTES = 30
 AUTO_AUDIO_WAKE = threading.Event()
 CHUNK_JOB_RETENTION_SECONDS = 60 * 60
 EDGE_TTS_CHUNK_WORD_LIMIT = 30
+EDGE_TTS_MAX_CHUNK_BYTES = 3000
 AUDIO_ASSEMBLY_VERSION = "mp3-trimmed-continuous-v2"
 MAX_EPUB_UPLOAD_BYTES = 50 * 1024 * 1024
 # Edge TTS may reject overlapping requests for the same voice.
@@ -250,7 +251,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {
                 "pythonExecutable": sys.executable,
                 "edgeTtsVersion": edge_tts.__version__,
-                "chunkWordLimit": EDGE_TTS_CHUNK_WORD_LIMIT,
+                "maxChunkBytes": EDGE_TTS_MAX_CHUNK_BYTES,
                 "chunkConcurrency": EDGE_TTS_CHUNK_CONCURRENCY,
                 "ttsStats": get_tts_stats(),
             })
@@ -829,7 +830,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
                         "index": chunk["chunk_index"],
                         "isIsolated": bool(chunk["is_isolated"]),
                         "chunkStatus": chunk["status"],
-                        "error": chunk["error_message"],
                         "url": f"/api/audio-chunks/{chunk['id']}",
                     }
                     for chunk in stored_chunks
@@ -839,6 +839,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     split_tts_content(
                         cache["content"],
                         max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+                        max_bytes=EDGE_TTS_MAX_CHUNK_BYTES,
                     )
                 ),
                 "activeChunks": [],
@@ -847,7 +848,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
             if status == "completed":
                 job["finalUrl"] = f"/api/audio/{cache['audio_id']}"
             elif status == "failed":
-                job["message"] = cache["error_message"] or "Tạo audio thất bại."
+                job["message"] = "Tạo audio thất bại. Xem log backend để biết chi tiết."
             return job
         finally:
             if cursor:
@@ -896,6 +897,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 chapter_chunks = split_tts_content(
                     chapter["content"],
                     max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+                    max_bytes=EDGE_TTS_MAX_CHUNK_BYTES,
                 )
                 cache_is_valid = (
                     cache["audio_content_hash"] == audio_content_hash(voice, chapter["content"])
@@ -1141,7 +1143,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 if chunk["is_isolated"] and chunk["replacement"]
                 else chunk["text"]
             )
-            text_preview = " ".join(text.split())[:200]
             received_audio_bytes = 0
             next_progress_bytes = 1024 * 1024
             chunk_started_at = 0.0
@@ -1184,7 +1185,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
                                     "attempt": attempt,
                                     "receivedBytes": 0,
                                     "state": "generating",
-                                    "textPreview": text_preview,
                                 }
                                 with CHUNK_JOBS_LOCK:
                                     CHUNK_JOBS[job_id]["activeChunks"].append(active_chunk)
@@ -1251,16 +1251,14 @@ class AudioHandler(SimpleHTTPRequestHandler):
                             f"{type(retry_error).__name__}, "
                             f"{time.perf_counter() - attempt_started_at:.2f}s, "
                             f"{received_audio_bytes:,} byte): {retry_error}. "
-                            f"Nội dung: {text_preview!r}. "
                             f"{'Đã hết lượt thử.' if final_attempt else f'Thử lại sau {retry_delay}s.'}",
                             flush=True,
                         )
                         if final_attempt:
-                            excerpt = " ".join(text.split())[:200]
                             error_message = (
                                 f"Đoạn {index + 1}/{len(chunks)} "
                                 f"(lần thử {attempt}/{EDGE_TTS_MAX_ATTEMPTS}), "
-                                f"nội dung: {excerpt!r}: {retry_error}"
+                                f"lỗi: {retry_error}"
                             )
                             return (
                                 index,
@@ -1368,6 +1366,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
         chunks = split_tts_content(
             content,
             max_words=EDGE_TTS_CHUNK_WORD_LIMIT,
+            max_bytes=EDGE_TTS_MAX_CHUNK_BYTES,
         )
         split_seconds = time.perf_counter() - split_started_at
         chapter_label = " ".join(chapter_title.split())

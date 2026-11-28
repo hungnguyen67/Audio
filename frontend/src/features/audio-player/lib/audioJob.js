@@ -35,8 +35,7 @@ function describeProgress(job) {
           const retry = chunk.attempt > 1 ? ` (lần thử ${chunk.attempt})` : "";
           if (chunk.state === "retrying") {
             const reason = chunk.error ? `: ${chunk.error}` : "";
-            const text = chunk.textPreview ? ` · Nội dung: “${chunk.textPreview}”` : "";
-            return `đoạn ${number} · thử lại sau ${chunk.retryInSeconds ?? 0}s${reason}${text}`;
+            return `đoạn ${number} · thử lại sau ${chunk.retryInSeconds ?? 0}s${reason}`;
           }
           if (chunk.state === "queued") {
             return `đoạn ${number}${retry} · đang chờ lượt`;

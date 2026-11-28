@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, RotateCw, Volume2 } from "lucide-react";
+import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
@@ -137,26 +137,6 @@ export function AudioControls() {
           {formatTime(displayedTime)} / {formatTime(duration)}{live ? " · đang tạo" : ""}
         </span>
       </div>
-    </div>
-  );
-}
-
-export function AudioVolume() {
-  const { settings } = usePlayer();
-  return (
-    <div className="audio-volume">
-      <Volume2 size={15} aria-hidden="true" />
-      <input
-        className="audio-range"
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={settings.volume}
-        style={{ "--range-progress": `${settings.volume * 100}%` }}
-        aria-label="Âm lượng"
-        onChange={(event) => settings.setVolume(Number(event.target.value))}
-      />
     </div>
   );
 }

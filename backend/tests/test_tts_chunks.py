@@ -62,6 +62,17 @@ class TtsChunksTests(unittest.TestCase):
             f"{first_sentence} {second_sentence}",
         )
 
+    def test_long_chapter_chunks_stay_under_utf8_byte_limit(self):
+        sentence = "Đây là một câu chuyện dài được dùng để kiểm tra việc chia đoạn audio. "
+        content = (sentence * (53931 // len(sentence) + 1))[:53931]
+
+        chunks = split_tts_content(content, max_words=30, max_bytes=3000)
+
+        self.assertLessEqual(len(chunks), 100)
+        self.assertGreater(len(chunks), 20)
+        self.assertTrue(all(len(chunk["text"].encode("utf-8")) <= 3000 for chunk in chunks))
+        self.assertEqual(" ".join(chunk["text"] for chunk in chunks), content.strip())
+
     def test_chunk_hash_changes_when_text_changes(self):
         source = split_tts_content("first")[0]
         changed = split_tts_content("second")[0]
