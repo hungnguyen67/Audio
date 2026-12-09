@@ -2,7 +2,6 @@ import asyncio
 from email.parser import BytesParser
 from email.policy import default as email_policy
 import hashlib
-import ipaddress
 import json
 import os
 import re
@@ -11,7 +10,7 @@ import sys
 import tempfile
 import threading
 import time
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import Request, urlopen
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
@@ -90,46 +89,6 @@ def _prune_finished_chunk_jobs_locked():
     for job_id in expired_jobs:
         CHUNK_JOBS.pop(job_id, None)
 
-
-DOUYIN_MEDIA_HOSTS = (
-    "douyin.com",
-    "douyinvod.com",
-    "douyinpic.com",
-    "byteimg.com",
-    "bytefcdn.com",
-    "ibytedtos.com",
-    "snssdk.com",
-    "bytedance.com",
-    "zjcdn.com",
-)
-DOUYIN_MAX_MEDIA_BYTES = 512 * 1024 * 1024
-DOUYIN_MAX_DURATION_SECONDS = 20 * 60
-
-
-def is_allowed_douyin_media_url(url):
-    try:
-        parsed = urlsplit(url)
-        hostname = (parsed.hostname or "").rstrip(".").lower()
-        if parsed.scheme != "https" or not hostname or parsed.username or parsed.password:
-            return False
-        if parsed.port not in (None, 443):
-            return False
-        try:
-            ipaddress.ip_address(hostname)
-            return False
-        except ValueError:
-            pass
-        return any(hostname == domain or hostname.endswith(f".{domain}") for domain in DOUYIN_MEDIA_HOSTS)
-    except ValueError:
-        return False
-
-
-class DouyinMediaRedirectHandler(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        target_url = urljoin(req.full_url, newurl)
-        if not is_allowed_douyin_media_url(target_url):
-            raise ValueError("Đường dẫn chuyển hướng video không hợp lệ.")
-        return super().redirect_request(req, fp, code, msg, headers, target_url)
 
 
 def auto_generate_missing_audio():
@@ -238,15 +197,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
             self.download_story_audio(story_audio_download_match.group(1))
             return
 
-        if path == "/api/saved-douyin-videos":
-            self.list_douyin_videos()
-            return
-
-        douyin_video_match = re.fullmatch(r"/api/saved-douyin-videos/([a-f0-9]{32})/media", path)
-        if douyin_video_match:
-            self.stream_douyin_video(douyin_video_match.group(1))
-            return
-
         if path == "/api/runtime-info":
             self.send_json(HTTPStatus.OK, {
                 "pythonExecutable": sys.executable,
@@ -349,13 +299,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Dữ liệu danh sách tập phải ở định dạng JSON UTF-8 hợp lệ."})
             return
 
-        if path == "/api/saved-douyin-videos":
-            self.save_douyin_video()
-            return
-
-        if path == "/api/saved-douyin-videos/delete":
-            self.delete_douyin_videos()
-            return
         if path == "/api/chapters":
             self.save_chapter()
             return
@@ -454,11 +397,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
         self.update_chapter(chapter_match.group(1))
 
     def do_DELETE(self):
-        douyin_video_match = re.fullmatch(r"/api/saved-douyin-videos/([a-f0-9]{32})", urlsplit(self.path).path)
-        if douyin_video_match:
-            self.delete_douyin_video(douyin_video_match.group(1))
-            return
-
         chapter_match = re.fullmatch(r"/api/chapters/([a-f0-9]+)", self.path)
         if chapter_match:
             self.delete_chapter(chapter_match.group(1))
@@ -1628,296 +1566,6 @@ class AudioHandler(SimpleHTTPRequestHandler):
         connection.close()
         return stories
 
-    def list_douyin_videos(self):
-        connection = get_connection()
-        cursor = connection.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT id, aweme_id AS awemeId, title, author, cover_url AS cover, "
-            "duration_seconds AS duration, file_size AS fileSize, created_at AS createdAt "
-            "FROM douyin_videos ORDER BY created_at DESC"
-        )
-        videos = cursor.fetchall()
-        cursor.close()
-        connection.close()
-        for video in videos:
-            video["createdAt"] = video["createdAt"].isoformat()
-            video["mediaUrl"] = f"/api/saved-douyin-videos/{video['id']}/media"
-        self.send_json(HTTPStatus.OK, videos)
-
-    def save_douyin_video(self):
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > 65536:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Thông tin video không hợp lệ."})
-                return
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ValueError("Dữ liệu video không hợp lệ.")
-
-            media_url = str(payload.get("videoUrl", "")).strip()
-            additional_media_urls = payload.get("videoUrls", [])
-            if not isinstance(additional_media_urls, list):
-                raise ValueError("Danh sách luồng video không hợp lệ.")
-            media_urls = list(dict.fromkeys(
-                url.strip()
-                for url in [media_url, *additional_media_urls]
-                if isinstance(url, str) and url.strip()
-            ))[:8]
-            aweme_id = str(payload.get("awemeId", "")).strip()[:128]
-            title = str(payload.get("title", "")).strip()[:1000]
-            author = str(payload.get("author", "")).strip()[:255]
-            cover_url = str(payload.get("cover", "")).strip()[:2048]
-            duration = int(payload.get("duration", 0) or 0)
-            if not title or not media_urls:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Thiếu thông tin video cần lưu."})
-                return
-            if duration < 1:
-                self.send_json(
-                    HTTPStatus.BAD_REQUEST,
-                    {"message": "Không xác định được thời lượng video nên không thể kiểm tra giới hạn 20 phút."},
-                )
-                return
-            if duration > DOUYIN_MAX_DURATION_SECONDS:
-                self.send_json(
-                    HTTPStatus.BAD_REQUEST,
-                    {"message": "Chỉ hỗ trợ lưu video có thời lượng tối đa 20 phút."},
-                )
-                return
-            media_urls = [url for url in media_urls if is_allowed_douyin_media_url(url)]
-            if not media_urls:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Nguồn video không hợp lệ."})
-                return
-
-            connection = get_connection()
-            cursor = connection.cursor()
-            cursor.execute("SELECT @@max_allowed_packet")
-            packet_limit = int(cursor.fetchone()[0])
-            cursor.close()
-            connection.close()
-            maximum_size = min(DOUYIN_MAX_MEDIA_BYTES, packet_limit - 1024 * 1024)
-            if maximum_size < 1:
-                self.send_json(
-                    HTTPStatus.SERVICE_UNAVAILABLE,
-                    {"message": "Giới hạn gói dữ liệu MySQL quá thấp để lưu video."},
-                )
-                return
-            maximum_size_mb = maximum_size // (1024 * 1024)
-            size_limit_message = f"Video vượt quá giới hạn lưu hiện tại: {maximum_size_mb} MB."
-
-            opener = build_opener(DouyinMediaRedirectHandler())
-            media_data = None
-            last_download_error = None
-            saw_oversized_video = False
-            saw_unsupported_media = False
-            for candidate_url in media_urls:
-                try:
-                    candidate_oversized = False
-                    request = Request(
-                        candidate_url,
-                        headers={
-                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
-                            "Referer": "https://www.douyin.com/",
-                        },
-                    )
-                    with opener.open(request, timeout=60) as response:
-                        if not is_allowed_douyin_media_url(response.geturl()):
-                            last_download_error = "Nguồn chuyển hướng video không hợp lệ."
-                            continue
-                        content_type = response.headers.get_content_type().lower()
-                        content_length = response.headers.get("Content-Length")
-                        if content_length and int(content_length) > maximum_size:
-                            saw_oversized_video = True
-                            continue
-
-                        chunks = []
-                        total_size = 0
-                        while True:
-                            chunk = response.read(min(65536, maximum_size - total_size + 1))
-                            if not chunk:
-                                break
-                            total_size += len(chunk)
-                            if total_size > maximum_size:
-                                candidate_oversized = True
-                                saw_oversized_video = True
-                                break
-                            chunks.append(chunk)
-
-                    if candidate_oversized:
-                        continue
-
-                    candidate_data = b"".join(chunks)
-                    is_mp4 = content_type in ("video/mp4", "application/mp4") or (
-                        len(candidate_data) >= 8 and candidate_data[4:8] == b"ftyp"
-                    )
-                    if not is_mp4 or not candidate_data or not has_video_track(candidate_data):
-                        saw_unsupported_media = True
-                        continue
-                    media_data = candidate_data
-                    break
-                except (OSError, ValueError) as error:
-                    last_download_error = str(error)
-
-            if media_data is None:
-                if saw_unsupported_media:
-                    self.send_json(
-                        HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-                        {"message": "Không tìm thấy luồng MP4 có hình ảnh; các luồng tải về chỉ có âm thanh hoặc không hợp lệ."},
-                    )
-                elif saw_oversized_video:
-                    self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"message": size_limit_message})
-                else:
-                    message = f"Không tải được video từ nguồn: {last_download_error}" if last_download_error else "Nguồn video trả về tệp rỗng."
-                    self.send_json(HTTPStatus.BAD_GATEWAY, {"message": message})
-                return
-
-            video_id = uuid.uuid4().hex
-            connection = get_connection()
-            cursor = connection.cursor()
-            if aweme_id and aweme_id != "unknown":
-                cursor.execute("SELECT id FROM douyin_videos WHERE aweme_id = %s LIMIT 1", (aweme_id,))
-                existing = cursor.fetchone()
-                if existing:
-                    cursor.close()
-                    connection.close()
-                    self.send_json(
-                        HTTPStatus.CONFLICT,
-                        {"message": "Video này đã có trong thư viện.", "id": existing[0]},
-                    )
-                    return
-            cursor.execute(
-                "INSERT INTO douyin_videos "
-                "(id, aweme_id, title, author, cover_url, duration_seconds, file_size, video_data) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                (video_id, aweme_id, title, author, cover_url, duration, len(media_data), media_data),
-            )
-            connection.commit()
-            cursor.close()
-            connection.close()
-            self.send_json(
-                HTTPStatus.CREATED,
-                {
-                    "id": video_id,
-                    "awemeId": aweme_id,
-                    "title": title,
-                    "author": author,
-                    "cover": cover_url,
-                    "duration": duration,
-                    "fileSize": len(media_data),
-                    "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "mediaUrl": f"/api/saved-douyin-videos/{video_id}/media",
-                },
-            )
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"message": f"Dữ liệu video không hợp lệ: {error}"})
-        except OSError as error:
-            self.send_json(HTTPStatus.BAD_GATEWAY, {"message": f"Không tải được video từ nguồn: {error}"})
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
-
-    def stream_douyin_video(self, video_id):
-        range_header = self.headers.get("Range")
-        connection = get_connection()
-        cursor = connection.cursor()
-        cursor.execute(
-            "SELECT title, OCTET_LENGTH(video_data) FROM douyin_videos WHERE id = %s",
-            (video_id,),
-        )
-        row = cursor.fetchone()
-        if not row:
-            cursor.close()
-            connection.close()
-            self.send_error(HTTPStatus.NOT_FOUND)
-            return
-
-        title, total_size = row
-        start = 0
-        end = total_size - 1
-        if range_header:
-            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
-            if not match or not any(match.groups()):
-                cursor.close()
-                connection.close()
-                self.send_error(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
-                return
-            range_start, range_end = match.groups()
-            if range_start:
-                start = int(range_start)
-                if range_end:
-                    end = min(int(range_end), total_size - 1)
-            else:
-                suffix_length = int(range_end)
-                start = max(total_size - suffix_length, 0)
-            if start >= total_size or start > end:
-                cursor.close()
-                connection.close()
-                self.send_error(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
-                return
-
-        cursor.execute(
-            "SELECT SUBSTRING(video_data, %s, %s) FROM douyin_videos WHERE id = %s",
-            (start + 1, end - start + 1, video_id),
-        )
-        media_data = cursor.fetchone()[0]
-        cursor.close()
-        connection.close()
-
-        self.send_response(HTTPStatus.PARTIAL_CONTENT if range_header else HTTPStatus.OK)
-        self.send_header("Content-Type", "video/mp4")
-        self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(len(media_data)))
-        self.send_header("Content-Disposition", f'inline; filename="{quote(title[:100] or "video", safe="")}.mp4"')
-        if range_header:
-            self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
-        self.end_headers()
-        try:
-            self.wfile.write(media_data)
-        except ConnectionError:
-            pass
-
-    def delete_douyin_video(self, video_id):
-        connection = get_connection()
-        cursor = connection.cursor()
-        cursor.execute("DELETE FROM douyin_videos WHERE id = %s", (video_id,))
-        deleted = cursor.rowcount
-        connection.commit()
-        cursor.close()
-        connection.close()
-        if not deleted:
-            self.send_json(HTTPStatus.NOT_FOUND, {"message": "Không tìm thấy video cần xóa."})
-            return
-        self.send_json(HTTPStatus.OK, {"deleted": deleted})
-
-    def delete_douyin_videos(self):
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > 16384:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Danh sách video cần xóa không hợp lệ."})
-                return
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-            ids = payload.get("ids") if isinstance(payload, dict) else None
-            if (
-                not isinstance(ids, list)
-                or not ids
-                or len(ids) > 100
-                or any(not isinstance(video_id, str) or not re.fullmatch(r"[a-f0-9]{32}", video_id) for video_id in ids)
-            ):
-                self.send_json(HTTPStatus.BAD_REQUEST, {"message": "Chọn từ 1 đến 100 video hợp lệ để xóa."})
-                return
-
-            placeholders = ", ".join(["%s"] * len(set(ids)))
-            connection = get_connection()
-            cursor = connection.cursor()
-            cursor.execute(f"DELETE FROM douyin_videos WHERE id IN ({placeholders})", tuple(set(ids)))
-            deleted = cursor.rowcount
-            connection.commit()
-            cursor.close()
-            connection.close()
-            self.send_json(HTTPStatus.OK, {"deleted": deleted})
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as error:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"message": f"Danh sách video không hợp lệ: {error}"})
-        except mysql.connector.Error as error:
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"message": f"Lỗi MySQL: {error}"})
-
     def create_story(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -2109,28 +1757,6 @@ def ensure_playback_tables():
     connection.close()
 
 
-def ensure_douyin_tables():
-    connection = get_connection()
-    cursor = connection.cursor()
-    cursor.execute(
-        "CREATE TABLE IF NOT EXISTS douyin_videos ("
-        "id CHAR(32) NOT NULL PRIMARY KEY,"
-        "aweme_id VARCHAR(128) NOT NULL DEFAULT '',"
-        "title VARCHAR(1000) NOT NULL,"
-        "author VARCHAR(255) NOT NULL DEFAULT '',"
-        "cover_url VARCHAR(2048) NOT NULL DEFAULT '',"
-        "duration_seconds INT UNSIGNED NOT NULL DEFAULT 0,"
-        "file_size BIGINT UNSIGNED NOT NULL,"
-        "video_data LONGBLOB NOT NULL,"
-        "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-        "INDEX idx_douyin_videos_created_at (created_at),"
-        "INDEX idx_douyin_videos_aweme_id (aweme_id))"
-    )
-    connection.commit()
-    cursor.close()
-    connection.close()
-
-
 def ensure_audio_chunk_tables():
     connection = get_connection()
     cursor = connection.cursor()
@@ -2195,7 +1821,6 @@ def recover_interrupted_audio_jobs():
 
 if __name__ == "__main__":
     ensure_playback_tables()
-    ensure_douyin_tables()
     ensure_audio_chunk_tables()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "50001"))

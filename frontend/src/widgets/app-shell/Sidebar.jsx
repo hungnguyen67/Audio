@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { AudioLines, Download } from "lucide-react";
+import { AudioLines } from "lucide-react";
 import { BrandIcon } from "../../shared/ui";
 import "./sidebar.css";
 
@@ -39,10 +39,6 @@ export function Sidebar() {
         <NavLink className={navClass} to="/library">
           <AudioLines size={16} />
           <span>Khám phá truyện</span>
-        </NavLink>
-        <NavLink className={navClass} to="/videos">
-          <Download size={16} />
-          <span>Thư viện video</span>
         </NavLink>
       </nav>
     </aside>
