@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import closing
 from email.parser import BytesParser
 from email.policy import default as email_policy
 import hashlib
@@ -15,6 +16,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from itertools import chain, groupby
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import edge_tts
@@ -76,6 +78,16 @@ def _tts_retry_delay(error, attempt):
 def audio_content_hash(voice, content):
     fingerprint = f"{voice}\n{content}\n{AUDIO_ASSEMBLY_VERSION}"
     return hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+
+
+def _iter_audio_chunks(cache_id):
+    connection = get_connection()
+    try:
+        with closing(connection.cursor(buffered=False)) as cursor:
+            cursor.execute("SELECT audio_data FROM audio_chunks WHERE chapter_audio_id = %s ORDER BY chunk_index", (cache_id,))
+            yield from (row[0] for row in cursor)
+    finally:
+        connection.close()
 
 
 def _prune_finished_chunk_jobs_locked():
@@ -1007,6 +1019,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
     ):
         chapter_tag = f"Tập {chapter_number}"
         semaphore = asyncio.Semaphore(max_concurrency)
+        chunk_hashes = [hash_tts_chunk(chunk) for chunk in chunks]
         generation_started_at = time.perf_counter()
         chunk_latencies = []
         retry_count = 0
@@ -1026,26 +1039,25 @@ class AudioHandler(SimpleHTTPRequestHandler):
             invalid_chunk_ids = []
             for chunk_id, chunk_index, audio_bytes, is_isolated, status, chunk_hash, error_message in stored_chunks:
                 chunk = chunks[chunk_index] if 0 <= chunk_index < len(chunks) else None
-                expected_text = (
-                    chunk["replacement"]
-                    if chunk and chunk["is_isolated"] and chunk["replacement"]
-                    else chunk["text"] if chunk else ""
-                )
                 if (
                     chunk is not None
                     and bool(is_isolated) == chunk["is_isolated"]
-                    and chunk_hash == hash_tts_chunk(chunk)
+                    and chunk_hash == chunk_hashes[chunk_index]
                     and (
                         status == "ready"
                         and audio_bytes is not None
-                        and audio_bytes >= minimum_audio_bytes_for_text(expected_text)
+                        and audio_bytes >= minimum_audio_bytes_for_text(
+                            chunk["replacement"]
+                            if chunk["is_isolated"] and chunk["replacement"]
+                            else chunk["text"]
+                        )
                     )
                 ):
                     existing_chunks.append((chunk_id, chunk_index, is_isolated, status, error_message))
                 elif (
                     chunk is not None
                     and bool(is_isolated) == chunk["is_isolated"]
-                    and chunk_hash == hash_tts_chunk(chunk)
+                    and chunk_hash == chunk_hashes[chunk_index]
                     and status == "error"
                 ):
                     continue
@@ -1217,23 +1229,22 @@ class AudioHandler(SimpleHTTPRequestHandler):
                         if active_chunk in CHUNK_JOBS[job_id]["activeChunks"]:
                             CHUNK_JOBS[job_id]["activeChunks"].remove(active_chunk)
 
-        pending_chunks = [
-            (index, chunk)
+        completed_count = len(existing_chunks)
+        tasks = {
+            asyncio.create_task(synth_one(index, chunk))
             for index, chunk in enumerate(chunks)
             if index not in completed_indices
-        ]
-        completed_count = len(existing_chunks)
-        results = []
-        tasks = [
-            asyncio.create_task(synth_one(index, chunk))
-            for index, chunk in pending_chunks
-        ]
+        }
+        for task in tasks:
+            task.add_done_callback(tasks.discard)
+        failed_results = []
         for task in asyncio.as_completed(tasks):
             result = await task
-            results.append(result)
             index, audio, chunk_latency, retries, status, error_message = result
             if status == "ready":
                 chunk_latencies.append(chunk_latency)
+            elif status == "error":
+                failed_results.append(result)
             retry_count += retries
             retried_chunk_count += retries > 0
             store_started_at = time.perf_counter()
@@ -1244,7 +1255,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 audio,
                 chunks[index]["is_isolated"],
                 status,
-                hash_tts_chunk(chunks[index]),
+                chunk_hashes[index],
                 error_message,
             )
             chunk_store_seconds += time.perf_counter() - store_started_at
@@ -1258,8 +1269,8 @@ class AudioHandler(SimpleHTTPRequestHandler):
             completed_count += 1
             with CHUNK_JOBS_LOCK:
                 CHUNK_JOBS[job_id]["completedCount"] = completed_count
-        results.sort(key=lambda item: item[0])
-        failed_results = [result for result in results if result[4] == "error"]
+
+        failed_results.sort(key=lambda result: result[0])
         synthesis_wall_seconds = time.perf_counter() - generation_started_at
         average_chunk_seconds = sum(chunk_latencies) / len(chunk_latencies) if chunk_latencies else 0
         max_chunk_seconds = max(chunk_latencies, default=0)
@@ -1327,25 +1338,9 @@ class AudioHandler(SimpleHTTPRequestHandler):
                     max_concurrency=EDGE_TTS_CHUNK_CONCURRENCY,
                 )
             )
-            read_started_at = time.perf_counter()
-            connection = get_connection()
-            cursor = None
-            try:
-                cursor = connection.cursor()
-                cursor.execute(
-                    "SELECT audio_data FROM audio_chunks WHERE chapter_audio_id = %s ORDER BY chunk_index",
-                    (cache_id,),
-                )
-                audio_rows = cursor.fetchall()
-            finally:
-                if cursor:
-                    cursor.close()
-                if connection.is_connected():
-                    connection.close()
-            read_chunks_seconds = time.perf_counter() - read_started_at
-
             join_started_at = time.perf_counter()
-            full_audio = concatenate_audio_chunks([row[0] for row in audio_rows])
+            with closing(_iter_audio_chunks(cache_id)) as audio_chunks:
+                full_audio = concatenate_audio_chunks(audio_chunks)
             join_seconds = time.perf_counter() - join_started_at
 
             persist_started_at = time.perf_counter()
@@ -1396,7 +1391,7 @@ class AudioHandler(SimpleHTTPRequestHandler):
                 f"  Thời gian: chia {split_seconds:.4f}s; chờ thread {thread_start_delay:.4f}s; "
                 f"TTS + ghi chunk {parallel_metrics['parallelStageSeconds']:.2f}s "
                 f"(ghi chunk {parallel_metrics['chunkStoreSeconds']:.2f}s); "
-                f"đọc chunk {read_chunks_seconds:.2f}s; ghép audio {join_seconds:.4f}s; "
+                f"đọc chunk + ghép audio {join_seconds:.2f}s; "
                 f"lưu cuối vào MySQL {persist_seconds:.2f}s.",
                 flush=True,
             )
@@ -1532,36 +1527,38 @@ class AudioHandler(SimpleHTTPRequestHandler):
     def list_stories(self):
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
-        cursor.execute("SELECT id, title, description, created_at FROM stories ORDER BY created_at DESC")
-        stories = cursor.fetchall()
-        for story in stories:
-            cursor.execute(
-                "SELECT c.id, c.chapter_number, c.title, c.created_at, "
-                "(SELECT ready_audio.id FROM chapter_audios ready_ca "
-                "JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id "
-                "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
-                "AND ready_ca.content_hash = SHA2(c.content, 256) "
-                "ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id, "
-                "(SELECT COUNT(DISTINCT ready_ca.chapter_id) FROM chapter_audios ready_ca "
-                "JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id "
-                "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
-                "AND ready_ca.content_hash = SHA2(c.content, 256)) AS audio_count "
-                "FROM chapters c "
-                "WHERE c.story_id = %s ORDER BY c.chapter_number",
-                (story["id"],),
-            )
-            story["chapters"] = [
-                {
-                    "id": chapter["id"],
-                    "number": chapter["chapter_number"],
-                    "title": chapter["title"],
-                    "audioCount": chapter["audio_count"],
-                    "audioUrl": f"/api/audio/{chapter['audio_id']}?download=1" if chapter["audio_id"] else None,
-                    "createdAt": chapter["created_at"].isoformat(),
-                }
-                for chapter in cursor.fetchall()
-            ]
-            story["created_at"] = story["created_at"].isoformat()
+        cursor.execute(
+            "SELECT s.id AS story_id, s.title AS story_title, "
+            "s.description AS story_description, s.created_at AS story_created_at, "
+            "c.id AS chapter_id, c.chapter_number, c.title AS chapter_title, "
+            "c.created_at AS chapter_created_at, "
+            "(SELECT ready_audio.id FROM chapter_audios ready_ca "
+            "JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id "
+            "WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' "
+            "AND ready_ca.content_hash = SHA2(c.content, 256) "
+            "ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id "
+            "FROM stories s LEFT JOIN chapters c ON c.story_id = s.id "
+            "ORDER BY s.created_at DESC, s.id, c.chapter_number"
+        )
+        stories = []
+        for _, rows in groupby(cursor.fetchall(), key=lambda row: row["story_id"]):
+            story = next(rows)
+            stories.append({
+                "id": story["story_id"], "title": story["story_title"],
+                "description": story["story_description"],
+                "created_at": story["story_created_at"].isoformat(),
+                "chapters": [
+                    {
+                        "id": row["chapter_id"], "number": row["chapter_number"],
+                        "title": row["chapter_title"],
+                        "audioCount": int(row["audio_id"] is not None),
+                        "audioUrl": f"/api/audio/{row['audio_id']}?download=1" if row["audio_id"] else None,
+                        "createdAt": row["chapter_created_at"].isoformat(),
+                    }
+                    for row in chain((story,), rows)
+                    if row["chapter_id"] is not None
+                ],
+            })
         cursor.close()
         connection.close()
         return stories

@@ -14,6 +14,12 @@ class TtsChunksTests(unittest.TestCase):
             "Á B\n\nC",
         )
 
+    def test_rejects_invalid_max_words(self):
+        for max_words in (0, -1, 1.5, True):
+            with self.subTest(max_words=max_words):
+                with self.assertRaisesRegex(ValueError, "max_words phải là số nguyên lớn hơn 0"):
+                    split_tts_content("một hai ba", max_words=max_words)
+
     def test_regular_content_splits_only_between_words(self):
         chunks = split_tts_content("từ " * 1200, max_words=30)
         self.assertTrue(all(20 <= len(chunk["text"].split()) <= 30 for chunk in chunks))

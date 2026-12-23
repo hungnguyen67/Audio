@@ -58,7 +58,7 @@ class AudioMergeTests(unittest.TestCase):
                 )
                 chunks.append(source_path.read_bytes())
 
-            output = concatenate_audio_chunks(chunks, ffmpeg_path=FFMPEG)
+            output = concatenate_audio_chunks(iter(chunks), ffmpeg_path=FFMPEG)
             output_path = temp_path / "trimmed-continuous.mp3"
             output_path.write_bytes(output)
             probe = subprocess.run(
