@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 pub const EDGE_VOICE: &str = "edge:vi-VN-HoaiMyNeural";
 pub const TRUSTED_CLIENT_TOKEN: &str = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-pub const AUDIO_ASSEMBLY_VERSION: &str = "mp3-trimmed-continuous-v2";
+pub const AUDIO_ASSEMBLY_VERSION: &str = "mp3-smooth-gapless-v3";
 
 pub const CHUNK_WORD_LIMIT: usize = 30;
 pub const MAX_CHUNK_BYTES: usize = 3000;
@@ -15,14 +15,15 @@ pub const AUTO_AUDIO_LEASE_MINUTES: i64 = 30;
 pub const CHUNK_JOB_RETENTION_SECS: u64 = 3600;
 
 pub const TTS_MIN_REQUEST_INTERVAL_SECS: f64 = 0.5;
-pub const TTS_RECEIVE_TIMEOUT_SECS: u64 = 120;
+/// Khoảng lặng tối đa giữa hai frame của Edge TTS; quá mức này coi như máy chủ treo.
+pub const TTS_RECEIVE_TIMEOUT_SECS: u64 = 20;
 pub const TTS_TOTAL_TIMEOUT_SECS: u64 = 180;
 pub const TTS_MAX_ATTEMPTS: u32 = 3;
 pub const TTS_MIN_AUDIO_BYTES: usize = 2048;
 pub const TTS_MIN_BYTES_PER_CHAR: usize = 2;
 
 /// Số ký tự tối đa cho mỗi yêu cầu Google TTS (endpoint trả HTTP 400 khi quá ~200).
-pub const TTS_FALLBACK_MAX_CHARS: usize = 180;
+pub const TTS_FALLBACK_MAX_CHARS: usize = 190;
 /// Số yêu cầu dự phòng chạy song song trong một lô.
 pub const TTS_FALLBACK_BATCH: usize = 4;
 /// Số lần Edge TTS trả về "không có audio" liên tiếp trước khi tạm ngưng nó.

@@ -7,9 +7,45 @@ use tokio::process::Command;
 use crate::log_line;
 
 const FFMPEG_TIMEOUT_SECS: u64 = 1800;
-const TRIM_FILTER: &str = "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.05,\
+/// Longest pause we let a sentence keep, in seconds (`AUDIO_PAUSE_SECONDS`).
+const DEFAULT_PAUSE_SECONDS: f64 = 0.14;
+/// A pause must be at least this much longer than the kept part before it is cut,
+/// so only the long sentence gaps are touched and short breaths stay natural.
+const PAUSE_HEADROOM_SECONDS: f64 = 0.16;
+
+const EDGE_TRIM: &str = "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.05,\
 areverse,asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.08,\
-areverse,asetpts=PTS-STARTPTS,asetpts=PTS-STARTPTS";
+areverse,asetpts=PTS-STARTPTS";
+
+/// Outer-edge trim plus pause shaping.
+///
+/// Both engines leave ~0.9 s of silence at every sentence end, which makes the
+/// narration sound halting: one second out of four in a chapter was silence.
+/// The trailing `silenceremove` clamps every pause longer than
+/// `keep + headroom` down to `keep`, so sentences flow at a normal audiobook
+/// pace while commas and short breaths are untouched. Only silence is cut:
+/// speech samples are preserved.
+fn trim_filter() -> &'static str {
+    static FILTER: OnceLock<String> = OnceLock::new();
+    FILTER.get_or_init(|| {
+        let keep = std::env::var("AUDIO_PAUSE_SECONDS")
+            .ok()
+            .and_then(|value| value.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite())
+            .unwrap_or(DEFAULT_PAUSE_SECONDS)
+            .clamp(0.0, 0.6);
+        let mut filter = EDGE_TRIM.to_string();
+        if keep > 0.0 {
+            filter.push_str(&format!(
+                ",silenceremove=stop_periods=-1:stop_duration={:.2}:stop_threshold=-45dB:stop_silence={:.2}",
+                keep + PAUSE_HEADROOM_SECONDS,
+                keep
+            ));
+        }
+        filter.push_str(",asetpts=PTS-STARTPTS");
+        filter
+    })
+}
 
 /// FFmpeg is CPU bound, so trimming runs at most on every hardware thread.
 fn max_parallel_ffmpeg() -> usize {
@@ -90,7 +126,12 @@ fn arguments(items: &[&str]) -> Vec<String> {
 async fn trim_chunk(ffmpeg: &str, source: &Path, target: &Path) -> Result<(), AudioError> {
     let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"]);
     args.push(source.to_string_lossy().into_owned());
-    args.extend(arguments(&["-map", "0:a:0", "-af", TRIM_FILTER, "-vn", "-c:a", "pcm_s16le", "-ar", "24000", "-ac", "1"]));
+    // Encode straight to MP3 with the final parameters so the join below can stream-copy.
+    // Xing/ID3 headers are suppressed: they would land in the middle of the joined file.
+    args.extend(arguments(&[
+        "-map", "0:a:0", "-af", trim_filter(), "-vn", "-c:a", "libmp3lame", "-b:a", "64k", "-ar", "24000", "-ac", "1",
+        "-write_xing", "0", "-id3v2_version", "0",
+    ]));
     args.push(target.to_string_lossy().into_owned());
     run_ffmpeg(ffmpeg, &args).await?;
     if std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0) == 0 {
@@ -115,17 +156,18 @@ pub async fn write_chunk(directory: &Path, index: usize, audio: &[u8]) -> Result
     Ok(path)
 }
 
-/// Trims the silence around every chunk, then joins them in a single FFmpeg pass.
+/// Trims the silence around every chunk, then joins the results without re-encoding.
 pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>) -> Result<Vec<u8>, AudioError> {
     if sources.is_empty() {
         return Err(AudioError("Không có đoạn audio để nối.".into()));
     }
 
+    let trim_started = std::time::Instant::now();
     let trims: Vec<_> = sources
         .iter()
         .enumerate()
         .map(|(index, source)| {
-            let target = directory.join(format!("trimmed-{index:06}.wav"));
+            let target = directory.join(format!("trimmed-{index:06}.mp3"));
             let ffmpeg = ffmpeg.to_string();
             let source = source.clone();
             async move { trim_chunk(&ffmpeg, &source, &target).await.map(|_| target) }
@@ -137,14 +179,16 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
         .await
         .into_iter()
         .collect::<Result<Vec<_>, _>>()?;
+    let trim_seconds = trim_started.elapsed().as_secs_f64();
 
+    let join_started = std::time::Instant::now();
     let playlist = directory.join("chunks.txt");
     write_playlist(&playlist, &trimmed).await?;
     let output = directory.join("chapter.mp3");
     let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]);
     args.push(playlist.to_string_lossy().into_owned());
     args.extend(arguments(&[
-        "-map", "0:a:0", "-vn", "-af", "asetpts=N/SR/TB", "-c:a", "libmp3lame", "-b:a", "48k", "-ar", "24000", "-ac", "1",
+        "-map", "0:a:0", "-vn", "-c:a", "copy", "-write_xing", "1",
     ]));
     args.push(output.to_string_lossy().into_owned());
     run_ffmpeg(ffmpeg, &args).await?;
@@ -152,6 +196,12 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
     if audio.is_empty() {
         return Err(AudioError("FFmpeg không tạo được audio đã nối.".into()));
     }
+    log_line!(
+        "[audio] Xử lý {} đoạn: cắt khoảng lặng {:.2}s, nối (stream copy) {:.2}s.",
+        trimmed.len(),
+        trim_seconds,
+        join_started.elapsed().as_secs_f64()
+    );
     Ok(audio)
 }
 
@@ -176,6 +226,7 @@ pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[Pat
 
 pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
     if let Some(path) = configured {
+        let _ = FFMPEG.set(path.to_string());
         return Ok(path.to_string());
     }
     let found = std::env::var_os("PATH")
@@ -186,7 +237,11 @@ pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
         })
         .flatten();
     match found {
-        Some(path) => Ok(path.to_string_lossy().into_owned()),
+        Some(path) => {
+            let path = path.to_string_lossy().into_owned();
+            let _ = FFMPEG.set(path.clone());
+            Ok(path)
+        }
         None => {
             log_line!("[audio] Không tìm thấy FFmpeg trong PATH; cần cài FFmpeg hoặc đặt FFMPEG_PATH.");
             Err(AudioError(
@@ -194,4 +249,11 @@ pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
             ))
         }
     }
+}
+
+static FFMPEG: OnceLock<String> = OnceLock::new();
+
+/// FFmpeg resolved at startup, for callers outside the assembly pipeline.
+pub fn ffmpeg_path() -> Option<&'static str> {
+    FFMPEG.get().map(String::as_str)
 }

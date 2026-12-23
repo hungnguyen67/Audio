@@ -52,17 +52,17 @@ impl GoogleTts {
         if pieces.is_empty() {
             return Err("Văn bản rỗng, không thể đọc bằng Google TTS.".into());
         }
-        let mut audio = Vec::new();
+        let mut blobs = Vec::with_capacity(pieces.len());
         for batch in pieces.chunks(TTS_FALLBACK_BATCH) {
             let results = join_all(batch.iter().map(|piece| self.fetch(piece))).await;
             for result in results {
-                audio.extend_from_slice(&result?);
+                blobs.push(result?);
             }
         }
-        if audio.len() < MIN_PIECE_BYTES {
-            return Err(format!("Google TTS trả về quá ít dữ liệu ({} byte).", audio.len()));
+        if blobs.len() == 1 {
+            return Ok(blobs.remove(0));
         }
-        Ok(audio)
+        join_pieces(blobs).await
     }
 
     async fn fetch(&self, piece: &str) -> Result<Vec<u8>, String> {
@@ -101,29 +101,98 @@ fn is_mp3(body: &[u8]) -> bool {
     body.len() > 2 && body[0] == 0xFF && (body[1] & 0xE0) == 0xE0
 }
 
-/// Cắt văn bản thành các mảnh không quá `max_chars`, ưu tiên ranh giới câu rồi tới từ.
+/// Joins the pieces with FFmpeg instead of gluing MP3 frames together.
+///
+/// Every Google response starts with ~90 ms of silence and carries the encoder
+/// padding at its end, so a byte-level concatenation inserts a small pause at
+/// every splice (a 2 200-character chunk has ~12 of them) and the narration
+/// sounds choppy. Decoding and re-encoding lets FFmpeg strip that leading
+/// silence, so the speech flows without those gaps.
+async fn join_pieces(blobs: Vec<Vec<u8>>) -> Result<Vec<u8>, String> {
+    let Some(ffmpeg) = crate::audio::ffmpeg_path() else {
+        return Ok(blobs.concat());
+    };
+    let directory = crate::audio::TempDir::new("google-tts-")
+        .map_err(|error| format!("Không tạo được thư mục tạm cho Google TTS: {error}"))?;
+    let mut inputs = Vec::with_capacity(blobs.len());
+    for (index, blob) in blobs.iter().enumerate() {
+        let path = directory.path().join(format!("piece-{index:03}.mp3"));
+        tokio::fs::write(&path, blob)
+            .await
+            .map_err(|error| format!("Không ghi được mảnh Google TTS: {error}"))?;
+        inputs.push(path);
+    }
+
+    let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into(), "-nostdin".into(), "-y".into()];
+    for path in &inputs {
+        args.push("-i".into());
+        args.push(path.to_string_lossy().into_owned());
+    }
+    let mut filter = String::new();
+    for index in 0..inputs.len() {
+        filter.push_str(&format!(
+            "[{index}:a]silenceremove=start_periods=1:start_duration=0.04:start_threshold=-45dB:start_silence=0.03[a{index}];"
+        ));
+    }
+    for index in 0..inputs.len() {
+        filter.push_str(&format!("[a{index}]"));
+    }
+    filter.push_str(&format!("concat=n={}:v=0:a=1[out]", inputs.len()));
+
+    let output = directory.path().join("joined.mp3");
+    args.extend([
+        "-filter_complex".into(),
+        filter,
+        "-map".into(),
+        "[out]".into(),
+        "-c:a".into(),
+        "libmp3lame".into(),
+        "-b:a".into(),
+        "64k".into(),
+        "-ar".into(),
+        "24000".into(),
+        "-ac".into(),
+        "1".into(),
+        "-write_xing".into(),
+        "1".into(),
+    ]);
+    args.push(output.to_string_lossy().into_owned());
+    crate::audio::run_ffmpeg(ffmpeg, &args)
+        .await
+        .map_err(|error| format!("Không ghép được các mảnh Google TTS: {error}"))?;
+    tokio::fs::read(&output)
+        .await
+        .map_err(|error| format!("Không đọc được audio Google TTS đã ghép: {error}"))
+}
+
+/// Cắt văn bản thành các mảnh không quá `max_chars`.
+///
+/// Ranh giới cắt luôn là dấu câu (`. ! ? … , ; :`), nên mảnh không bao giờ bị đứt
+/// giữa một cụm từ. Trước đây chỉ cắt ở cuối câu rồi băm theo từ, nên câu dài hơn
+/// `max_chars` bị chia đôi ngay giữa cụm ("gột" | "rửa"), và dấu `:` `;` bị coi là
+/// hết câu — cả hai đều tạo ra khoảng ngắt vô duyên giữa cụm.
 pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut pieces = Vec::new();
     let mut current = String::new();
-    for sentence in split_sentences(&normalized) {
-        if sentence.chars().count() > max_chars {
+    for clause in split_clauses(&normalized) {
+        if clause.chars().count() > max_chars {
             if !current.is_empty() {
                 pieces.push(std::mem::take(&mut current));
             }
-            pieces.extend(split_words(&sentence, max_chars));
+            pieces.extend(split_words(&clause, max_chars));
             continue;
         }
-        let extra = sentence.chars().count() + usize::from(!current.is_empty());
+        let extra = clause.chars().count() + usize::from(!current.is_empty());
         if current.chars().count() + extra > max_chars {
             pieces.push(std::mem::take(&mut current));
-            current.push_str(&sentence);
+            current.push_str(&clause);
             continue;
         }
         if !current.is_empty() {
             current.push(' ');
         }
-        current.push_str(&sentence);
+        current.push_str(&clause);
     }
     if !current.is_empty() {
         pieces.push(current);
@@ -131,24 +200,25 @@ pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     pieces
 }
 
-fn split_sentences(text: &str) -> Vec<String> {
-    let mut sentences = Vec::new();
+/// Tách theo mọi dấu câu có nghỉ tự nhiên, giữ nguyên dấu ở cuối mảnh.
+fn split_clauses(text: &str) -> Vec<String> {
+    let mut clauses = Vec::new();
     let mut current = String::new();
     for character in text.chars() {
         current.push(character);
-        if matches!(character, '.' | '!' | '?' | '…' | ':' | ';') {
+        if matches!(character, '.' | '!' | '?' | '…' | ':' | ';' | ',') {
             let trimmed = current.trim();
             if !trimmed.is_empty() {
-                sentences.push(trimmed.to_string());
+                clauses.push(trimmed.to_string());
             }
             current.clear();
         }
     }
     let trimmed = current.trim();
     if !trimmed.is_empty() {
-        sentences.push(trimmed.to_string());
+        clauses.push(trimmed.to_string());
     }
-    sentences
+    clauses
 }
 
 fn split_words(sentence: &str, max_chars: usize) -> Vec<String> {

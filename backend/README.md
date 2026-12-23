@@ -58,8 +58,9 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `DB_USER` / `DB_PASSWORD` | `root` / `123456` |
 | `DB_NAME` | `audio_story` |
 | `TTS_CONCURRENCY` | `5` (clamped to `1..=10`, also sizes the MySQL pool) |
-| `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `180` |
+| `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `190` |
 | `FFMPEG_PATH` | auto-detected on `PATH` |
+| `AUDIO_PAUSE_SECONDS` | `0.14` (longest pause kept between sentences, clamped to `0..=0.6`, `0` disables pause shaping) |
 | `AUDIO_ROOT` | detected from the executable location |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
 
@@ -80,7 +81,7 @@ auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotati
 serves `frontend/dist/index.html`.
 
 Stored hashes: `SHA256(content)` for `chapter_audios`,
-`SHA256("{voice}\n{content}\nmp3-trimmed-continuous-v2")` for `audios`, and
+`SHA256("{voice}\n{content}\nmp3-smooth-gapless-v3")` for `audios`, and
 `SHA256(text\0replacement\0"0|1"\0"")` per chunk.
 
 ## Edge TTS notes
@@ -109,10 +110,11 @@ handshake succeeds, `turn.start` / `response` arrive, and then the connection is
 To keep chapters readable, `google_tts.rs` reads the text through Google Translate
 (`translate_tts`, no API key) whenever Edge refuses:
 
-- text is cut on sentence, then word boundaries, into pieces of `TTS_FALLBACK_MAX_CHARS` (180,
+- text is cut on sentence, then word boundaries, into pieces of `TTS_FALLBACK_MAX_CHARS` (190,
   the endpoint answers HTTP 400 above ~200) and fetched 4 pieces at a time;
-- the MP3 pieces are concatenated and go through the normal trim/merge pipeline, so a chapter
-  still ends up as one continuous file;
+- the pieces are joined by FFmpeg (`concat` filter) instead of gluing MP3 frames together: every
+  Google response starts with ~90 ms of silence and ends with encoder padding, so a byte-level
+  concatenation inserted a small pause at each splice (a 2 900-character chunk has ~15 of them);
 - `tts.rs` trips a breaker after `EDGE_FAILURE_THRESHOLD` (2) consecutive `NoAudio` results and
   skips Edge for `EDGE_COOLDOWN_SECS` (600 s), so a blocked voice no longer costs 3 retries per
   chunk. Once Edge serves audio again the breaker resets itself on the first success.
@@ -121,9 +123,28 @@ To keep chapters readable, `google_tts.rs` reads the text through Google Transla
 | --- | --- |
 | `TTS_FALLBACK` | `google` (set `off` to disable and fail instead) |
 | `TTS_FALLBACK_LANG` | language of the configured voice (`vi`) |
-| `TTS_FALLBACK_MAX_CHARS` | `180` (clamped to `60..=200`) |
+| `TTS_FALLBACK_MAX_CHARS` | `190` (clamped to `60..=200`) |
 
 `GET /api/runtime-info` → `ttsStats` exposes `fallbackEnabled`, `edgeBlocked` and `fallbackChunks`
 so it is visible which engine produced the audio. Logs mark each chunk with `[google-tts] ok …`
-versus `[edge-tts] ok …`.
+versus `[edge-tts] ok …`. A socket that stops sending is dropped after 20 s
+(`TTS_RECEIVE_TIMEOUT_SECS`) and immediately when the breaker trips, so one stuck chunk can no
+longer hold a job.
+
+## Assembly
+
+Each chunk is trimmed (`silenceremove` at both ends via `areverse`), its pauses are shaped, and it
+is encoded straight to MP3 24 kHz/mono/64 kbps without Xing or ID3 headers, then the chapter is
+joined with a **stream copy** (`-c copy`), so the text only goes through one decode/encode cycle.
+`[audio] Xử lý N đoạn: …` logs the two phases.
+
+Pause shaping matters for smoothness: both engines leave ~0.9 s of silence at every sentence end,
+which made a chapter 26 % silence and sounded halting. A `silenceremove` in stop mode clamps every
+pause longer than 0.30 s to 0.14 s, so sentences flow at a normal audiobook pace while commas and
+short breaths stay untouched (speech samples are preserved; only silence is cut). Measured on a
+45 000-character chapter: 26 % → 21.5 % silence, no pause above 0.7 s, no clicks at the splices.
+
+`AUDIO_ASSEMBLY_VERSION` is part of the content hash, so bumping it
+(`mp3-smooth-gapless-v3`) makes every stored chapter regenerate on the next playback instead of
+serving audio produced by the old chain.
 

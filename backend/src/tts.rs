@@ -289,7 +289,7 @@ impl Tts {
         let (audio, received_bytes) = match outcome {
             Ok(Ok(result)) => result,
             Ok(Err(error)) => {
-                if matches!(error, TtsError::NoAudio(_)) {
+                if matches!(error, TtsError::NoAudio(_)) && !self.edge_blocked() {
                     self.sync_clock_skew().await;
                 }
                 self.record(
@@ -382,6 +382,11 @@ impl Tts {
         first_byte: Arc<Mutex<Option<f64>>>,
         stream_started: Instant,
     ) -> Result<(Vec<u8>, usize), TtsError> {
+        if self.edge_blocked() {
+            return Err(TtsError::NoAudio(
+                "Edge TTS đang tạm ngưng, bỏ qua lượt gọi mạng.".into(),
+            ));
+        }
         let url = format!(
             "{WSS_URL}?TrustedClientToken={TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC={}&Sec-MS-GEC-Version={SEC_MS_GEC_VERSION}&ConnectionId={}",
             sec_ms_gec(),
@@ -431,6 +436,13 @@ impl Tts {
         let mut audio = Vec::new();
         let mut received = 0usize;
         loop {
+            // Another chunk may have tripped the breaker while this socket was waiting;
+            // drop it right away instead of sitting on the 20 s receive timeout.
+            if self.edge_blocked() {
+                return Err(TtsError::NoAudio(
+                    "Edge TTS bị tạm ngưng trong lúc chờ audio.".into(),
+                ));
+            }
             let next = tokio::time::timeout(Duration::from_secs(TTS_RECEIVE_TIMEOUT_SECS), socket.next())
                 .await
                 .map_err(|_| TtsError::Failure("Edge TTS ngừng gửi dữ liệu quá lâu.".into()))?;
