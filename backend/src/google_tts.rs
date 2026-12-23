@@ -105,13 +105,13 @@ fn is_mp3(body: &[u8]) -> bool {
 ///
 /// Mỗi mảnh vẫn giữ `LEAD_SILENCE_SECS` ở đầu và `TAIL_SILENCE_SECS` ở cuối, nên
 /// tổng khoảng nghỉ khi ghép là:
-/// - cuối câu: 0.04 + 0.26 + 0.05 ≈ 0.35 s (≈ 0.17 s khi nghe 2x) — đủ nhịp thở,
-///   không hẫng như 0.86 s mặc định của Google;
-/// - sau dấu phẩy/chấm phẩy/hai chấm: 0.04 + 0.02 + 0.05 ≈ 0.11 s (≈ 55 ms ở 2x),
+/// - cuối câu: 0.04 + 0.36 + 0.05 = 0.45 s (≈ 0.22 s khi nghe 2x) — nhịp đọc chậm
+///   rãi, có khoảng thở, không hẫng như 0.86 s mặc định của Google;
+/// - sau dấu phẩy/chấm phẩy/hai chấm: 0.04 + 0.06 + 0.05 = 0.15 s (≈ 75 ms ở 2x),
 ///   đủ để hai vế không dính vào nhau;
 /// - cắt giữa mệnh đề (chỉ xảy ra với mệnh đề dài hơn giới hạn ký tự): 0 s, để từ
 ///   nối liền mạch thay vì tạo một khoảng ngắt giả.
-const SENTENCE_GAP_SECS: f64 = 0.30;
+const SENTENCE_GAP_SECS: f64 = 0.36;
 const CLAUSE_GAP_SECS: f64 = 0.06;
 const LEAD_SILENCE_SECS: f64 = 0.05;
 const TAIL_SILENCE_SECS: f64 = 0.04;

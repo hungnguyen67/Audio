@@ -60,7 +60,7 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `TTS_CONCURRENCY` | `5` (clamped to `1..=10`, also sizes the MySQL pool) |
 | `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `190` |
 | `FFMPEG_PATH` | auto-detected on `PATH` |
-| `AUDIO_PAUSE_SECONDS` | `0.35` (safety net: pauses longer than this + 0.16 s are clamped to it, clamped to `0..=0.6`, `0` disables it) |
+| `AUDIO_PAUSE_SECONDS` | `0.45` (safety net: pauses longer than this + 0.16 s are clamped to it, clamped to `0..=0.6`, `0` disables it) |
 | `AUDIO_ROOT` | detected from the executable location |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
 
@@ -81,7 +81,7 @@ auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotati
 serves `frontend/dist/index.html`.
 
 Stored hashes: `SHA256(content)` for `chapter_audios`,
-`SHA256("{voice}\n{content}\nmp3-smooth-gapless-v4")` for `audios`, and
+`SHA256("{voice}\n{content}\nmp3-measured-pacing-v5")` for `audios`, and
 `SHA256(text\0replacement\0"0|1"\0"")` per chunk.
 
 ## Edge TTS notes
@@ -122,7 +122,7 @@ To keep chapters readable, `google_tts.rs` reads the text through Google Transla
   Google response starts with ~90 ms of silence and ends with encoder padding, so a byte-level
   concatenation inserted a small pause at each splice (a 2 900-character chunk has ~15 of them).
   Each piece is trimmed to 50 ms of lead and 40 ms of tail silence, then **a pause is inserted by
-  punctuation**: ≈0.39 s after `. ! ? …`, ≈0.15 s after `, ; :`, 0 s inside a clause. Google's own
+  punctuation**: ≈0.45 s after `. ! ? …`, ≈0.15 s after `, ; :`, 0 s inside a clause. Google's own
   erratic 0.3–0.9 s gaps therefore no longer decide the rhythm, which is what keeps the reading
   even at 2× speed;
 - `tts.rs` trips a breaker after `EDGE_FAILURE_THRESHOLD` (2) consecutive `NoAudio` results and
@@ -150,14 +150,14 @@ joined with a **stream copy** (`-c copy`), so the text only goes through one dec
 
 Pause shaping matters for smoothness: both engines leave ~0.9 s of silence at every sentence end,
 which made a chapter 26 % silence and sounded halting. For the Google path the joins already set
-the pacing (~0.39 s between sentences, ~0.15 s after a comma); this `silenceremove` in stop mode is
-the safety net for the rest — it clamps every pause longer than 0.51 s down to
-`AUDIO_PAUSE_SECONDS` (default 0.35 s), i.e. it tames Edge's 0.9 s gaps while leaving the Google
+the pacing (~0.45 s between sentences, ~0.15 s after a comma); this `silenceremove` in stop mode is
+the safety net for the rest — it clamps every pause longer than 0.61 s down to
+`AUDIO_PAUSE_SECONDS` (default 0.45 s), i.e. it tames Edge's 0.9 s gaps while leaving the Google
 rhythm untouched. Only silence is cut; speech samples are preserved. Measured on a
-45 000-character chapter: 26 % → 21.5 % silence, no pause above 0.7 s, no clicks at the splices; at
-2× speed the longest gap is 0.45 s and the shortest comma break 0.11 s.
+45 000-character chapter: 26 % → 21.3 % silence, no pause above 1.0 s, no clicks at the splices; at
+2× speed the longest gap is 0.47 s and the shortest comma break 0.15 s.
 
 `AUDIO_ASSEMBLY_VERSION` is part of the content hash, so bumping it
-(`mp3-smooth-gapless-v4`) makes every stored chapter regenerate on the next playback instead of
+(`mp3-measured-pacing-v5`) makes every stored chapter regenerate on the next playback instead of
 serving audio produced by the old chain.
 

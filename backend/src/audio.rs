@@ -10,9 +10,9 @@ const FFMPEG_TIMEOUT_SECS: u64 = 1800;
 /// Longest pause we let a sentence keep, in seconds (`AUDIO_PAUSE_SECONDS`).
 ///
 /// Google's own joins already set the pacing (`SENTENCE_GAP_SECS` in
-/// `google_tts.rs` keeps ~0.35 s between sentences), so this is only a safety net
+/// `google_tts.rs` keeps ~0.45 s between sentences), so this is only a safety net
 /// for the ~0.9 s gaps that Edge leaves behind and for any stray long silence.
-const DEFAULT_PAUSE_SECONDS: f64 = 0.35;
+const DEFAULT_PAUSE_SECONDS: f64 = 0.45;
 /// A pause must be at least this much longer than the kept part before it is cut,
 /// so only the long sentence gaps are touched and short breaths stay natural.
 const PAUSE_HEADROOM_SECONDS: f64 = 0.16;
