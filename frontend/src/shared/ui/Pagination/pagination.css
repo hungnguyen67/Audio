@@ -1,5 +1,4 @@
 @layer components {
-
   .section-card:has(.pagination-bar) {
     overflow: visible;
   }
@@ -8,174 +7,107 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 16px;
-    min-height: 58px;
-    padding: 8px 20px;
-    border-top: 1px solid var(--border);
+    gap: var(--gap-5);
+    min-height: 64px;
+    padding: var(--gap-3) var(--gap-5);
     color: var(--text-muted);
-    font-size: 12px;
-  }
-
-  .page-navigation {
-    display: flex;
-    align-items: center;
-    gap: 5px;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-3);
   }
 
   .pagination-bar.summary-left {
     justify-content: space-between;
-    min-height: 52px;
-    padding: 8px 20px;
+  }
+
+  .page-summary {
+    margin-right: var(--gap-2);
+    white-space: nowrap;
   }
 
   .pagination-bar.summary-left .page-summary {
     margin: 0;
   }
 
+  .page-navigation {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-1);
+  }
+
   .pagination-bar.summary-left .page-navigation {
-    gap: 2px;
+    gap: var(--gap-1);
   }
 
-  .pagination-bar.summary-left .page-navigation button, .pagination-bar.summary-left .page-current {
-    width: 24px;
-    height: 24px;
-  }
-
-  .pagination-bar.summary-left .page-current {
-    background: #0b1329;
-    font-weight: 500;
-  }
-
-  .page-summary {
-    margin-right: 8px;
-    white-space: nowrap;
-  }
-
-  .page-navigation button, .page-current {
-    width: 28px;
-    height: 28px;
+  .page-navigation button,
+  .page-current {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
+    width: 30px;
+    height: 30px;
     color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
     font: inherit;
+    font-size: var(--fs-3);
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
+    transition:
+      background 0.14s ease,
+      color 0.14s ease;
+  }
+
+  .pagination-bar.summary-left .page-navigation button,
+  .pagination-bar.summary-left .page-current {
+    width: 30px;
+    height: 30px;
   }
 
   .page-navigation button:hover:not(:disabled):not(.page-current) {
-    background: var(--surface-2);
     color: var(--text);
+    background: var(--surface-2);
   }
 
   .page-navigation button:disabled {
-    color: var(--border-2);
+    color: var(--text-dim);
     cursor: not-allowed;
+    opacity: 0.6;
   }
 
-  .page-navigation button.page-current {
-    background: #000;
-    color: #fff;
+  .page-navigation button.page-current,
+  .pagination-bar.summary-left .page-current {
+    color: var(--accent-fg);
+    background: var(--accent);
     font-weight: 600;
   }
 
-  .admin-stories-page .pagination-bar.summary-left {
-    margin-top: auto;
+  .page-ellipsis {
+    width: 22px;
+    color: var(--text-dim);
+    text-align: center;
   }
 
+  .page-navigation button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .admin-stories-page .pagination-bar.summary-left,
   .story-wrap > .section-card .pagination-bar.summary-left {
     margin-top: auto;
   }
 
   @media (max-width: 520px) {
-
-    .story-wrap .pagination-bar.summary-left {
-      align-items: center;
-      flex-direction: row;
-      justify-content: space-between;
-      padding: 8px 12px;
-    }
-  }
-
-  @media (max-width: 520px) {
-
-    .admin-stories-page .pagination-bar.summary-left {
-      padding-right: 12px;
-      padding-left: 12px;
-    }
-  }
-
-  @media (max-width: 520px) {
-
     .pagination-bar {
-      align-items: flex-start;
-      flex-direction: column;
-      padding: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      padding: var(--gap-3) var(--gap-4);
     }
-  }
-
-  @media (max-width: 520px) {
 
     .page-navigation {
-      align-self: flex-end;
-      max-width: 100%;
       gap: 1px;
     }
   }
-
-  @media (max-width: 520px) {
-
-    .page-summary {
-      margin-right: 4px;
-    }
-  }
-
-  @media (max-width: 520px) {
-
-    .page-navigation button, .page-current {
-      width: 28px;
-      height: 28px;
-    }
-  }
-
-  html.dark .pagination-bar {
-    border-color: var(--border);
-  }
-
-  html.dark .pagination-bar.summary-left .page-current, html.dark .page-navigation button.page-current {
-    color: #fff;
-    background: #333742;
-  }
-
-  html.dark .story-wrap .pagination-bar {
-    color: #9aa0ad;
-  }
-
-  html.dark .story-wrap .pagination-bar {
-    border-color: #292b32;
-  }
-
-  html.dark .story-wrap .page-navigation button:hover:not(:disabled):not(.page-current) {
-    color: #f2f3f5;
-    background: #202229;
-  }
-
-  html.dark .story-wrap .page-navigation button:disabled {
-    color: #555b67;
-  }
-
-  html.dark .story-wrap .pagination-bar.summary-left .page-current {
-    color: #f2f3f5;
-    background: #292c34;
-  }
-
-  .page-ellipsis {
-    width: 20px;
-    text-align: center;
-    color: var(--text-muted);
-  }
 }
-
-

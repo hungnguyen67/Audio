@@ -1,37 +1,23 @@
 @layer components {
-
   .select-wrap {
     position: relative;
   }
 
-  .select-menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    left: 0;
-    z-index: 20;
-    padding: 3px;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    background: #fff;
-    border: 1px solid var(--border-2);
-    border-radius: var(--radius);
-    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.04);
-    animation: select-menu-in 0.14s ease-out;
-  }
-
   .ctrl-select {
     width: 100%;
-    appearance: none;
-    padding: 8px 34px 8px 11px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    min-height: var(--control-h);
+    padding: 0 34px 0 12px;
     color: var(--text-2);
-    font-size: 13px;
+    background: var(--control-bg);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
     font-family: inherit;
+    font-size: var(--fs-4);
+    appearance: none;
     cursor: pointer;
+    transition:
+      border-color 0.14s ease,
+      box-shadow 0.14s ease;
   }
 
   .custom-select-button {
@@ -43,36 +29,71 @@
 
   .ctrl-select:focus {
     outline: none;
-    border-color: #93c5fd;
-    box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.18);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .select-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+    animation: select-menu-in 0.14s ease-out;
   }
 
   .select-menu.is-up {
     top: auto;
-    bottom: calc(100% + 4px);
+    bottom: calc(100% + 6px);
     animation-name: select-menu-in-up;
   }
 
   .select-option {
     display: block;
     width: 100%;
-    padding: 6px 9px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
+    padding: 8px 10px;
     color: var(--text-2);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--fs-4);
     text-align: left;
     cursor: pointer;
     transition:
-      background 0.12s,
-      color 0.12s;
+      background 0.12s ease,
+      color 0.12s ease;
   }
 
-  .select-option:hover, .select-option.selected {
-    background: #eff6ff;
-    color: var(--link);
+  .select-option:hover,
+  .select-option.selected {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .select-chevron {
+    position: absolute;
+    top: 50%;
+    right: 11px;
+    color: var(--text-muted);
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition:
+      transform 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .select-chevron.is-open {
+    color: var(--accent);
+    transform: translateY(-50%) rotate(180deg);
   }
 
   @keyframes select-menu-in {
@@ -80,6 +101,7 @@
       opacity: 0;
       transform: translateY(-4px);
     }
+
     to {
       opacity: 1;
       transform: translateY(0);
@@ -91,38 +113,10 @@
       opacity: 0;
       transform: translateY(4px);
     }
+
     to {
       opacity: 1;
       transform: translateY(0);
     }
   }
-
-  .select-chevron {
-    position: absolute;
-    top: 50%;
-    right: 10px;
-    color: var(--text-2);
-    pointer-events: none;
-    transform: translateY(-50%);
-    transition:
-      transform 0.18s ease,
-      color 0.18s ease;
-  }
-
-  .select-chevron.is-open {
-    color: var(--link);
-    transform: translateY(-50%) rotate(180deg);
-  }
-
-  html.dark .select-menu {
-    color: var(--text);
-    background: #14161a;
-    border-color: #333742;
-  }
-
-  html.dark .select-option:hover, html.dark .select-option.selected {
-    color: #f2f3f5;
-    background: #292c34;
-  }
 }
-

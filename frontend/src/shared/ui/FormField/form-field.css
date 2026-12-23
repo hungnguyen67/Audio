@@ -1,69 +1,67 @@
 @layer components {
-
   .form-group {
-    margin-bottom: 11px;
+    margin-bottom: var(--gap-4);
   }
 
   .form-label {
     display: block;
-    font-size: 11.5px;
-    font-weight: 600;
+    margin-bottom: 7px;
     color: var(--text-muted);
-    margin-bottom: 5px;
+    font-size: var(--fs-3);
+    font-weight: 500;
   }
 
-  .form-input, .form-textarea {
+  .form-input,
+  .form-textarea {
     width: 100%;
-    padding: 8px 11px;
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    padding: 0 12px;
     color: var(--text);
-    font-size: 13.5px;
+    background: var(--control-bg);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
     font-family: inherit;
-    transition: border-color 0.13s;
+    font-size: var(--fs-4);
+    transition:
+      border-color 0.14s ease,
+      box-shadow 0.14s ease;
   }
 
-  .form-input:focus, .form-textarea:focus {
+  .form-input {
+    min-height: var(--control-h);
+  }
+
+  .form-textarea {
+    min-height: 160px;
+    max-height: 40vh;
+    padding: 10px 12px;
+    line-height: 1.65;
+    resize: vertical;
+  }
+
+  .form-input::placeholder,
+  .form-textarea::placeholder {
+    color: var(--text-dim);
+  }
+
+  .form-input:focus,
+  .form-textarea:focus {
     outline: none;
-    border-color: #93c5fd;
-    box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.2);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   .form-input[readonly] {
     background: var(--surface-2);
-    opacity: 0.65;
+    color: var(--text-muted);
     cursor: not-allowed;
-  }
-
-  .form-textarea {
-    resize: vertical;
-    min-height: 150px;
-    max-height: 36vh;
-    line-height: 1.6;
-  }
-
-  html.dark .form-input, html.dark .form-textarea {
-    color: var(--text);
-    background: #14161a;
-    border-color: #333742;
-  }
-
-  html.dark .form-input::placeholder, html.dark .form-textarea::placeholder {
-    color: #71717a;
   }
 
   .form-label--subdued {
     color: var(--text-muted);
   }
 
+  .form-input--subdued,
   .form-textarea--subdued {
-    color: var(--text-2);
-    background: transparent;
-    border-color: var(--border-2);
-  }
-
-  .form-input--subdued {
     color: var(--text-2);
     background: transparent;
     border-color: var(--border-2);
@@ -71,27 +69,11 @@
 
   .form-input--subdued::placeholder,
   .form-textarea--subdued::placeholder {
-    color: var(--text-muted);
-  }
-
-  html.dark .form-label--subdued {
-    color: var(--text-muted);
-  }
-
-  html.dark .form-input--subdued,
-  html.dark .form-textarea--subdued {
-    color: var(--text-muted);
-    background: transparent;
-    border: 1px solid #484e5c;
-  }
-
-  html.dark .form-input--subdued::placeholder,
-  html.dark .form-textarea--subdued::placeholder {
     color: var(--text-dim);
   }
 
-  html.dark .form-input--subdued:focus,
-  html.dark .form-textarea--subdued:focus {
-    border-color: #7797c9;
+  .form-input--subdued:focus,
+  .form-textarea--subdued:focus {
+    border-color: var(--accent);
   }
 }

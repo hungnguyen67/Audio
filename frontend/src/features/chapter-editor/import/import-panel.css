@@ -1,10 +1,13 @@
 @layer components {
-
   .admin-import-controls {
     display: grid;
-    grid-template-columns: minmax(100px, 1fr) 72px 72px auto;
+    grid-template-columns: minmax(100px, 1fr) 88px 88px auto;
     align-items: end;
-    gap: 6px;
+    gap: var(--gap-2);
+  }
+
+  .admin-import-controls > .form-group {
+    margin-bottom: 0;
   }
 
   .admin-import-controls > .form-group .form-label {
@@ -15,16 +18,15 @@
     min-width: 0;
   }
 
-  .admin-import-controls > .form-group {
-    margin-bottom: 0;
-  }
-
-  .admin-import-controls > .admin-import-url > .form-input, .admin-import-controls > .form-group > .form-input, .admin-import-controls > .btn {
-    height: 32px;
+  .admin-import-controls > .admin-import-url > .form-input,
+  .admin-import-controls > .form-group > .form-input,
+  .admin-import-controls > .btn {
+    min-height: 36px;
+    height: 36px;
   }
 
   .chapter-import-panel {
-    margin-bottom: 12px;
+    margin-bottom: var(--gap-5);
     padding: 0;
     background: transparent;
     border-radius: var(--radius);
@@ -34,35 +36,35 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
+    gap: var(--gap-3);
+    margin-bottom: var(--gap-3);
   }
 
   .chapter-import-heading h2 {
     margin: 0;
     color: var(--text);
-    font-size: 13px;
-    font-weight: 700;
+    font-size: var(--fs-4);
+    font-weight: 600;
   }
 
   .chapter-import-heading p {
-    margin: 2px 0 0;
+    margin: 3px 0 0;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: var(--fs-2);
   }
 
   .chapter-import-heading-actions {
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
+    gap: var(--gap-2);
   }
 
   .chapter-import-count {
-    color: #15803d;
-    font-size: 10px;
-    font-weight: 650;
+    color: var(--success);
+    font-size: var(--fs-2);
+    font-weight: 600;
     white-space: nowrap;
   }
 
@@ -70,37 +72,44 @@
     display: flex;
     flex: 0 0 auto;
     gap: 2px;
+    padding: 3px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
   }
 
   .chapter-import-tab {
     display: inline-flex;
+    min-height: 28px;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    min-height: 26px;
-    padding: 0 7px;
+    gap: 5px;
+    padding: 0 10px;
     color: var(--text-muted);
     background: transparent;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     font: inherit;
-    font-size: 10px;
-    font-weight: 600;
+    font-size: var(--fs-2);
+    font-weight: 500;
     cursor: pointer;
-    transition: color 0.14s, background 0.14s, box-shadow 0.14s;
+    transition:
+      color 0.14s ease,
+      background 0.14s ease;
   }
 
   .chapter-import-tab:hover:not(:disabled) {
     color: var(--text);
-    background: var(--surface-2);
+    background: var(--surface-3);
   }
 
   .chapter-import-tab.is-active {
     color: var(--text);
+    background: var(--surface-3);
+    font-weight: 600;
   }
 
   .chapter-import-tab:focus-visible {
-    outline: 2px solid #7797c9;
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
 
@@ -109,241 +118,159 @@
     opacity: 0.6;
   }
 
+  .chapter-import-file-button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: var(--gap-3);
+    margin-top: 0;
+    padding: var(--gap-4);
+    color: var(--text-2);
+    background: var(--surface-2);
+    border: 1px dashed var(--border-2);
+    border-radius: var(--radius);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease;
+  }
+
   .chapter-import-content .chapter-import-file-button {
-    min-height: 60px;
-    padding: 8px 10px;
-    border-style: dashed;
+    min-height: 68px;
   }
 
-  .modal--compact .chapter-import-content .chapter-import-file-button {
-    min-height: 52px;
-    padding: 7px 9px;
+  .chapter-import-file-button:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-3);
+    border-color: var(--accent);
   }
 
-  .modal--compact .chapter-import-panel {
-    margin-bottom: 8px;
+  .chapter-import-file-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
-  .modal--compact .chapter-import-heading {
-    margin-bottom: 7px;
-  }
-
-  .modal--compact .chapter-import-heading h2 {
-    font-size: 12px;
-  }
-
-  .modal--compact .chapter-import-heading p {
-    font-size: 10px;
-  }
-
-  .modal--compact .chapter-import-file-icon {
-    flex-basis: 32px;
-    width: 32px;
-    height: 32px;
-  }
-
-  .modal--compact .chapter-import-file-copy strong {
-    font-size: 11px;
-  }
-
-  .modal--compact .chapter-import-file-copy small {
-    font-size: 10px;
-  }
-
-  .chapter-import-content .admin-import-controls {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-  }
-
-  .chapter-import-content .admin-import-url .form-label {
-    margin-bottom: 4px;
-  }
-
-  .chapter-import-content .admin-import-controls > .form-group {
-    min-width: 64px;
-  }
-
-  .chapter-import-content .admin-import-controls > .form-group .form-label {
-    margin-bottom: 4px;
-  }
-
-  .chapter-import-content .admin-import-controls > .btn {
-    padding: 0 9px;
-    font-size: 11px;
+  .chapter-import-file-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
   }
 
   .chapter-import-file-icon {
     display: grid;
+    flex: 0 0 40px;
     place-items: center;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    color: #2563eb;
-    background: #dbeafe;
-    border-radius: 8px;
+    width: 40px;
+    height: 40px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: var(--radius);
   }
 
   .chapter-import-file-copy {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
   }
 
   .chapter-import-file-copy strong {
     color: var(--text);
-    font-size: 12px;
-    font-weight: 650;
+    font-size: var(--fs-4);
+    font-weight: 600;
   }
 
   .chapter-import-file-copy small {
     color: var(--text-muted);
-    font-size: 11px;
-    line-height: 1.4;
+    font-size: var(--fs-2);
+    line-height: 1.5;
   }
 
-  @media (max-width: 520px) {
+  .chapter-import-content .admin-import-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--gap-2);
+  }
+
+  .chapter-import-content .admin-import-url .form-label,
+  .chapter-import-content .admin-import-controls > .form-group .form-label {
+    margin-bottom: 5px;
+  }
+
+  .chapter-import-content .admin-import-controls > .form-group {
+    min-width: 72px;
+  }
+
+  .chapter-import-content .admin-import-controls > .btn {
+    padding: 0 var(--gap-3);
+    font-size: var(--fs-3);
+  }
+
+  /* Compact variant inside the shared-chrome editor */
+  .modal--compact .chapter-import-panel {
+    margin-bottom: var(--gap-3);
+  }
+
+  .modal--compact .chapter-import-heading {
+    margin-bottom: var(--gap-2);
+  }
+
+  .modal--compact .chapter-import-heading h2 {
+    font-size: var(--fs-3);
+  }
+
+  .modal--compact .chapter-import-heading p {
+    font-size: var(--fs-2);
+  }
+
+  .modal--compact .chapter-import-content .chapter-import-file-button {
+    min-height: 58px;
+    padding: var(--gap-3);
+  }
+
+  .modal--compact .chapter-import-file-icon {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .modal--compact .chapter-import-file-copy strong {
+    font-size: var(--fs-3);
+  }
+
+  .modal--compact .chapter-import-file-copy small {
+    font-size: var(--fs-2);
+  }
+
+  @media (max-width: 640px) {
     .chapter-import-heading {
       align-items: flex-start;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--gap-2);
     }
-  }
 
-  @media (max-width: 520px) {
+    .chapter-import-heading-actions,
+    .chapter-import-tabs {
+      width: 100%;
+    }
 
     .chapter-import-heading-actions {
       justify-content: space-between;
-      width: 100%;
     }
-  }
-
-  @media (max-width: 520px) {
-
-    .chapter-import-tabs {
-      flex: 1 1 auto;
-    }
-  }
-
-  @media (max-width: 520px) {
 
     .chapter-import-tab {
       flex: 1 1 0;
     }
   }
 
-  .chapter-import-file-button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    margin-top: 0;
-    padding: 11px 13px;
-    color: var(--text-2);
-    background: #f8fafc;
-    border: 1px dashed #cbd5e1;
-    border-radius: var(--radius);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background 0.14s,
-      border-color 0.14s,
-      color 0.14s;
-  }
-
-  .chapter-import-file-button:hover:not(:disabled) {
-    color: #1d4ed8;
-    background: #eff6ff;
-    border-color: #93c5fd;
-  }
-
-  .chapter-import-file-button:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-
-  @media (max-width: 860px) {
-
-    .admin-import-controls {
-      grid-template-columns: minmax(120px, 1fr) 72px 72px auto;
-    }
-  }
-
-  @media (max-width: 860px) {
-
-    .admin-import-controls > .form-group {
-      min-width: 0;
-    }
-  }
-
   @media (max-width: 520px) {
-
     .admin-import-controls {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
 
-  @media (max-width: 520px) {
-
-    .admin-import-url, .admin-import-controls > .btn {
+    .admin-import-url,
+    .admin-import-controls > .btn {
       grid-column: 1 / -1;
     }
   }
-
-  html.dark .form-modal-backdrop .chapter-import-file-button {
-    color: #e4e6eb;
-    background: #14161a;
-    border-color: #3c424e;
-  }
-
-  html.dark .form-modal-backdrop .chapter-import-file-button:hover:not(:disabled) {
-    color: #f2f3f5;
-    background: #202229;
-    border-color: #7797c9;
-  }
-
-  html.dark .form-modal-backdrop .chapter-import-file-icon {
-    color: #a9c2e8;
-    background: #252f40;
-  }
-
-  html.dark .form-modal-backdrop .admin-import-controls > .btn {
-    color: #f2f3f5;
-    background: #202229;
-    border-color: #363942;
-  }
-
-  html.dark .form-modal-backdrop .admin-import-controls > .btn:hover:not(:disabled) {
-    background: #292c34;
-    border-color: #484e5c;
-  }
-}
-
-html.dark .form-modal-backdrop .chapter-import-heading h2,
-html.dark .form-modal-backdrop .chapter-import-heading p,
-html.dark .form-modal-backdrop .chapter-import-file-copy strong,
-html.dark .form-modal-backdrop .chapter-import-file-copy small {
-  color: var(--text-muted);
-}
-
-html.dark .form-modal-backdrop .chapter-import-tab,
-html.dark .form-modal-backdrop .chapter-import-tab.is-active {
-  color: var(--text-muted);
-}
-
-html.dark .form-modal-backdrop .chapter-import-tab.is-active {
-  color: #f8fafc;
-  font-weight: 700;
-}
-
-html.dark .form-modal-backdrop .chapter-import-file-button {
-  color: var(--text-muted);
-  background: var(--surface);
-  border-color: var(--border);
-}
-
-html.dark .form-modal-backdrop .chapter-import-file-button:hover:not(:disabled) {
-  color: var(--text-2);
-  background: var(--surface-2);
-  border-color: var(--border-2);
 }

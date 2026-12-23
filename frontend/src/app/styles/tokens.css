@@ -1,30 +1,110 @@
+/*
+ * Design tokens.
+ *
+ * One neutral ramp feeds every surface, so light and dark differ only in the
+ * values below — components never hardcode a colour. Darkness is the default
+ * look; light stays as a fallback for users who switch it off.
+ */
 :root {
-  --bg: #fff;
-  --surface: #f8fafc;
-  --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --border-2: #cbd5e1;
-  --text: #0f172a;
-  --text-2: #334155;
-  --text-muted: #64748b;
-  --text-dim: #94a3b8;
-  --link: #2563eb;
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
+  color-scheme: light;
+
+  /* Neutral ramp (page → raised) */
+  --bg: #ffffff;
+  --surface: #f8f9fb;
+  --surface-2: #f1f3f7;
+  --surface-3: #e9ecf2;
+  --control-bg: #ffffff;
+  --border: #e3e7ee;
+  --border-2: #ccd2dd;
+
+  --text: #101319;
+  --text-2: #2b313b;
+  --text-muted: #5c6572;
+  --text-dim: #8b94a1;
+
+  /* One restrained accent, used for focus, links and the primary button */
+  --accent: #2f5c9e;
+  --accent-hover: #244a83;
+  --accent-fg: #ffffff;
+  --accent-soft: #ecf1f9;
+  --link: #2f5c9e;
+
+  --danger: #b3342b;
+  --danger-hover: #952a22;
+  --danger-soft: #fceceb;
+  --success: #2c7455;
+
+  --shadow-1: 0 1px 2px rgb(16 19 25 / 0.06);
+  --shadow-2: 0 8px 24px rgb(16 19 25 / 0.08);
+  --shadow-3: 0 28px 64px rgb(16 19 25 / 0.18);
+  --scrim: rgb(16 19 25 / 0.42);
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Spacing scale */
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 20px;
+  --gap-6: 24px;
+  --gap-7: 32px;
+  --gap-8: 40px;
+
+  /* Control heights — every interactive element snaps to one of these */
+  --control-h-sm: 32px;
+  --control-h: 38px;
+  --control-h-lg: 42px;
+
+  /* Type scale */
+  --fs-1: 10.5px;
+  --fs-2: 11.5px;
+  --fs-3: 12.5px;
+  --fs-4: 13.5px;
+  --fs-5: 15px;
+  --fs-6: 17px;
+  --fs-7: 21px;
+
+  /* Shell metrics, shared by the sidebar and the fixed content offset */
+  --sidebar-w: 240px;
+  --sidebar-w-collapsed: 72px;
+  --navbar-h: 60px;
 }
 
 html.dark {
   color-scheme: dark;
-  --bg: #101115;
-  --surface: #191a1f;
-  --surface-2: #202229;
-  --border: #292b32;
-  --border-2: #363942;
-  --text: #f2f3f5;
-  --text-2: #f2f3f5;
-  --text-muted: #9aa0ad;
-  --text-dim: #788291;
-  --link: #7797c9;
-}
 
+  --bg: #0a0b0d;
+  --surface: #101114;
+  --surface-2: #15171b;
+  --surface-3: #1b1e23;
+  --control-bg: #14161a;
+  --border: #22252b;
+  --border-2: #31353d;
+
+  --text: #eceef1;
+  --text-2: #c6cad1;
+  --text-muted: #8b929d;
+  --text-dim: #666d78;
+
+  --accent: #8ea6c9;
+  --accent-hover: #a3b8d6;
+  --accent-fg: #0a0b0d;
+  --accent-soft: #1a2130;
+  --link: #97aed0;
+
+  --danger: #d9615a;
+  --danger-hover: #e57a73;
+  --danger-soft: #241618;
+  --success: #79b995;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-2: 0 12px 28px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 32px 72px rgb(0 0 0 / 0.62);
+  --scrim: rgb(5 6 8 / 0.72);
+}

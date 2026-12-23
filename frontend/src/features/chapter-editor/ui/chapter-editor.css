@@ -7,7 +7,7 @@
   }
 
   .chapter-editor-modal {
-    height: 640px;
+    height: 680px;
   }
 
   .chapter-editor-modal__grid {
@@ -32,9 +32,9 @@
     display: block;
     flex: none;
     width: 100%;
-    height: 240px;
-    min-height: 240px;
-    max-height: 240px;
+    height: 260px;
+    min-height: 260px;
+    max-height: 260px;
     resize: none;
   }
 
@@ -42,76 +42,87 @@
     border-radius: var(--radius-sm) 0 0 0;
   }
 
-@media (max-width: 860px) {
-  .chapter-editor-modal {
-    height: auto;
+  /* Right-hand column: chapters already saved */
+  .existing-chapters-panel {
+    border-left: 1px solid var(--border);
   }
 
-  .chapter-editor-modal__grid {
-    overflow-y: auto;
+  .existing-chapters-panel > div:first-child {
+    color: var(--text-muted);
   }
-}
-}
 
-html.dark .form-modal-backdrop .existing-chapters-panel {
-  color: var(--text-muted);
-  border-left-color: var(--border-2);
-}
+  .existing-chapters-delete {
+    color: var(--text-2);
+    background: var(--surface-2);
+    border-color: var(--border-2);
+  }
 
-html.dark .form-modal-backdrop .existing-chapters-panel > div:first-child {
-  color: var(--text-muted);
-}
+  .existing-chapters-delete:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-3);
+    border-color: var(--text-dim);
+  }
 
-html.dark .form-modal-backdrop .existing-chapters-delete {
-  color: var(--text-2);
-  background: var(--surface-2);
-  border-color: var(--border-2);
-}
+  .existing-chapters-delete:disabled {
+    color: var(--text-dim);
+    background: var(--surface);
+    border-color: var(--border);
+  }
 
-html.dark .form-modal-backdrop .existing-chapters-delete:hover:not(:disabled) {
-  color: var(--text);
-  background: #292c34;
-  border-color: #484e5c;
-}
+  .chapter-list-scroll {
+    color: var(--text-2);
+    background: var(--control-bg);
+    border-color: var(--border);
+  }
 
-html.dark .form-modal-backdrop .existing-chapters-delete:disabled {
-  color: var(--text-dim);
-  background: var(--surface);
-  border-color: var(--border);
-}
+  .chapter-list-scroll > div {
+    color: var(--text-2);
+    border-bottom-color: var(--border);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll {
-  color: var(--text-2);
-  background: #14161a;
-  border-color: var(--border-2);
-}
+  .chapter-list-scroll > div:hover {
+    background: var(--surface-2);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div {
-  color: var(--text-2);
-  border-bottom-color: var(--border);
-}
+  .chapter-list-scroll > div > span {
+    color: var(--text-muted);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div:hover {
-  background: var(--surface-2);
-}
+  .chapter-list-scroll > div > button {
+    color: var(--text-2);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div > span {
-  color: var(--text-muted);
-}
+  .chapter-list-scroll > div > button:hover {
+    color: var(--text);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div > button {
-  color: #cbd5e1;
-}
+  .chapter-list-scroll > div > button.chapter-title--editing {
+    color: var(--text);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div > button:hover {
-  color: #e2e8f0;
-}
+  .chapter-list-scroll input[type="checkbox"] {
+    color-scheme: inherit;
+    accent-color: var(--accent);
+  }
 
-html.dark .form-modal-backdrop .chapter-list-scroll > div > button.chapter-title--editing {
-  color: #f8fafc;
-}
+  @media (max-width: 860px) {
+    .chapter-editor-modal {
+      height: auto;
+    }
 
-html.dark .form-modal-backdrop .chapter-list-scroll input[type="checkbox"] {
-  color-scheme: dark;
-  accent-color: var(--text-muted);
+    .chapter-editor-modal__grid {
+      overflow-y: auto;
+    }
+
+    .chapter-editor-modal__content {
+      height: 200px;
+      min-height: 200px;
+      max-height: 40vh;
+    }
+
+    .existing-chapters-panel {
+      border-left: 0;
+      border-top: 1px solid var(--border);
+    }
+  }
 }

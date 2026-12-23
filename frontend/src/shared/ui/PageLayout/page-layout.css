@@ -1,84 +1,76 @@
 @layer components {
   .container {
-    max-width: 1600px;
+    max-width: 1560px;
     margin: 0 auto;
-    padding: 0 24px;
+    padding: 0 var(--gap-6);
   }
+
   .page-hero {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
-    padding: 32px 0 24px;
+    gap: var(--gap-6);
+    margin-bottom: var(--gap-6);
+    padding: var(--gap-2) 0 var(--gap-6);
     border-bottom: 1px solid var(--border);
-    margin-bottom: 24px;
   }
 
   .hero-title {
-    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-    font-weight: 700;
+    margin-bottom: 6px;
     color: var(--text);
+    font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+    font-weight: 600;
     letter-spacing: -0.02em;
-    margin-bottom: 5px;
+    line-height: 1.25;
   }
 
   .hero-sub {
-    font-size: 13.5px;
+    max-width: 68ch;
     color: var(--text-muted);
-  }
-  .section-card {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    margin-bottom: 24px;
+    font-size: var(--fs-4);
   }
 
-  .empty-state {
-    padding: 32px 20px;
-    color: var(--text-muted);
-    text-align: center;
+  .section-card {
+    margin-bottom: var(--gap-6);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
   }
 
   .section-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--border);
+    gap: var(--gap-4);
+    padding: var(--gap-4) var(--gap-5);
     background: var(--surface);
+    border-bottom: 1px solid var(--border);
   }
 
   .section-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--text);
     margin-bottom: 2px;
+    color: var(--text);
+    font-size: var(--fs-3);
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
   .section-sub {
-    font-size: 12px;
+    margin-top: 3px;
     color: var(--text-muted);
+    font-size: var(--fs-2);
   }
 
-  html.dark .section-card {
-    color: var(--text-2);
-    background: var(--surface);
-    border-color: var(--border);
+  .empty-state {
+    padding: var(--gap-8) var(--gap-5);
+    color: var(--text-muted);
+    font-size: var(--fs-4);
+    text-align: center;
   }
 
-  html.dark .section-sub {
-    color: #9aa0ad;
-  }
-
-  html.dark .section-head {
-    color: var(--text-2);
-    background: var(--surface-2);
-    border-color: var(--border);
-  }
-
-  html.dark input[type="checkbox"], html.dark input[type="radio"] {
+  html.dark input[type="checkbox"],
+  html.dark input[type="radio"] {
     color-scheme: dark;
   }
 
@@ -89,10 +81,8 @@
     padding: 0;
     margin: -1px;
     overflow: hidden;
-    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+    clip: rect(0, 0, 0, 0);
   }
 }
-
-

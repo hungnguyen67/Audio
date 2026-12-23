@@ -1,50 +1,48 @@
 @layer components {
   .admin-layout {
     min-height: 100vh;
-    background: #fff;
+    background: var(--bg);
   }
 
   .admin-main {
     min-width: 0;
     min-height: 100vh;
-    margin-left: 208px;
+    margin-left: var(--sidebar-w);
     transition: margin-left 0.2s ease;
   }
 
-  @media (max-width: 860px) {
-
-    .admin-main {
-      margin-left: 208px;
-    }
+  .admin-layout.is-sidebar-collapsed .admin-main {
+    margin-left: var(--sidebar-w-collapsed);
   }
 
   @media (max-width: 520px) {
-
-    .admin-main {
+    .admin-main,
+    .admin-layout.is-sidebar-collapsed .admin-main {
       margin-left: 0;
     }
   }
 
-  html.dark .admin-layout, html.dark .admin-main {
-    color: var(--text);
-    background: #101115;
+  .admin-content {
+    padding-bottom: var(--gap-8);
   }
 
   .admin-content .container {
-    width: min(100%, 1600px);
-    padding: 20px 16px;
+    width: min(100%, 1560px);
+    padding: var(--gap-6) var(--gap-5) 0;
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 768px) {
     .admin-content .container {
-      padding: 24px;
+      padding-top: var(--gap-7);
+      padding-right: var(--gap-6);
+      padding-left: var(--gap-6);
     }
   }
 
   @media (min-width: 1280px) {
     .admin-content .container {
-      padding-right: 32px;
-      padding-left: 32px;
+      padding-right: var(--gap-8);
+      padding-left: var(--gap-8);
     }
   }
 
@@ -53,26 +51,14 @@
   }
 
   .admin-content .section-card {
-    background: #fff;
-  }
-
-  @media (max-width: 860px) {
-
-    .admin-content .container {
-      padding-right: 24px;
-      padding-left: 24px;
-    }
+    background: var(--surface);
   }
 
   @media (max-width: 520px) {
-
     .admin-content .container {
-      padding-right: 16px;
-      padding-left: 16px;
+      padding-right: var(--gap-4);
+      padding-left: var(--gap-4);
     }
-  }
-
-  @media (max-width: 520px) {
 
     .admin-content .page-hero {
       align-items: flex-start;
@@ -80,5 +66,3 @@
     }
   }
 }
-
-

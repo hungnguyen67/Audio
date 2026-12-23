@@ -1,0 +1,58 @@
+/*
+ * Dark-mode remap for the handful of Tailwind colour utilities still used
+ * inline in two components (the chapter list and the modal footer). Tailwind's
+ * utilities layer sits after `components`, so these need their own layer and
+ * `!important` to follow the theme instead of hardcoding light slate values.
+ */
+@layer utilities {
+  html.dark .bg-white,
+  html.dark .disabled\:bg-white:disabled {
+    background-color: var(--surface-2) !important;
+  }
+
+  html.dark .border-slate-100,
+  html.dark .border-slate-200 {
+    border-color: var(--border) !important;
+  }
+
+  html.dark .border-slate-300,
+  html.dark .hover\:not-disabled\:border-slate-300:not(:disabled):hover {
+    border-color: var(--border-2) !important;
+  }
+
+  html.dark .text-slate-400 {
+    color: var(--text-dim) !important;
+  }
+
+  html.dark .text-slate-500,
+  html.dark .disabled\:text-slate-500:disabled {
+    color: var(--text-muted) !important;
+  }
+
+  html.dark .text-slate-600 {
+    color: var(--text-muted) !important;
+  }
+
+  html.dark .text-slate-700 {
+    color: var(--text-2) !important;
+  }
+
+  html.dark .text-slate-900,
+  html.dark .hover\:text-slate-900:hover,
+  html.dark .hover\:not-disabled\:text-slate-900:not(:disabled):hover {
+    color: var(--text) !important;
+  }
+
+  html.dark .accent-slate-900 {
+    accent-color: var(--accent) !important;
+  }
+
+  html.dark .hover\:bg-slate-50:hover,
+  html.dark .hover\:not-disabled\:bg-slate-50:not(:disabled):hover {
+    background-color: var(--surface-2) !important;
+  }
+
+  html.dark .focus-visible\:outline-slate-400:focus-visible {
+    outline-color: var(--accent) !important;
+  }
+}

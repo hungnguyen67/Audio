@@ -6,8 +6,8 @@
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
   -webkit-appearance: none;
 }
 
@@ -17,12 +17,16 @@
 }
 
 *::-webkit-scrollbar-thumb {
+  min-height: 40px;
   background: var(--border-2);
-  border-radius: 0;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
   background: var(--text-dim);
+  background-clip: content-box;
 }
 
 *::-webkit-scrollbar-button,

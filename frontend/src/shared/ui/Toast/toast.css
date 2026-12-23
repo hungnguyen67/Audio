@@ -1,17 +1,17 @@
 @layer components {
   .app-toast {
-    pointer-events: auto;
     position: relative;
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    width: 300px;
+    width: 320px;
     max-width: 88vw;
-    padding: 12px 16px;
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    align-items: flex-start;
+    gap: var(--gap-3);
+    padding: var(--gap-4);
+    pointer-events: auto;
+    background: var(--surface-3);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
     transition:
       opacity 0.3s ease,
       transform 0.3s ease;
@@ -29,48 +29,49 @@
 
   .toast-status-icon {
     display: flex;
+    flex: 0 0 20px;
     align-items: center;
     justify-content: center;
     width: 20px;
     height: 20px;
-    flex: 0 0 20px;
     margin-top: 1px;
+    color: var(--text-muted);
     border: 1.5px solid currentColor;
     border-radius: 50%;
-    font-size: 14px;
+    font-size: var(--fs-4);
     font-weight: 700;
     line-height: 1;
   }
 
   .toast-status-icon.is-success {
-    color: #059669;
+    color: var(--success);
   }
 
   .toast-status-icon.is-error {
-    color: #dc2626;
+    color: var(--danger);
   }
 
   .toast-status-icon.is-info {
-    color: #2563eb;
+    color: var(--accent);
   }
 
   .toast-content {
     min-width: 0;
-    padding-right: 18px;
+    padding-right: var(--gap-4);
   }
 
   .toast-title {
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--fs-4);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.35;
   }
 
   .toast-description {
-    margin-top: 4px;
+    margin-top: var(--gap-1);
     color: var(--text-muted);
-    font-size: 12px;
-    line-height: 1.35;
+    font-size: var(--fs-3);
+    line-height: 1.5;
   }
 
   .toast-close {
@@ -79,20 +80,14 @@
     right: 10px;
     display: flex;
     padding: 2px;
-    border: 0;
-    background: transparent;
     color: var(--text-dim);
+    background: transparent;
+    border: 0;
     cursor: pointer;
-    transition: color 0.12s;
+    transition: color 0.12s ease;
   }
 
   .toast-close:hover {
     color: var(--text-2);
   }
-  html.dark .app-toast {
-    color: var(--text-2);
-    background: var(--surface);
-    border-color: var(--border);
-  }
 }
-

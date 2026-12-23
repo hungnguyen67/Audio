@@ -1,38 +1,37 @@
 @layer components {
-
   .confirm-modal-backdrop {
     z-index: 300;
   }
 
   .form-modal-backdrop .confirm-dialog-panel {
-    width: min(100%, 480px);
+    width: min(100%, 460px);
   }
 
   .confirm-dialog-body {
-    padding: 24px;
+    padding: var(--gap-6);
   }
 
   .confirm-dialog-description {
     margin: 0;
-    color: #475569;
-    font-size: 13px;
-    line-height: 1.6;
+    color: var(--text-muted);
+    font-size: var(--fs-4);
+    line-height: 1.65;
     overflow-wrap: anywhere;
   }
 
   .confirm-dialog-delete {
     color: #fff;
-    background: #dc2626;
-    border: 1px solid #dc2626;
+    background: var(--danger);
+    border: 1px solid var(--danger);
   }
 
   .confirm-dialog-delete:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: var(--danger-hover);
+    border-color: var(--danger-hover);
   }
 
   .confirm-dialog-delete:focus-visible {
-    outline: 3px solid rgba(37, 99, 235, 0.3);
+    outline: 2px solid var(--danger);
     outline-offset: 2px;
   }
 
@@ -42,43 +41,8 @@
   }
 
   @media (max-width: 520px) {
-
     .confirm-dialog-body {
-      padding: 18px;
+      padding: var(--gap-5);
     }
-  }
-
-  html.dark .confirm-dialog-description {
-    color: #cbd5e1;
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-panel {
-    background: #191a1f;
-    border-color: #292b32;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.48);
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-body {
-    background: #191a1f;
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-description {
-    color: #cbd5e1;
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-delete {
-    color: #fff;
-    background: #dc2626;
-    border-color: #dc2626;
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-delete:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
-  }
-
-  html.dark .confirm-modal-backdrop .confirm-dialog-delete:focus-visible {
-    outline: 2px solid rgb(248 113 113 / 0.45);
-    outline-offset: 2px;
   }
 }
