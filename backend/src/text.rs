@@ -1,0 +1,207 @@
+use regex::Regex;
+use sha2::{Digest, Sha256};
+use std::sync::OnceLock;
+use unicode_normalization::UnicodeNormalization;
+
+use crate::config::{AUDIO_ASSEMBLY_VERSION, TTS_MIN_AUDIO_BYTES, TTS_MIN_BYTES_PER_CHAR};
+
+pub struct Chunk {
+    pub text: String,
+    pub is_isolated: bool,
+    pub replacement: String,
+}
+
+impl Chunk {
+    pub fn spoken_text(&self) -> &str {
+        if self.is_isolated && !self.replacement.is_empty() {
+            &self.replacement
+        } else {
+            &self.text
+        }
+    }
+}
+
+fn cached<'a>(cell: &'a OnceLock<Regex>, pattern: &str) -> &'a Regex {
+    cell.get_or_init(|| Regex::new(pattern).expect("hợp lệ"))
+}
+
+fn word_space() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, r"[^\S\n]+")
+}
+
+fn words() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, r"\S+")
+}
+
+fn blank_lines() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, r"\n{3,}")
+}
+
+pub fn normalize_tts_text(text: &str) -> String {
+    let sanitized: String = text
+        .nfc()
+        .map(|ch| match ch as u32 {
+            0..=8 | 11..=12 | 14..=31 | 127..=159 => ' ',
+            _ => ch,
+        })
+        .collect();
+    let unified = sanitized.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ");
+    let lines: Vec<String> = unified
+        .split('\n')
+        .map(|line| word_space().replace_all(line, " ").trim().to_string())
+        .collect();
+    blank_lines().replace_all(&lines.join("\n"), "\n\n").trim().to_string()
+}
+
+fn split_regular(content: &str, max_words: usize, spans: &[(usize, usize)]) -> Vec<String> {
+    if spans.is_empty() {
+        return Vec::new();
+    }
+    let min_words = max_words.min(20);
+    let mut chunks = Vec::new();
+    let mut start = 0;
+    while start < spans.len() {
+        let remaining = spans.len() - start;
+        if remaining <= max_words || remaining < min_words * 2 {
+            chunks.push(content[spans[start].0..].trim().to_string());
+            break;
+        }
+
+        let chunk_count = remaining.div_ceil(max_words);
+        let max_cut = max_words.min(remaining - (chunk_count - 1) * min_words);
+        let target_cut = remaining.div_ceil(chunk_count);
+        let window = &spans[start..start + max_cut];
+
+        let mut sentence_cuts = Vec::new();
+        let mut clause_cuts = Vec::new();
+        for (offset, &(begin, end)) in window.iter().enumerate() {
+            let point = offset + 1;
+            if point < min_words {
+                continue;
+            }
+            let ending = content[begin..end]
+                .trim_end_matches(['"', '\'', '”', '’', '」', '』', '】', '）', ')', ']'])
+                .chars()
+                .next_back();
+            match ending {
+                Some(ch) if ".!?…！？。".contains(ch) => sentence_cuts.push(point),
+                Some(ch) if ",，;；:：".contains(ch) => clause_cuts.push(point),
+                _ => {}
+            }
+        }
+
+        let candidates = if sentence_cuts.is_empty() { clause_cuts } else { sentence_cuts };
+        let cut = candidates
+            .into_iter()
+            .min_by_key(|point| point.abs_diff(target_cut))
+            .unwrap_or(target_cut)
+            .clamp(1, window.len());
+        chunks.push(content[spans[start].0..window[cut - 1].1].trim().to_string());
+        start += cut;
+    }
+    chunks
+}
+
+pub fn split_tts_content(content: &str, max_words: usize, max_bytes: Option<usize>) -> Result<Vec<Chunk>, String> {
+    if max_words < 1 {
+        return Err("max_words phải là số nguyên lớn hơn 0.".into());
+    }
+    let normalized = normalize_tts_text(content);
+    let spans: Vec<(usize, usize)> = words().find_iter(&normalized).map(|found| (found.start(), found.end())).collect();
+    let mut chunks = split_regular(&normalized, max_words, &spans);
+
+    if let Some(limit) = max_bytes {
+        if limit < 1 {
+            return Err("max_bytes phải lớn hơn 0.".into());
+        }
+        let fits = |candidate: &[String]| candidate.iter().all(|chunk| chunk.len() <= limit);
+        if chunks.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut lower = max_words;
+        while lower > 1 && !fits(&chunks) {
+            lower = (lower / 2).max(1);
+            chunks = split_regular(&normalized, lower, &spans);
+        }
+        if !fits(&chunks) {
+            return Err("Một từ trong nội dung vượt quá giới hạn byte của đoạn TTS.".into());
+        }
+
+        let mut upper = lower.max(spans.len());
+        while lower < upper {
+            let candidate_limit = (lower + upper + 1) / 2;
+            let candidate = split_regular(&normalized, candidate_limit, &spans);
+            if fits(&candidate) {
+                lower = candidate_limit;
+                chunks = candidate;
+            } else {
+                upper = candidate_limit - 1;
+            }
+        }
+    }
+
+    Ok(chunks
+        .into_iter()
+        .map(|text| Chunk { text, is_isolated: false, replacement: String::new() })
+        .collect())
+}
+
+pub fn hash_chunk(chunk: &Chunk) -> String {
+    let fingerprint = [
+        chunk.text.as_str(),
+        chunk.replacement.as_str(),
+        if chunk.is_isolated { "1" } else { "0" },
+        if chunk.is_isolated { "no-silence-v2" } else { "" },
+    ]
+    .join("\0");
+    hex::encode(Sha256::digest(fingerprint.as_bytes()))
+}
+
+pub fn content_hash(voice: &str, content: &str) -> String {
+    hex::encode(Sha256::digest(format!("{voice}\n{content}\n{AUDIO_ASSEMBLY_VERSION}").as_bytes()))
+}
+
+pub fn chapter_content_hash(content: &str) -> String {
+    hex::encode(Sha256::digest(content.as_bytes()))
+}
+
+pub fn minimum_audio_bytes(text: &str) -> usize {
+    TTS_MIN_AUDIO_BYTES.max(text.trim().chars().count() * TTS_MIN_BYTES_PER_CHAR)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_control_characters_and_blank_lines() {
+        assert_eq!(normalize_tts_text("  a\t\tb \r\n\r\n\r\n c\u{7} "), "a b\n\nc");
+    }
+
+    #[test]
+    fn splits_on_sentence_boundaries_near_target() {
+        let content = "Một hai ba bốn năm sáu bảy tám chín mười. Mười một mười hai mười ba mười bốn. ".repeat(4);
+        let chunks = split_tts_content(&content, 30, Some(3000)).unwrap();
+        assert!(!chunks.is_empty());
+        assert!(chunks.iter().all(|chunk| chunk.text.len() <= 3000 && !chunk.text.is_empty()));
+        assert!(chunks.iter().all(|chunk| chunk.text.ends_with('.')));
+    }
+
+    #[test]
+    fn respects_byte_limit_by_lowering_word_budget() {
+        let content = "từ ".repeat(200);
+        let chunks = split_tts_content(&content, 30, Some(80)).unwrap();
+        assert!(chunks.iter().all(|chunk| chunk.text.len() <= 80));
+    }
+
+    #[test]
+    fn hashes_are_stable_and_voice_specific() {
+        assert_eq!(hash_chunk(&Chunk { text: "a".into(), is_isolated: false, replacement: String::new() }).len(), 64);
+        assert_ne!(content_hash("edge:a", "x"), content_hash("edge:b", "x"));
+        assert_eq!(chapter_content_hash("x"), hex::encode(Sha256::digest(b"x")));
+    }
+}

@@ -1,0 +1,129 @@
+# backend — Audio Story Reader backend (Rust)
+
+The single backend of the project: one static binary that serves the HTTP API, the generated
+audio files and the `frontend/dist` build, generates audio with Edge TTS, and keeps the MySQL
+tables in sync.
+
+| Module | Lines | Responsibility |
+| --- | --- | --- |
+| `api.rs` | ~850 | routing, request/response mapping, validation |
+| `jobs.rs` | ~800 | audio chunk queue, chunk persistence, story assembly |
+| `import.rs` | ~740 | chapter scraping and EPUB import |
+| `tts.rs` | ~560 | Edge TTS websocket client, retries, backoff, engine fallback |
+| `google_tts.rs` | ~200 | Google TTS fallback (split, fetch, concatenate) |
+| `html.rs` | ~380 | HTML/XML parser used by the importers |
+| `drm.rs` | ~285 | `Sec-MS-GEC` token generator |
+| `text.rs` | ~205 | text normalisation, chunking, content hashes |
+| `audio.rs` | ~185 | ffmpeg trimming, concatenation, 2× export |
+| `db.rs` | ~105 | pool creation and startup schema guards |
+| `main.rs`, `config.rs`, `logging.rs` | ~225 | bootstrap, environment, log rotation |
+
+## Build
+
+The binary is built for `x86_64-pc-windows-gnu` with a static CRT, so it needs no MSVC, no
+`libgcc_s.dll` and no `libwinpthread.dll`.
+
+Prerequisites on this machine (already installed):
+
+1. **rustup** with the `stable-x86_64-pc-windows-gnu` toolchain (`%USERPROFILE%\.cargo`,
+   `%USERPROFILE%\.rustup`). `start-local.ps1` adds it to `PATH` for the build.
+2. **w64devkit** unpacked at `%USERPROFILE%\mingw\w64devkit` (`as.exe`, `gcc`, `ar`).
+   `rust-toolchain.toml` and `.cargo/config.toml` pin the toolchain, the target and the
+   `-L` flag that lets `rustc` reuse the MinGW import libraries instead of calling `dlltool`.
+3. **`libgcc_eh.a` placeholder** at
+   `%USERPROFILE%\mingw\w64devkit\lib\gcc\x86_64-w64-mingw32\16.2.0\libgcc_eh.a`
+   (empty archive, `ar rcs ...`): w64devkit ships `libgcc.a` only, and the GNU linker driver
+   asks for `libgcc_eh.a`. Re-create it if w64devkit is reinstalled.
+
+`..\start-local.ps1` rebuilds the release binary whenever it is missing or older than
+`src\*.rs`, then starts backend and frontend. To build or test by hand:
+
+```powershell
+$env:PATH = "$env:USERPROFILE\mingw\w64devkit\bin;$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained;" + $env:PATH
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" build --release   # target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" test              # 10 unit tests
+```
+
+## Run
+
+```powershell
+$env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
+```
+
+| Variable | Default |
+| --- | --- |
+| `HOST` | `127.0.0.1` |
+| `PORT` | `50001` |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` |
+| `DB_USER` / `DB_PASSWORD` | `root` / `123456` |
+| `DB_NAME` | `audio_story` |
+| `TTS_CONCURRENCY` | `5` (clamped to `1..=10`, also sizes the MySQL pool) |
+| `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `180` |
+| `FFMPEG_PATH` | auto-detected on `PATH` |
+| `AUDIO_ROOT` | detected from the executable location |
+| `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
+
+On startup it creates `playback_settings` / `chapter_progress` / `story_progress` if missing, adds
+the newer `audio_chunks` columns, resets interrupted `generating` rows, then starts the background
+auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
+
+## API
+
+`GET/POST /api/stories`, `PUT/DELETE /api/stories/{id}`,
+`GET/POST /api/stories/{id}/audio-download`, `GET /api/audio/{id}` (Range + `?download=1`),
+`GET /api/audio-chunks/{id}`, `POST /api/chapters`, `POST /api/chapters/bulk`,
+`GET/PUT/DELETE /api/chapters/{id}`, `POST /api/chapters/{id}/audio-jobs`,
+`GET /api/audio-jobs/{id}`, `GET/PUT /api/playback-state/{id}`,
+`GET/PUT /api/story-progress/{id}`, `POST /api/import-chapter`, `POST /api/import-epub`,
+`GET /api/runtime-info`, `GET /favicon.ico` and
+`GET /.well-known/appspecific/com.chrome.devtools.json` (both 204), plus the SPA fallback that
+serves `frontend/dist/index.html`.
+
+Stored hashes: `SHA256(content)` for `chapter_audios`,
+`SHA256("{voice}\n{content}\nmp3-trimmed-continuous-v2")` for `audios`, and
+`SHA256(text\0replacement\0"0|1"\0"")` per chunk.
+
+## Edge TTS notes
+
+The free Edge endpoint issues **version 2** `Sec-MS-GEC` tokens (`"<16 hex>-<64 hex>"`,
+obfuscated SHA-256 + CS64 digest) and expects the **full** voice name in the SSML
+(`Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)`); the short form
+(`vi-VN-HoaiMyNeural`) silently returns no audio, and a version 1 token is rejected with HTTP 403.
+`drm.rs` and `tts.rs` mirror `edge_tts` 7.x and a unit test compares generated tokens against
+vectors produced by the Python package at fixed timestamps. When Microsoft bumps
+`CHROMIUM_FULL_VERSION`, `SEC_MS_GEC_VERSION` in `tts.rs` has to follow.
+
+The endpoint is also rate limited: under load, or for long texts, it opens the turn
+(`turn.start`, `response`) and then drops the connection with zero audio. That is reported as
+`NoAudio`, so the chunk is retried with the slower backoff (15 s, 30 s, 60 s) instead of failing
+immediately.
+
+## Google TTS fallback
+
+Since December 2026 the endpoint also refuses **whole voices**: `vi-VN-HoaiMyNeural` and
+`vi-VN-NamMinhNeural` (and `th-TH-PremwadeeNeural`) still appear in `voices/list`, the websocket
+handshake succeeds, `turn.start` / `response` arrive, and then the connection is reset
+(`os error 10054`) before the first audio frame — with the Rust client *and* with the reference
+`edge_tts` Python package, while `en-US` voices keep working on the same machine.
+
+To keep chapters readable, `google_tts.rs` reads the text through Google Translate
+(`translate_tts`, no API key) whenever Edge refuses:
+
+- text is cut on sentence, then word boundaries, into pieces of `TTS_FALLBACK_MAX_CHARS` (180,
+  the endpoint answers HTTP 400 above ~200) and fetched 4 pieces at a time;
+- the MP3 pieces are concatenated and go through the normal trim/merge pipeline, so a chapter
+  still ends up as one continuous file;
+- `tts.rs` trips a breaker after `EDGE_FAILURE_THRESHOLD` (2) consecutive `NoAudio` results and
+  skips Edge for `EDGE_COOLDOWN_SECS` (600 s), so a blocked voice no longer costs 3 retries per
+  chunk. Once Edge serves audio again the breaker resets itself on the first success.
+
+| Variable | Default |
+| --- | --- |
+| `TTS_FALLBACK` | `google` (set `off` to disable and fail instead) |
+| `TTS_FALLBACK_LANG` | language of the configured voice (`vi`) |
+| `TTS_FALLBACK_MAX_CHARS` | `180` (clamped to `60..=200`) |
+
+`GET /api/runtime-info` → `ttsStats` exposes `fallbackEnabled`, `edgeBlocked` and `fallbackChunks`
+so it is visible which engine produced the audio. Logs mark each chunk with `[google-tts] ok …`
+versus `[edge-tts] ok …`.
+

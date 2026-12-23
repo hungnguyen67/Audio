@@ -1,0 +1,563 @@
+use futures_util::{SinkExt, StreamExt};
+use std::fmt;
+use std::sync::atomic::{AtomicI64, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::config::{
+    EDGE_COOLDOWN_SECS, EDGE_FAILURE_THRESHOLD, EDGE_VOICE, TTS_RECEIVE_TIMEOUT_SECS,
+    TTS_TOTAL_TIMEOUT_SECS, TRUSTED_CLIENT_TOKEN,
+};
+use crate::drm;
+use crate::google_tts::GoogleTts;
+use crate::text::minimum_audio_bytes;
+
+const SEC_MS_GEC_VERSION: &str = "2-143.0.3650.75";
+const WSS_URL: &str = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
+const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
+Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
+const CONFIG_PAYLOAD: &str = "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"true\",\"wordBoundaryEnabled\":\"false\"},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}";
+
+static CLOCK_SKEW_MS: AtomicI64 = AtomicI64::new(0);
+static CLOCK_SYNCED_AT: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub type Progress = Arc<dyn Fn(usize) + Send + Sync>;
+
+#[derive(Debug)]
+pub enum TtsError {
+    NoAudio(String),
+    Timeout,
+    Failure(String),
+}
+
+impl fmt::Display for TtsError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TtsError::NoAudio(message) => write!(formatter, "{message}"),
+            TtsError::Timeout => write!(
+                formatter,
+                "Edge TTS không hoàn tất trong {TTS_TOTAL_TIMEOUT_SECS} giây."
+            ),
+            TtsError::Failure(message) => write!(formatter, "{message}"),
+        }
+    }
+}
+
+impl TtsError {
+    pub fn retry_delay_seconds(&self, attempt: u32) -> u64 {
+        let exponent = match self {
+            TtsError::NoAudio(_) => (attempt.saturating_sub(1)).min(2),
+            _ => attempt.min(6),
+        };
+        (if matches!(self, TtsError::NoAudio(_)) { 15 } else { 1 } * 2u64.pow(exponent)).min(60)
+    }
+}
+
+#[derive(Default)]
+struct Stats {
+    requests: u64,
+    successes: u64,
+    failures: u64,
+    no_audio: u64,
+    total_queue_seconds: f64,
+    total_first_byte_seconds: f64,
+    first_byte_samples: u64,
+    total_stream_seconds: f64,
+    total_audio_bytes: u64,
+}
+
+pub struct Tts {
+    slots: Semaphore,
+    next_start: Mutex<Instant>,
+    stats: Mutex<Stats>,
+    http: reqwest::Client,
+    fallback: Option<GoogleTts>,
+    edge_failures: AtomicU32,
+    edge_blocked_until: Mutex<Option<Instant>>,
+    fallback_chunks: AtomicU64,
+}
+
+impl Tts {
+    pub fn new(concurrency: usize) -> Self {
+        Tts {
+            slots: Semaphore::new(concurrency),
+            next_start: Mutex::new(Instant::now()),
+            stats: Mutex::new(Stats::default()),
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(20))
+                .build()
+                .expect("http client"),
+            fallback: GoogleTts::from_env(),
+            edge_failures: AtomicU32::new(0),
+            edge_blocked_until: Mutex::new(None),
+            fallback_chunks: AtomicU64::new(0),
+        }
+    }
+
+    /// Edge TTS có bị tạm ngưng sau nhiều lần liên tiếp không trả audio hay không.
+    fn edge_blocked(&self) -> bool {
+        self.edge_blocked_until
+            .lock()
+            .ok()
+            .and_then(|until| *until)
+            .is_some_and(|until| Instant::now() < until)
+    }
+
+    fn note_edge_success(&self) {
+        self.edge_failures.store(0, Ordering::Relaxed);
+        if let Ok(mut until) = self.edge_blocked_until.lock() {
+            *until = None;
+        }
+    }
+
+    fn note_edge_failure(&self) {
+        let failures = self.edge_failures.fetch_add(1, Ordering::Relaxed) + 1;
+        if failures < EDGE_FAILURE_THRESHOLD {
+            return;
+        }
+        self.edge_failures.store(0, Ordering::Relaxed);
+        let already_blocked = self.edge_blocked();
+        if let Ok(mut until) = self.edge_blocked_until.lock() {
+            *until = Some(Instant::now() + Duration::from_secs(EDGE_COOLDOWN_SECS));
+        }
+        if already_blocked {
+            return;
+        }
+        crate::log_line!(
+            "[edge-tts] {} lần liên tiếp không nhận được audio: tạm ngưng Edge TTS {} phút và chuyển sang {}.",
+            failures,
+            EDGE_COOLDOWN_SECS / 60,
+            match self.fallback {
+                Some(_) => "Google TTS",
+                None => "chế độ chờ (TTS_FALLBACK=off)",
+            }
+        );
+    }
+
+    pub fn stats_json(&self) -> serde_json::Value {
+        let stats = self.stats.lock().expect("stats");
+        let requests = stats.requests as f64;
+        serde_json::json!({
+            "requests": stats.requests,
+            "successes": stats.successes,
+            "failures": stats.failures,
+            "noAudioReceived": stats.no_audio,
+            "totalQueueSeconds": stats.total_queue_seconds,
+            "totalFirstByteSeconds": stats.total_first_byte_seconds,
+            "firstByteSamples": stats.first_byte_samples,
+            "totalStreamSeconds": stats.total_stream_seconds,
+            "totalAudioBytes": stats.total_audio_bytes,
+            "averageQueueSeconds": if requests > 0.0 { stats.total_queue_seconds / requests } else { 0.0 },
+            "averageFirstByteSeconds": if stats.first_byte_samples > 0 {
+                Some(stats.total_first_byte_seconds / stats.first_byte_samples as f64)
+            } else { None },
+            "averageStreamSeconds": if requests > 0.0 { stats.total_stream_seconds / requests } else { 0.0 },
+            "noAudioRate": if requests > 0.0 { stats.no_audio as f64 / requests } else { 0.0 },
+            "fallbackChunks": self.fallback_chunks.load(Ordering::Relaxed),
+            "fallbackEnabled": self.fallback.is_some(),
+            "edgeBlocked": self.edge_blocked(),
+        })
+    }
+
+    pub async fn sync_clock_skew(&self) {
+        let response = self
+            .http
+            .head("https://www.bing.com")
+            .header("User-Agent", "Mozilla/5.0")
+            .send()
+            .await;
+        match response {
+            Ok(response) => {
+                let header = response.headers().get("date").and_then(|value| value.to_str().ok());
+                match header.and_then(|value| chrono::DateTime::parse_from_rfc2822(value).ok()) {
+                    Some(server_time) => {
+                        let skew = server_time.signed_duration_since(chrono::Utc::now()).num_milliseconds();
+                        CLOCK_SKEW_MS.store(skew, Ordering::Relaxed);
+                        *CLOCK_SYNCED_AT.lock().expect("clock") = Some(Instant::now());
+                        if skew.abs() > 1000 {
+                            crate::log_line!(
+                                "[edge-tts] Đã đồng bộ độ lệch đồng hồ: {:+.2}s (đảm bảo token Sec-MS-GEC khớp chuẩn với máy chủ Microsoft).",
+                                skew as f64 / 1000.0
+                            );
+                        }
+                    }
+                    None => crate::log_line!("[edge-tts] Máy chủ Bing không trả về header Date."),
+                }
+            }
+            Err(error) => crate::log_line!("[edge-tts] Không thể đồng bộ giờ với Bing: {error}"),
+        }
+    }
+
+    async fn wait_for_turn(&self) {
+        let start_at = {
+            let mut next = self.next_start.lock().expect("tts clock");
+            let now = Instant::now();
+            let start_at = (*next).max(now);
+            *next = start_at + Duration::from_secs_f64(crate::config::TTS_MIN_REQUEST_INTERVAL_SECS);
+            start_at
+        };
+        let now = Instant::now();
+        if start_at > now {
+            tokio::time::sleep(start_at - now).await;
+        }
+    }
+
+    /// Đọc văn bản thành MP3: ưu tiên Edge TTS, tự chuyển sang Google TTS khi Edge
+    /// không trả audio (lỗi 10054/NoAudio liên tiếp).
+    pub async fn synthesize(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
+        if !self.edge_blocked() {
+            match self.synthesize_edge(text, progress).await {
+                Ok(audio) => {
+                    self.note_edge_success();
+                    return Ok(audio);
+                }
+                Err(error) => {
+                    if matches!(error, TtsError::NoAudio(_)) {
+                        self.note_edge_failure();
+                    }
+                    if self.fallback.is_none() {
+                        return Err(error);
+                    }
+                    crate::log_line!("[edge-tts] chuyển sang Google TTS: {error}");
+                }
+            }
+        }
+        self.synthesize_fallback(text).await
+    }
+
+    async fn synthesize_fallback(&self, text: &str) -> Result<Vec<u8>, TtsError> {
+        let Some(fallback) = &self.fallback else {
+            return Err(TtsError::NoAudio(
+                "Edge TTS đang tạm ngưng và phương án dự phòng đã bị tắt (TTS_FALLBACK=off).".into(),
+            ));
+        };
+        let started = Instant::now();
+        match fallback.synthesize(text).await {
+            Ok(audio) => {
+                let minimum = minimum_audio_bytes(text);
+                if audio.len() < minimum {
+                    crate::log_line!(
+                        "[google-tts] failed chars={} bytes={} (dưới mức tối thiểu {} byte)",
+                        text.chars().count(),
+                        audio.len(),
+                        minimum
+                    );
+                    return Err(TtsError::NoAudio(format!(
+                        "Google TTS trả về quá ít dữ liệu ({} byte).",
+                        audio.len()
+                    )));
+                }
+                self.fallback_chunks.fetch_add(1, Ordering::Relaxed);
+                crate::log_line!(
+                    "[google-tts] ok chars={} bytes={} in {:.2}s",
+                    text.chars().count(),
+                    audio.len(),
+                    started.elapsed().as_secs_f64()
+                );
+                Ok(audio)
+            }
+            Err(message) => {
+                crate::log_line!(
+                    "[google-tts] failed chars={} in {:.2}s: {}",
+                    text.chars().count(),
+                    started.elapsed().as_secs_f64(),
+                    message
+                );
+                Err(TtsError::Failure(format!("Google TTS dự phòng lỗi: {message}")))
+            }
+        }
+    }
+
+    async fn synthesize_edge(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
+        let queued_at = Instant::now();
+        let _permit = self.slots.acquire().await.map_err(|_| TtsError::Failure("TTS đã dừng.".into()))?;
+        self.wait_for_turn().await;
+        let queue_seconds = queued_at.elapsed().as_secs_f64();
+        let stream_started = Instant::now();
+        let first_byte = Arc::new(Mutex::new(None::<f64>));
+
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(TTS_TOTAL_TIMEOUT_SECS),
+            self.stream(text, progress.clone(), first_byte.clone(), stream_started),
+        )
+        .await;
+
+        let (audio, received_bytes) = match outcome {
+            Ok(Ok(result)) => result,
+            Ok(Err(error)) => {
+                if matches!(error, TtsError::NoAudio(_)) {
+                    self.sync_clock_skew().await;
+                }
+                self.record(
+                    queue_seconds,
+                    *first_byte.lock().expect("first byte"),
+                    stream_started.elapsed().as_secs_f64(),
+                    0,
+                    true,
+                    matches!(error, TtsError::NoAudio(_)),
+                );
+                crate::log_line!(
+                    "[edge-tts] failed chars={} queue={:.2}s stream={:.2}s error={}: {}",
+                    text.chars().count(),
+                    queue_seconds,
+                    stream_started.elapsed().as_secs_f64(),
+                    match error {
+                        TtsError::NoAudio(_) => "NoAudioReceived",
+                        TtsError::Timeout => "TimeoutError",
+                        TtsError::Failure(_) => "RuntimeError",
+                    },
+                    error
+                );
+                return Err(error);
+            }
+            Err(_) => {
+                let error = TtsError::Timeout;
+                self.record(queue_seconds, *first_byte.lock().expect("first byte"), stream_started.elapsed().as_secs_f64(), 0, true, false);
+                crate::log_line!(
+                    "[edge-tts] failed chars={} queue={:.2}s stream={:.2}s error=TimeoutError",
+                    text.chars().count(),
+                    queue_seconds,
+                    stream_started.elapsed().as_secs_f64()
+                );
+                return Err(error);
+            }
+        };
+
+        let minimum = minimum_audio_bytes(text);
+        if audio.len() < minimum {
+            let error = TtsError::NoAudio(format!(
+                "Edge TTS returned suspiciously short audio ({} bytes for {} characters; expected at least {}).",
+                audio.len(),
+                text.trim().chars().count(),
+                minimum
+            ));
+            self.record(queue_seconds, *first_byte.lock().expect("first byte"), stream_started.elapsed().as_secs_f64(), audio.len(), true, true);
+            self.sync_clock_skew().await;
+            crate::log_line!("[edge-tts] failed chars={}: {error}", text.chars().count());
+            return Err(error);
+        }
+
+        self.record(queue_seconds, *first_byte.lock().expect("first byte"), stream_started.elapsed().as_secs_f64(), received_bytes, false, false);
+        crate::log_line!(
+            "[edge-tts] ok chars={} bytes={} queue={:.2}s first_byte={} stream={:.2}s",
+            text.chars().count(),
+            received_bytes,
+            queue_seconds,
+            first_byte
+                .lock()
+                .expect("first byte")
+                .map(|seconds| format!("{seconds:.2}s"))
+                .unwrap_or_else(|| "n/a".into()),
+            stream_started.elapsed().as_secs_f64()
+        );
+        Ok(audio)
+    }
+
+    fn record(&self, queue: f64, first_byte: Option<f64>, stream: f64, bytes: usize, failed: bool, no_audio: bool) {
+        let mut stats = self.stats.lock().expect("stats");
+        stats.requests += 1;
+        stats.total_queue_seconds += queue;
+        stats.total_stream_seconds += stream;
+        stats.total_audio_bytes += bytes as u64;
+        if failed {
+            stats.failures += 1;
+            stats.no_audio += u64::from(no_audio);
+        } else {
+            stats.successes += 1;
+        }
+        if let Some(seconds) = first_byte {
+            stats.total_first_byte_seconds += seconds;
+            stats.first_byte_samples += 1;
+        }
+    }
+
+    async fn stream(
+        &self,
+        text: &str,
+        progress: Option<Progress>,
+        first_byte: Arc<Mutex<Option<f64>>>,
+        stream_started: Instant,
+    ) -> Result<(Vec<u8>, usize), TtsError> {
+        let url = format!(
+            "{WSS_URL}?TrustedClientToken={TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC={}&Sec-MS-GEC-Version={SEC_MS_GEC_VERSION}&ConnectionId={}",
+            sec_ms_gec(),
+            uuid::Uuid::new_v4().simple().to_string()
+        );
+        let mut request = url.as_str().into_client_request().map_err(|error| TtsError::Failure(error.to_string()))?;
+        let muid = uuid::Uuid::new_v4().simple().to_string().to_uppercase();
+        {
+            let headers = request.headers_mut();
+            headers.insert("Pragma", HeaderValue::from_static("no-cache"));
+            headers.insert("Cache-Control", HeaderValue::from_static("no-cache"));
+            headers.insert("Origin", HeaderValue::from_static("chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold"));
+            headers.insert("Accept-Language", HeaderValue::from_static("en-US,en;q=0.9"));
+            headers.insert("User-Agent", HeaderValue::from_static(USER_AGENT));
+            let cookie = HeaderValue::from_str(&format!("muid={muid};"))
+                .map_err(|error| TtsError::Failure(error.to_string()))?;
+            headers.insert("Cookie", cookie);
+        }
+
+        let (mut socket, _) = tokio_tungstenite::connect_async(request)
+            .await
+            .map_err(|error| TtsError::Failure(format!("Không kết nối được Edge TTS: {error}")))?;
+
+        let timestamp = date_string();
+        let config_message = format!(
+            "X-Timestamp:{timestamp}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{CONFIG_PAYLOAD}\r\n"
+        );
+        socket
+            .send(Message::Text(config_message))
+            .await
+            .map_err(|error| TtsError::Failure(error.to_string()))?;
+
+        let ssml = format!(
+            "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='{}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>{}</prosody></voice></speak>",
+            speech_voice_name(EDGE_VOICE.trim_start_matches("edge:")),
+            escape_xml(text)
+        );
+        let request_id = uuid::Uuid::new_v4().simple().to_string();
+        let ssml_message = format!(
+            "X-RequestId:{request_id}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:{timestamp}Z\r\nPath:ssml\r\n\r\n{ssml}"
+        );
+        socket
+            .send(Message::Text(ssml_message))
+            .await
+            .map_err(|error| TtsError::Failure(error.to_string()))?;
+
+        let mut audio = Vec::new();
+        let mut received = 0usize;
+        loop {
+            let next = tokio::time::timeout(Duration::from_secs(TTS_RECEIVE_TIMEOUT_SECS), socket.next())
+                .await
+                .map_err(|_| TtsError::Failure("Edge TTS ngừng gửi dữ liệu quá lâu.".into()))?;
+            match next {
+                None => break,
+                Some(Err(error)) => {
+                    // The service drops the socket without a close frame when it refuses to
+                    // synthesize (a full turn carries zero audio); report that as NoAudio so
+                    // the caller retries with the slower NoAudio backoff.
+                    if audio.is_empty() {
+                        return Err(TtsError::NoAudio(format!(
+                            "Edge TTS ngắt kết nối trước khi gửi audio: {error}"
+                        )));
+                    }
+                    return Err(TtsError::Failure(format!("Kết nối Edge TTS bị lỗi: {error}")));
+                }
+                Some(Ok(Message::Binary(data))) => {
+                    // Binary frames are prefixed with a two byte big-endian header length;
+                    // the header itself is a `Key:Value\r\n` block, the audio follows it.
+                    if data.len() < 2 {
+                        continue;
+                    }
+                    let header_length = usize::from(u16::from_be_bytes([data[0], data[1]]));
+                    let payload_start = header_length + 2;
+                    if payload_start > data.len() {
+                        continue;
+                    }
+                    let header = &data[2..payload_start];
+                    if !contains(header, b"Path:audio") {
+                        continue;
+                    }
+                    let payload = &data[payload_start..];
+                    if payload.is_empty() {
+                        continue;
+                    }
+                    if let Ok(mut slot) = first_byte.lock() {
+                        if slot.is_none() {
+                            *slot = Some(stream_started.elapsed().as_secs_f64());
+                        }
+                    }
+                    received += payload.len();
+                    if let Some(callback) = &progress {
+                        callback(payload.len());
+                    }
+                    audio.extend_from_slice(payload);
+                }
+                Some(Ok(Message::Text(text))) => {
+                    if text.contains("Path:turn.end") {
+                        break;
+                    }
+                }
+                Some(Ok(Message::Close(_))) => break,
+                Some(Ok(_)) => {}
+            }
+        }
+
+        let _ = socket.send(Message::Close(None)).await;
+        Ok((audio, received))
+    }
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|window| window == needle)
+}
+
+fn escape_xml(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// Expands a short voice name (`vi-VN-HoaiMyNeural`) into the full service name the
+/// endpoint expects; it silently returns no audio for the short form.
+fn speech_voice_name(voice: &str) -> String {
+    let pattern = regex::Regex::new(r"^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$").expect("voice pattern");
+    let Some(captures) = pattern.captures(voice) else {
+        return voice.to_string();
+    };
+    let language = &captures[1];
+    let mut region = captures[2].to_string();
+    let mut name = captures[3].to_string();
+    if let Some(dash) = name.find('-') {
+        region = format!("{region}-{}", &name[..dash]);
+        name = name[dash + 1..].to_string();
+    }
+    format!("Microsoft Server Speech Text to Speech Voice ({language}-{region}, {name})")
+}
+
+fn sec_ms_gec() -> String {
+    let skew_seconds = CLOCK_SKEW_MS.load(Ordering::Relaxed) as f64 / 1000.0;
+    let now = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
+    drm::generate(now + skew_seconds)
+}
+
+fn date_string() -> String {
+    let skew_seconds = CLOCK_SKEW_MS.load(Ordering::Relaxed) / 1000;
+    (chrono::Utc::now() + chrono::Duration::seconds(skew_seconds))
+        .format("%a %b %d %Y %H:%M:%S GMT+0000 (Coordinated Universal Time)")
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::speech_voice_name;
+
+    #[tokio::test]
+    #[ignore]
+    async fn live_synthesize_short_text() {
+        let tts = super::Tts::new(1);
+        let text = std::env::var("PROBE_TEXT").unwrap_or_else(|_| "Mèo Mun thức dậy khi nắng đã lên.".into());
+        match tts.synthesize(&text, None).await {
+            Ok(audio) => eprintln!("[probe] OK bytes={}", audio.len()),
+            Err(error) => eprintln!("[probe] ERR {error}"),
+        }
+    }
+
+    #[test]
+    fn expands_short_voice_names_to_service_names() {
+        assert_eq!(
+            speech_voice_name("vi-VN-HoaiMyNeural"),
+            "Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)"
+        );
+        assert_eq!(
+            speech_voice_name("en-US-AriaNeural"),
+            "Microsoft Server Speech Text to Speech Voice (en-US, AriaNeural)"
+        );
+        assert_eq!(
+            speech_voice_name("Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)"),
+            "Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)"
+        );
+    }
+}

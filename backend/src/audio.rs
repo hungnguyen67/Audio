@@ -1,0 +1,197 @@
+use futures_util::stream::{self, StreamExt};
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::OnceLock;
+use tokio::process::Command;
+
+use crate::log_line;
+
+const FFMPEG_TIMEOUT_SECS: u64 = 1800;
+const TRIM_FILTER: &str = "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.05,\
+areverse,asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.08,\
+areverse,asetpts=PTS-STARTPTS,asetpts=PTS-STARTPTS";
+
+/// FFmpeg is CPU bound, so trimming runs at most on every hardware thread.
+fn max_parallel_ffmpeg() -> usize {
+    static LIMIT: OnceLock<usize> = OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::thread::available_parallelism()
+            .map(|threads| threads.get())
+            .unwrap_or(4)
+            .clamp(2, 16)
+    })
+}
+
+#[derive(Debug)]
+pub struct AudioError(pub String);
+
+impl std::fmt::Display for AudioError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+impl From<std::io::Error> for AudioError {
+    fn from(error: std::io::Error) -> Self {
+        AudioError(error.to_string())
+    }
+}
+
+pub struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    pub fn new(prefix: &str) -> std::io::Result<Self> {
+        let path = std::env::temp_dir().join(format!("{prefix}{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&path)?;
+        Ok(TempDir { path })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+pub async fn run_ffmpeg(ffmpeg: &str, args: &[String]) -> Result<(), AudioError> {
+    let output = Command::new(ffmpeg)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output();
+    let output = tokio::time::timeout(std::time::Duration::from_secs(FFMPEG_TIMEOUT_SECS), output)
+        .await
+        .map_err(|_| AudioError("Quá thời gian chờ khi ghép audio.".into()))?
+        .map_err(|error| AudioError(format!("Không thể chạy FFmpeg: {error}")))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = stderr.trim();
+    let details: String = stderr.chars().skip(stderr.chars().count().saturating_sub(1000)).collect();
+    Err(AudioError(if details.is_empty() {
+        "FFmpeg không thể ghép các tập audio.".into()
+    } else {
+        details
+    }))
+}
+
+fn arguments(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| item.to_string()).collect()
+}
+
+async fn trim_chunk(ffmpeg: &str, source: &Path, target: &Path) -> Result<(), AudioError> {
+    let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"]);
+    args.push(source.to_string_lossy().into_owned());
+    args.extend(arguments(&["-map", "0:a:0", "-af", TRIM_FILTER, "-vn", "-c:a", "pcm_s16le", "-ar", "24000", "-ac", "1"]));
+    args.push(target.to_string_lossy().into_owned());
+    run_ffmpeg(ffmpeg, &args).await?;
+    if std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0) == 0 {
+        return Err(AudioError("FFmpeg không tạo được đoạn audio đã xử lý.".into()));
+    }
+    Ok(())
+}
+
+async fn write_playlist(path: &Path, files: &[PathBuf]) -> Result<(), AudioError> {
+    let mut content = String::new();
+    for file in files {
+        let name = file.file_name().and_then(|value| value.to_str()).unwrap_or_default();
+        content.push_str(&format!("file '{name}'\n"));
+    }
+    tokio::fs::write(path, content).await.map_err(AudioError::from)
+}
+
+/// Writes one raw chunk to disk so assembly never holds a whole chapter in memory.
+pub async fn write_chunk(directory: &Path, index: usize, audio: &[u8]) -> Result<PathBuf, AudioError> {
+    let path = directory.join(format!("chunk-{index:06}.mp3"));
+    tokio::fs::write(&path, audio).await?;
+    Ok(path)
+}
+
+/// Trims the silence around every chunk, then joins them in a single FFmpeg pass.
+pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>) -> Result<Vec<u8>, AudioError> {
+    if sources.is_empty() {
+        return Err(AudioError("Không có đoạn audio để nối.".into()));
+    }
+
+    let trims: Vec<_> = sources
+        .iter()
+        .enumerate()
+        .map(|(index, source)| {
+            let target = directory.join(format!("trimmed-{index:06}.wav"));
+            let ffmpeg = ffmpeg.to_string();
+            let source = source.clone();
+            async move { trim_chunk(&ffmpeg, &source, &target).await.map(|_| target) }
+        })
+        .collect();
+    let trimmed: Vec<PathBuf> = stream::iter(trims)
+        .buffer_unordered(max_parallel_ffmpeg().min(sources.len()))
+        .collect::<Vec<Result<PathBuf, AudioError>>>()
+        .await
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let playlist = directory.join("chunks.txt");
+    write_playlist(&playlist, &trimmed).await?;
+    let output = directory.join("chapter.mp3");
+    let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]);
+    args.push(playlist.to_string_lossy().into_owned());
+    args.extend(arguments(&[
+        "-map", "0:a:0", "-vn", "-af", "asetpts=N/SR/TB", "-c:a", "libmp3lame", "-b:a", "48k", "-ar", "24000", "-ac", "1",
+    ]));
+    args.push(output.to_string_lossy().into_owned());
+    run_ffmpeg(ffmpeg, &args).await?;
+    let audio = tokio::fs::read(&output).await?;
+    if audio.is_empty() {
+        return Err(AudioError("FFmpeg không tạo được audio đã nối.".into()));
+    }
+    Ok(audio)
+}
+
+/// Speeds whole chapters up to 2x and concatenates them in a single FFmpeg pass
+/// instead of one process per chapter.
+pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[PathBuf], output: &Path) -> Result<(), AudioError> {
+    if chapters.is_empty() {
+        return Err(AudioError("Truyện chưa có tập audio nào tạo thành công để tải.".into()));
+    }
+    let playlist = directory.join("chapters-2x.txt");
+    write_playlist(&playlist, chapters).await?;
+    let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]);
+    args.push(playlist.to_string_lossy().into_owned());
+    args.extend(arguments(&["-map", "0:a:0", "-filter:a", "atempo=2.0", "-vn", "-c:a", "libmp3lame", "-q:a", "4"]));
+    args.push(output.to_string_lossy().into_owned());
+    run_ffmpeg(ffmpeg, &args).await?;
+    if std::fs::metadata(output).map(|meta| meta.len()).unwrap_or(0) == 0 {
+        return Err(AudioError("FFmpeg không tạo được file audio gộp.".into()));
+    }
+    Ok(())
+}
+
+pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
+    if let Some(path) = configured {
+        return Ok(path.to_string());
+    }
+    let found = std::env::var_os("PATH")
+        .map(|paths| {
+            std::env::split_paths(&paths)
+                .map(|dir| dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" }))
+                .find(|candidate| candidate.is_file())
+        })
+        .flatten();
+    match found {
+        Some(path) => Ok(path.to_string_lossy().into_owned()),
+        None => {
+            log_line!("[audio] Không tìm thấy FFmpeg trong PATH; cần cài FFmpeg hoặc đặt FFMPEG_PATH.");
+            Err(AudioError(
+                "Không tìm thấy FFmpeg để nối các đoạn audio. Hãy cài FFmpeg hoặc cấu hình FFMPEG_PATH.".into(),
+            ))
+        }
+    }
+}

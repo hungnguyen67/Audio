@@ -4,9 +4,9 @@ Keep changes small, direct, and focused on the request. Prefer the simplest solu
 
 ## Project structure
 
-- `backend/` contains the Python application, services, repositories, migrations, and `unittest` tests.
+- `backend/` contains the Rust backend (Axum + sqlx + tokio): the HTTP API, the audio pipeline, the importers, and the schema history in `backend/migrations/`.
 - `frontend/` contains the React application built with Vite. Follow the existing feature-oriented structure and Redux Toolkit patterns.
-- `start-local.ps1` documents the supported local startup flow and service ports.
+- `start-local.ps1` documents the supported local startup flow and service ports; it rebuilds the backend binary when the sources changed.
 
 ## Working in this repository
 
@@ -25,7 +25,8 @@ Keep changes small, direct, and focused on the request. Prefer the simplest solu
 
 ## Validation
 
-- Backend tests: from `backend/`, run `..\.venv\Scripts\python.exe -m unittest discover -s tests`.
+- Backend tests: from `backend/`, run `cargo test` (add `%USERPROFILE%\mingw\w64devkit\bin` and the GNU toolchain `self-contained` folder to `PATH` first; `..\start-local.ps1 -CheckOnly` reports whether the release binary is stale).
+- Backend release build: from `backend/`, run `cargo build --release`.
 - Frontend production build: from `frontend/`, run `npm run build`.
 - Run the smallest relevant check for the change and report any check that could not be run.
 

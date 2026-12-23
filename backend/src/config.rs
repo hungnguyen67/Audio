@@ -1,0 +1,93 @@
+use std::env;
+use std::path::{Path, PathBuf};
+
+pub const EDGE_VOICE: &str = "edge:vi-VN-HoaiMyNeural";
+pub const TRUSTED_CLIENT_TOKEN: &str = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+pub const AUDIO_ASSEMBLY_VERSION: &str = "mp3-trimmed-continuous-v2";
+
+pub const CHUNK_WORD_LIMIT: usize = 30;
+pub const MAX_CHUNK_BYTES: usize = 3000;
+pub const MAX_EPUB_UPLOAD_BYTES: usize = 50 * 1024 * 1024;
+
+pub const AUTO_AUDIO_INTERVAL_SECS: u64 = 60;
+pub const AUTO_AUDIO_RETRY_MINUTES: i64 = 3;
+pub const AUTO_AUDIO_LEASE_MINUTES: i64 = 30;
+pub const CHUNK_JOB_RETENTION_SECS: u64 = 3600;
+
+pub const TTS_MIN_REQUEST_INTERVAL_SECS: f64 = 0.5;
+pub const TTS_RECEIVE_TIMEOUT_SECS: u64 = 120;
+pub const TTS_TOTAL_TIMEOUT_SECS: u64 = 180;
+pub const TTS_MAX_ATTEMPTS: u32 = 3;
+pub const TTS_MIN_AUDIO_BYTES: usize = 2048;
+pub const TTS_MIN_BYTES_PER_CHAR: usize = 2;
+
+/// Số ký tự tối đa cho mỗi yêu cầu Google TTS (endpoint trả HTTP 400 khi quá ~200).
+pub const TTS_FALLBACK_MAX_CHARS: usize = 180;
+/// Số yêu cầu dự phòng chạy song song trong một lô.
+pub const TTS_FALLBACK_BATCH: usize = 4;
+/// Số lần Edge TTS trả về "không có audio" liên tiếp trước khi tạm ngưng nó.
+pub const EDGE_FAILURE_THRESHOLD: u32 = 2;
+/// Thời gian tạm ngưng Edge TTS sau khi bị ngắt liên tiếp (giây).
+pub const EDGE_COOLDOWN_SECS: u64 = 600;
+
+#[derive(Clone)]
+pub struct Config {
+    pub host: String,
+    pub port: u16,
+    pub wait_for_port: bool,
+    pub db_host: String,
+    pub db_port: u16,
+    pub db_user: String,
+    pub db_password: String,
+    pub db_name: String,
+    pub frontend_root: PathBuf,
+    pub log_path: PathBuf,
+    pub tts_concurrency: usize,
+    pub ffmpeg: Option<String>,
+}
+
+impl Config {
+    pub fn from_env() -> Self {
+        let root = project_root();
+        let dist = root.join("frontend").join("dist");
+        let frontend_root = if dist.is_dir() { dist } else { root.join("frontend") };
+        let concurrency = env::var("TTS_CONCURRENCY")
+            .ok()
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(5)
+            .clamp(1, 10);
+        Config {
+            host: env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+            port: env::var("PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(50001),
+            wait_for_port: env::var("AUDIO_BACKEND_WAIT_FOR_PORT").ok().as_deref() == Some("1"),
+            db_host: env::var("DB_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+            db_port: env::var("DB_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(3306),
+            db_user: env::var("DB_USER").unwrap_or_else(|_| "root".into()),
+            db_password: env::var("DB_PASSWORD").unwrap_or_else(|_| "123456".into()),
+            db_name: env::var("DB_NAME").unwrap_or_else(|_| "audio_story".into()),
+            frontend_root,
+            log_path: root.join("backend").join("logs").join("backend.log"),
+            tts_concurrency: concurrency,
+            ffmpeg: env::var("FFMPEG_PATH").ok().filter(|value| !value.trim().is_empty()),
+        }
+    }
+}
+
+fn project_root() -> PathBuf {
+    if let Ok(root) = env::var("AUDIO_ROOT") {
+        if !root.trim().is_empty() {
+            return PathBuf::from(root);
+        }
+    }
+    let mut current = env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf));
+    while let Some(dir) = current {
+        if dir.join("frontend").is_dir() {
+            return dir;
+        }
+        current = dir.parent().map(Path::to_path_buf);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+}

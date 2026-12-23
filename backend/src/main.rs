@@ -1,0 +1,93 @@
+mod api;
+mod audio;
+mod config;
+mod db;
+mod drm;
+mod google_tts;
+mod html;
+mod import;
+mod jobs;
+mod logging;
+mod text;
+mod tts;
+
+use std::io;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::net::TcpListener;
+
+use crate::api::AppState;
+use crate::config::Config;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let config = Config::from_env();
+    logging::init(&config.log_path);
+
+    let pool = match db::connect(&config).await {
+        Ok(pool) => pool,
+        Err(error) => {
+            log_line!(
+                "Không kết nối được MySQL {}:{} (db {}): {}",
+                config.db_host,
+                config.db_port,
+                config.db_name,
+                error
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(error) = db::ensure_schema(&pool).await {
+        log_line!("Không chuẩn bị được bảng dữ liệu: {error}");
+        return ExitCode::FAILURE;
+    }
+    if let Err(error) = db::recover_interrupted_jobs(&pool).await {
+        log_line!("Không phục hồi được job bị gián đoạn: {error}");
+    }
+
+    let state = Arc::new(AppState::new(config.clone(), pool));
+    state.tts.sync_clock_skew().await;
+    if let Err(error) = audio::resolve_ffmpeg(config.ffmpeg.as_deref()) {
+        log_line!("Cảnh báo: {}", error.0);
+    }
+
+    let listener = match bind(&config).await {
+        Ok(listener) => listener,
+        Err(error) => {
+            log_line!("Không mở được cổng {}:{}: {error}", config.host, config.port);
+            return ExitCode::FAILURE;
+        }
+    };
+    tokio::spawn(jobs::auto_audio_loop(state.clone()));
+    log_line!(
+        "Audio Story Reader: http://{}:{} | TTS_CONCURRENCY={}",
+        config.host,
+        config.port,
+        config.tts_concurrency
+    );
+
+    if let Err(error) = axum::serve(listener, api::router(state)).await {
+        log_line!("Máy chủ dừng: {error}");
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+async fn bind(config: &Config) -> io::Result<TcpListener> {
+    let attempts = if config.wait_for_port { 30 } else { 1 };
+    let mut last_error = None;
+    for attempt in 0..attempts {
+        match TcpListener::bind((config.host.as_str(), config.port)).await {
+            Ok(listener) => return Ok(listener),
+            Err(error) => {
+                last_error = Some(error);
+                if attempt + 1 < attempts {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            }
+        }
+    }
+    Err(last_error.unwrap_or_else(|| io::Error::other("bind failed")))
+}

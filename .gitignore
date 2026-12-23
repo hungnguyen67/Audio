@@ -4,6 +4,7 @@ frontend/dist/
 *.pyc
 __pycache__/
 .venv/
+backend/target/
 .env
 backend/google-credentials.json
 .vscode
