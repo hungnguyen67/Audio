@@ -45,11 +45,6 @@
     font-size: var(--fs-3);
   }
 
-  .library-page .library-catalog-heading .section-sub {
-    margin-top: 3px;
-    font-size: var(--fs-2);
-  }
-
   .library-story-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -100,12 +95,6 @@
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-  }
-
-  .library-story-art.art-1,
-  .library-story-art.art-2,
-  .library-story-art.art-3 {
-    background: var(--bg);
   }
 
   .library-story-art > svg {

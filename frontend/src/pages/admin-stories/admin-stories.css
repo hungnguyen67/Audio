@@ -44,11 +44,6 @@
     font-size: var(--fs-3);
   }
 
-  .admin-stories-page .section-sub {
-    margin-top: 3px;
-    font-size: var(--fs-2);
-  }
-
   .admin-stories-page .adm-tbl .dt-head,
   .admin-stories-page .adm-tbl .dt-row {
     grid-template-columns: 56px minmax(0, 1fr) 168px 104px;
@@ -65,20 +60,6 @@
   .admin-stories-page .adm-tbl .dt-row {
     padding-top: var(--gap-4);
     padding-bottom: var(--gap-4);
-  }
-
-  .admin-stories-page .adm-tbl .row-num {
-    font-size: var(--fs-3);
-    font-weight: 500;
-  }
-
-  .admin-stories-page .adm-tbl .row-title {
-    font-size: var(--fs-4);
-    font-weight: 600;
-  }
-
-  .admin-stories-page .adm-tbl .row-meta {
-    font-size: var(--fs-4);
   }
 
   .admin-stories-page .adm-tbl .story-actions-heading,

@@ -61,14 +61,4 @@
     border-color: var(--text-dim);
   }
 
-  .btn-ghost {
-    color: var(--text-muted);
-    background: transparent;
-    border-color: transparent;
-  }
-
-  .btn-ghost:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-2);
-  }
 }

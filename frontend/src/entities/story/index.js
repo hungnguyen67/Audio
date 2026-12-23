@@ -4,7 +4,6 @@ export {
   createStory,
   deleteStory,
   fetchStories,
-  receiveStories,
   storiesReducer,
   updateStory,
 } from "./slice";

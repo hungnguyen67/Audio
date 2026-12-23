@@ -51,7 +51,7 @@
 
   .admin-sidebar-brand strong {
     font-size: var(--fs-4);
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.006em;
     line-height: 1.2;
   }

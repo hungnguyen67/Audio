@@ -50,10 +50,6 @@
     align-items: center;
   }
 
-  .admin-content .section-card {
-    background: var(--surface);
-  }
-
   @media (max-width: 520px) {
     .admin-content .container {
       padding-right: var(--gap-4);

@@ -58,12 +58,6 @@
       color 0.14s ease;
   }
 
-  .pagination-bar.summary-left .page-navigation button,
-  .pagination-bar.summary-left .page-current {
-    width: 30px;
-    height: 30px;
-  }
-
   .page-navigation button:hover:not(:disabled):not(.page-current) {
     color: var(--text);
     background: var(--surface-2);

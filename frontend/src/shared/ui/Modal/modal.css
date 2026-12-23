@@ -44,22 +44,10 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .modal--shared-chrome .form-panel-header {
-    min-height: 64px;
-    padding: var(--gap-4) var(--gap-6);
-  }
-
   .form-panel-title {
     color: var(--text);
     font-size: var(--fs-6);
     font-weight: 600;
-  }
-
-  .form-modal-backdrop .form-panel-title {
-    margin: 0;
-    color: var(--text);
-    font-size: var(--fs-6);
-    line-height: 1.3;
   }
 
   .form-panel-close {
@@ -77,12 +65,6 @@
     transition:
       color 0.14s ease,
       background 0.14s ease;
-  }
-
-  .modal--shared-chrome .form-panel-close {
-    flex-basis: 32px;
-    width: 32px;
-    height: 32px;
   }
 
   .modal--shared-chrome .form-panel-close svg {
@@ -154,24 +136,11 @@
   .form-modal-backdrop .form-footer-buttons .btn {
     min-height: 40px;
     padding: 0 var(--gap-5);
-    border-radius: var(--radius);
-    font-size: var(--fs-4);
-    font-weight: 600;
   }
 
   .form-modal-backdrop .form-footer-buttons .btn-dark {
     padding-right: var(--gap-6);
     padding-left: var(--gap-6);
-  }
-
-  .form-modal-backdrop .form-footer-buttons .btn-outline {
-    color: var(--text-2);
-    background: var(--surface-2);
-    border-color: var(--border-2);
-  }
-
-  .form-modal-backdrop .form-footer-buttons .btn-outline:hover:not(:disabled) {
-    background: var(--surface-3);
   }
 
   .form-modal-backdrop .form-footer-buttons .modal-action-button {
@@ -190,15 +159,9 @@
     font-size: var(--fs-3);
   }
 
-  .modal-hint,
   .form-footer .text-slate-500 {
     color: var(--text-muted);
     font-size: var(--fs-3);
-  }
-
-  .modal-header-title {
-    margin-bottom: 0;
-    font-size: var(--fs-6);
   }
 
   .form-footer-buttons.is-status-on-left {

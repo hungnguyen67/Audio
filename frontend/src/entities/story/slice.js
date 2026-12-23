@@ -17,13 +17,6 @@ export const deleteStory = createAsyncThunk("stories/deleteStory", (id) => stori
 const storiesSlice = createSlice({
   name: "stories",
   initialState: { items: [], status: "idle", error: null },
-  reducers: {
-    receiveStories(state, action) {
-      state.items = action.payload;
-      state.status = "succeeded";
-      state.error = null;
-    },
-  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchStories.pending, (state) => {
@@ -45,5 +38,4 @@ const storiesSlice = createSlice({
   },
 });
 
-export const { receiveStories } = storiesSlice.actions;
 export const storiesReducer = storiesSlice.reducer;

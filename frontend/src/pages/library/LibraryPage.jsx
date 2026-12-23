@@ -60,7 +60,7 @@ export function LibraryPage() {
                   to={`/story/${story.id}`}
                   className={`library-story-card${isCurrentStory ? " is-current" : ""}`}
                 >
-                  <div className={`library-story-art art-${index % 4}`}>
+                  <div className={`library-story-art`}>
                     <Headphones size={24} strokeWidth={1.7} aria-hidden="true" />
                     <span>{String((page - 1) * pageSize + index + 1).padStart(2, "0")}</span>
                   </div>

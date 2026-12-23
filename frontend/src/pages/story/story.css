@@ -61,11 +61,6 @@
     font-size: var(--fs-3);
   }
 
-  .story-wrap > .section-card .section-sub {
-    margin-top: 3px;
-    font-size: var(--fs-2);
-  }
-
   .story-wrap .ch-tbl .dt-row {
     grid-template-columns: 20px 36px minmax(0, 1fr);
     justify-content: start;
@@ -136,12 +131,6 @@
     font-size: var(--fs-3);
     font-weight: 500;
     text-align: center;
-  }
-
-  .story-wrap .ch-tbl .ch-title {
-    margin-bottom: 0;
-    font-size: var(--fs-4);
-    font-weight: 500;
   }
 
   /* Hero */

@@ -22,19 +22,17 @@
   --text-muted: #5c6572;
   --text-dim: #8b94a1;
 
-  /* One restrained accent, used for focus, links and the primary button */
+  /* One restrained accent, used for focus and the primary button */
   --accent: #2f5c9e;
   --accent-hover: #244a83;
   --accent-fg: #ffffff;
   --accent-soft: #ecf1f9;
-  --link: #2f5c9e;
 
   --danger: #b3342b;
   --danger-hover: #952a22;
   --danger-soft: #fceceb;
   --success: #2c7455;
 
-  --shadow-1: 0 1px 2px rgb(16 19 25 / 0.06);
   --shadow-2: 0 8px 24px rgb(16 19 25 / 0.08);
   --shadow-3: 0 28px 64px rgb(16 19 25 / 0.18);
   --scrim: rgb(16 19 25 / 0.42);
@@ -96,14 +94,12 @@ html.dark {
   --accent-hover: #a3b8d6;
   --accent-fg: #0a0b0d;
   --accent-soft: #1a2130;
-  --link: #97aed0;
 
   --danger: #d9615a;
   --danger-hover: #e57a73;
   --danger-soft: #241618;
   --success: #79b995;
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
   --shadow-2: 0 12px 28px rgb(0 0 0 / 0.45);
   --shadow-3: 0 32px 72px rgb(0 0 0 / 0.62);
   --scrim: rgb(5 6 8 / 0.72);
