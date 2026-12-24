@@ -31,6 +31,15 @@ async function loadAndPlay(audio, url, startAt, signal) {
   return !signal.aborted;
 }
 
+// Browser audio errors are long and developer-facing; the rail only has room for one line.
+function statusFor(error) {
+  const text = `${error?.name ?? ""} ${error?.message ?? ""}`.trim();
+  if (/NotAllowedError|didn't interact|autoplay/i.test(text)) {
+    return "Tap play to start this chapter.";
+  }
+  return text ? text.split("\n")[0].slice(0, 120) : "Audio could not start.";
+}
+
 export function PlayerProvider({ children }) {
   // One <audio> for the whole app, kept outside the DOM so a route change never unmounts it.
   const audio = useMemo(() => new Audio(), []);
@@ -111,7 +120,7 @@ export function PlayerProvider({ children }) {
           return started;
         }
       } catch (error) {
-        if (!signal.aborted) setStatus(error.message);
+        if (!signal.aborted) setStatus(statusFor(error));
         return false;
       }
     },
