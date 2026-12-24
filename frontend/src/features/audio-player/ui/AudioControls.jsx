@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
+import { useAudioDuration } from "../model/useAudioDuration";
 import "./audio-player.css";
 
 const BARS = 56;
@@ -77,12 +78,14 @@ function barHeights(seed = "") {
   });
 }
 
-export function AudioControls({ seed, onStart }) {
+export function AudioControls({ seed, durationUrl, onStart }) {
   const { audio, seekBy } = usePlayer();
   const [clock] = useAudioClock(audio);
   const bars = useMemo(() => barHeights(seed), [seed]);
   const trackRef = useRef(null);
-  const span = Math.max(0, clock.end - clock.start);
+  // Before the first press the file itself supplies the length shown on the right
+  const probed = useAudioDuration(durationUrl);
+  const span = Math.max(0, clock.end - clock.start) || probed;
   const position = Math.min(Math.max(clock.time, clock.start), clock.start + span);
   const ratio = span ? (position - clock.start) / span : 0;
   const playedBars = Math.round(ratio * BARS);

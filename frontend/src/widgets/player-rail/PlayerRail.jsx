@@ -71,6 +71,7 @@ export function PlayerRail() {
 
       <AudioControls
         seed={target?.id ?? story.id}
+        durationUrl={target?.audioUrl}
         onStart={target ? () => play(story.id, target) : undefined}
       />
 

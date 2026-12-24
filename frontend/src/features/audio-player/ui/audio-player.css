@@ -65,7 +65,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--g-xl);
+    gap: var(--g-lg);
     margin-top: var(--g-md);
   }
 
@@ -76,9 +76,11 @@
     color: var(--on-variant);
     background: none;
     border: 0;
-    border-radius: var(--r);
+    border-radius: var(--r-full);
     font-family: var(--font-mono);
     font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
     transition:
       color var(--dur-state) var(--ease-state),
       background-color var(--dur-state) var(--ease-state);

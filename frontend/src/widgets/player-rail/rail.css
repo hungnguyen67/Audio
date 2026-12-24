@@ -5,7 +5,7 @@
     display: flex;
     min-height: 0;
     flex-direction: column;
-    padding: var(--g-xl) var(--g-lg) var(--g-lg);
+    padding: var(--g-xl) var(--g-lg);
     overflow-y: auto;
     background: var(--surface-low);
     border-left: 1px solid var(--outline-v);
@@ -180,7 +180,7 @@
   }
 
   .upnext {
-    margin-top: auto;
+    margin-top: var(--g-lg);
     padding-top: var(--g-lg);
     border-top: 1px solid var(--outline-v);
   }
@@ -236,7 +236,6 @@
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 1px;
   }
 
   .next-title {

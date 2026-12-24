@@ -18,6 +18,7 @@
     gap: var(--g-sm);
     color: var(--outline);
     font-size: var(--fs-4);
+    line-height: 18px;
   }
 
   .crumbs a:hover {
@@ -27,7 +28,7 @@
   .crumbs b {
     overflow: hidden;
     max-width: 420px;
-    color: var(--on-surface);
+    color: var(--on-variant);
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
