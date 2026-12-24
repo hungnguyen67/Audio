@@ -1,6 +1,8 @@
-/* Layer order: the reset in `base` always loses to the component styles. */
-@layer base, components;
+/* Layer order: the reset in `base` always loses to the component styles, and
+   `utils` (the touch layer) comes last so it can restate a hover as a press. */
+@layer base, components, utils;
 
 @import "./tokens.css";
 @import "./base.css";
 @import "./scrollbar.css";
+@import "./touch.css";

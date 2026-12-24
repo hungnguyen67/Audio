@@ -6,6 +6,10 @@ import "./app/styles/index.css";
 import { StoreProvider } from "./app/providers/StoreProvider";
 import { App } from "./app/App";
 
+// Safari only paints `:active` on touch when a touch listener exists; the listener
+// itself does nothing, it just lets the press states in styles/touch.css show up.
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <StoreProvider>

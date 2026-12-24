@@ -77,6 +77,7 @@ export function AudioControls({ seed, durationUrl, onStart }) {
   const [clock] = useAudioClock(audio);
   const bars = useMemo(() => barHeights(seed), [seed]);
   const trackRef = useRef(null);
+  const dragging = useRef(false);
   // Before the first press the file itself supplies the length shown on the right
   const probed = useAudioDuration(durationUrl);
   const span = Math.max(0, clock.end - clock.start) || probed;
@@ -101,13 +102,23 @@ export function AudioControls({ seed, durationUrl, onStart }) {
     audio.currentTime = clock.start + next * span;
   };
 
+  // One gesture for mouse and finger, as in the config: press seeks, holding drags
   const onPointerDown = (event) => {
+    dragging.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     seekToPointer(event);
   };
 
   const onPointerMove = (event) => {
-    if (event.buttons === 1) seekToPointer(event);
+    if (dragging.current) seekToPointer(event);
+  };
+
+  const endDrag = (event) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   const onKeyDown = (event) => {
@@ -134,6 +145,8 @@ export function AudioControls({ seed, durationUrl, onStart }) {
           aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
           onKeyDown={onKeyDown}
         >
           {bars.map((height, index) => (

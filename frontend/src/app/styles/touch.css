@@ -1,0 +1,99 @@
+@layer utils {
+  /* A tap gets no browser flash and no 300ms wait. The waveform is left out on
+     purpose: it keeps `touch-action: none` so a finger can scrub it. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .card,
+  .wave-bars {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Fingers never hover, so the config's hover palette becomes the press state:
+     a tap lights the target for as long as it is held, exactly as a pointer would. */
+  @media (hover: none) {
+    .nav-item:not(:disabled):active {
+      color: var(--on-surface);
+      background: var(--surface-c);
+    }
+
+    .nav-item[aria-current="page"]:active {
+      background: var(--surface-high);
+    }
+
+    .icon-btn:active,
+    .card-manage:active {
+      color: var(--on-surface);
+      background: var(--surface-c);
+    }
+
+    .btn:active:not(:disabled) {
+      background: var(--surface-high);
+    }
+
+    .btn-primary:active:not(:disabled),
+    .btn-dark:active:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    .btn-ghost:active:not(:disabled) {
+      color: var(--on-surface);
+      background: var(--surface-c);
+    }
+
+    .chip:active {
+      color: var(--on-surface);
+      background: var(--surface-c);
+    }
+
+    /* The selected chip keeps its own fill while the finger is down */
+    .chip[aria-pressed="true"]:active {
+      color: var(--on-danger);
+      background: var(--primary-container);
+    }
+
+    .card:active {
+      background: var(--surface-c);
+      border-color: var(--line-strong);
+    }
+
+    .card.is-active:active {
+      border-color: rgb(255 180 171 / 0.55);
+    }
+
+    .new-tile:active {
+      color: var(--primary);
+      background: rgb(255 180 171 / 0.04);
+      border-color: rgb(255 180 171 / 0.5);
+    }
+
+    .menu-item:active {
+      background: var(--surface-high);
+    }
+
+    .menu-item--danger:active {
+      background: rgb(209 67 58 / 0.14);
+    }
+
+    .tbtn:active:not(:disabled) {
+      color: var(--on-surface);
+      background: var(--surface-c);
+    }
+
+    /* Touching the waveform previews the same tint a pointer gets */
+    .wave-bars:active i {
+      background: #2b2e37;
+    }
+
+    .wave-bars:active i.on {
+      background: var(--primary);
+    }
+  }
+}
