@@ -20,7 +20,6 @@
   }
 
   .wave-bars i {
-    min-height: 3px;
     flex: 1 1 auto;
     background: var(--surface-high);
     border-radius: 1px;
@@ -39,10 +38,6 @@
     background: var(--primary);
   }
 
-  .wave-bars.is-dim i {
-    opacity: 0.5;
-  }
-
   .times {
     display: flex;
     justify-content: space-between;
@@ -53,11 +48,6 @@
     font-variant-numeric: tabular-nums;
     font-weight: 500;
     line-height: 16px;
-  }
-
-  .times b {
-    color: var(--on-variant);
-    font-weight: 500;
   }
 
   /* Transport: two step buttons around one round 48px play button */

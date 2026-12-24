@@ -5,6 +5,7 @@ import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { selectStories, selectStoryById } from "../../entities/story";
 import { coverStyle } from "../../shared/lib/storyCover";
+import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
 
 export function PlayerRail() {
@@ -70,7 +71,7 @@ export function PlayerRail() {
       </div>
 
       <AudioControls
-        seed={target?.id ?? story.id}
+        seed={slugOf(story).length + chapters.length}
         durationUrl={target?.audioUrl}
         onStart={target ? () => play(story.id, target) : undefined}
       />

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
 import { useAudioDuration } from "../model/useAudioDuration";
 import "./audio-player.css";
@@ -64,17 +63,12 @@ function formatTime(seconds) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-/* Deterministic pseudo-random bars: a chapter keeps its own silhouette */
-function barHeights(seed = "") {
-  let hash = 0;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 33 + seed.charCodeAt(index)) % 233280;
-  }
-  let x = hash || 7;
-  return Array.from({ length: BARS }, (_, index) => {
-    x = (x * 9301 + 49297) % 233280;
-    const wave = Math.sin((index / BARS) * Math.PI * 3.1) * 0.22 + 0.5;
-    return Math.max(10, Math.min(100, (x / 233280) * 62 + wave * 52));
+/* The config's generator: a story keeps one silhouette, bars run 6–38px tall */
+function barHeights(seed) {
+  let state = seed * 9301 + 49297;
+  return Array.from({ length: BARS }, () => {
+    state = (state * 9301 + 49297) % 233280;
+    return 6 + Math.round((state / 233280) * 32);
   });
 }
 
@@ -130,7 +124,7 @@ export function AudioControls({ seed, durationUrl, onStart }) {
       <div className="wave">
         <div
           ref={trackRef}
-          className={`wave-bars${clock.ready ? "" : " is-dim"}`}
+          className="wave-bars"
           role="slider"
           tabIndex={0}
           aria-label="Seek audio"
@@ -146,13 +140,13 @@ export function AudioControls({ seed, durationUrl, onStart }) {
             <i
               key={index}
               className={index < playedBars ? "on" : undefined}
-              style={{ height: `${height}%` }}
+              style={{ height: `${height}px` }}
             />
           ))}
         </div>
 
         <div className="times">
-          <b>{formatTime(position)}</b>
+          <span>{formatTime(position)}</span>
           <span>
             {formatTime(span)}
             {clock.live ? " · generating" : ""}
@@ -180,9 +174,14 @@ export function AudioControls({ seed, durationUrl, onStart }) {
           aria-pressed={!clock.paused}
         >
           {clock.paused ? (
-            <Play size={19} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+            /* The config's own glyphs, not the icon library's */
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5l11 7-11 7z" />
+            </svg>
           ) : (
-            <Pause size={19} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5h3.2v14H8zM12.8 5H16v14h-3.2z" />
+            </svg>
           )}
         </button>
         <button
@@ -199,3 +198,4 @@ export function AudioControls({ seed, durationUrl, onStart }) {
     </>
   );
 }
+
