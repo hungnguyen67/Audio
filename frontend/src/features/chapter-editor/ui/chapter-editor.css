@@ -71,7 +71,7 @@
     height: 28px;
     padding: 0 8px;
     border: 1px solid var(--border-2);
-    border-radius: 6px;
+    border-radius: var(--radius-btn);
     background: var(--surface-2);
     color: var(--text-2);
     font: 500 11px / 1 inherit;

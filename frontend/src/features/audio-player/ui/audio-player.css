@@ -37,14 +37,14 @@
   .audio-play-btn {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     color: var(--accent-fg);
     background: var(--accent);
     border: 0;
-    border-radius: 50%;
-    box-shadow: 0 0 0 4px var(--accent-soft);
+    border-radius: var(--radius-btn);
+    box-shadow: 0 0 0 3px var(--accent-soft);
     cursor: pointer;
     transition:
       background 0.16s ease,
@@ -55,7 +55,7 @@
 
   .audio-play-btn:hover:not(:disabled) {
     background: var(--accent-hover);
-    box-shadow: 0 0 0 6px var(--accent-soft);
+    box-shadow: 0 0 0 5px var(--accent-soft);
   }
 
   .audio-play-btn:active:not(:disabled) {
@@ -237,14 +237,14 @@
 
   .audio-seek-btn {
     display: inline-flex;
-    height: 28px;
+    height: 26px;
     align-items: center;
     gap: var(--gap-1);
-    padding: 0 8px;
+    padding: 0 7px;
     color: var(--text-muted);
     background: transparent;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-btn);
     font: inherit;
     font-size: var(--fs-2);
     font-weight: 500;

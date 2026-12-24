@@ -46,6 +46,8 @@
   --radius: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  /* Buttons are square by design; panels and fields keep the soft radii above. */
+  --radius-btn: 0;
 
   /* Spacing scale */
   --gap-1: 4px;

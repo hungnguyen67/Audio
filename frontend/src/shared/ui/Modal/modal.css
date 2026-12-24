@@ -149,29 +149,14 @@
     margin-left: auto;
   }
 
-  .form-modal-backdrop .form-footer-buttons .btn {
-    min-height: 40px;
-    padding: 0 var(--gap-5);
-  }
-
-  .form-modal-backdrop .form-footer-buttons .btn-dark {
-    padding-right: var(--gap-6);
-    padding-left: var(--gap-6);
-  }
-
-  .form-modal-backdrop .form-footer-buttons .modal-action-button {
-    min-height: 40px;
-    padding: 0 var(--gap-4);
-  }
-
   .modal--shared-chrome .form-footer {
     padding: var(--gap-3) var(--gap-5);
   }
 
-  .form-modal-backdrop .modal--shared-chrome .form-footer-buttons .modal-action-button {
-    min-height: var(--control-h-sm);
+  /* Compact dialogs shrink their fields to 34px, so their actions follow */
+  .modal--compact .form-footer-buttons .btn {
+    min-height: 34px;
     padding: 0 var(--gap-3);
-    border-radius: var(--radius-sm);
     font-size: var(--fs-3);
   }
 

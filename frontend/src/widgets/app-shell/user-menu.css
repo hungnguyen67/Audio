@@ -13,7 +13,7 @@
     color: inherit;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: var(--radius-btn);
     cursor: pointer;
     transition:
       background 0.14s ease,
@@ -161,7 +161,7 @@
     color: var(--text-2);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-btn);
     font: inherit;
     font-size: var(--fs-4);
     text-align: left;

@@ -152,6 +152,7 @@
     font-size: var(--fs-4);
   }
 
+  /* Hero action matches the compact hero button on the library page */
   .story-page .story-download-button {
     min-height: var(--control-h-sm);
     padding: 0 var(--gap-3);

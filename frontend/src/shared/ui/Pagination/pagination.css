@@ -43,12 +43,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     color: var(--text-muted);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-btn);
     font: inherit;
     font-size: var(--fs-3);
     font-variant-numeric: tabular-nums;

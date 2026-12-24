@@ -5,11 +5,11 @@
     justify-content: center;
     gap: var(--gap-2);
     min-height: var(--control-h);
-    padding: 0 var(--gap-4);
+    padding: 0 14px;
     color: var(--text-2);
     background: transparent;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: var(--radius-btn);
     font-family: inherit;
     font-size: var(--fs-4);
     font-weight: 600;

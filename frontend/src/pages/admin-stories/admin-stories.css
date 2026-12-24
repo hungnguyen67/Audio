@@ -79,14 +79,14 @@
 
   .story-delete-button {
     display: grid;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     place-items: center;
     padding: 0;
     color: var(--text-dim);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-btn);
     cursor: pointer;
     transition:
       color 0.14s ease,
