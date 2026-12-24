@@ -11,8 +11,13 @@ export const PlayerContext = createContext(null);
 
 const AUTO_NEXT_DELAY_MS = 700;
 
+// Bumping the marker retires anything cached under the old policy. The URL then stays stable: the
+// server revalidates it with the row's content hash on every play, so a replay is a 304 instead of
+// downloading the whole chapter again.
+const AUDIO_CACHE_MARKER = "?v=2";
+
 async function loadAndPlay(audio, url, startAt, signal) {
-  audio.src = `${url}?t=${Date.now()}`;
+  audio.src = `${url}${AUDIO_CACHE_MARKER}`;
   if (startAt > 0) {
     audio.addEventListener(
       "loadedmetadata",
