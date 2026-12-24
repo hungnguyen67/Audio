@@ -80,25 +80,7 @@ export function AudioControls() {
 
   return (
     <>
-      {/* Transport: the toggle sits dead centre, ±10s balances it on both sides */}
-      <div className="audio-transport">
-        <SeekButton step={-10} disabled={!span} onSeek={seekBy} />
-        <button
-          type="button"
-          className="audio-play-btn"
-          onClick={togglePlay}
-          disabled={!clock.ready}
-          aria-label={clock.paused ? "Play" : "Pause"}
-        >
-          {clock.paused ? (
-            <Play size={13} fill="currentColor" strokeWidth={0} />
-          ) : (
-            <Pause size={13} fill="currentColor" strokeWidth={0} />
-          )}
-        </button>
-        <SeekButton step={10} disabled={!span} onSeek={seekBy} />
-      </div>
-
+      {/* Seek line first, clock under it, transport centred beneath both */}
       <div
         className="audio-progress"
         style={{
@@ -106,7 +88,6 @@ export function AudioControls() {
           "--range-buffered": `${percent(Math.max(clock.buffered, position))}%`,
         }}
       >
-        <span className="audio-time is-current">{formatTime(position)}</span>
         <input
           className="audio-range"
           type="range"
@@ -119,10 +100,31 @@ export function AudioControls() {
           aria-label="Seek bar"
           aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
         />
-        <span className="audio-time">
-          {formatTime(span)}
-          {clock.live ? " · generating" : ""}
-        </span>
+        <div className="audio-clock">
+          <span className="audio-time is-current">{formatTime(position)}</span>
+          <span className="audio-time">
+            {formatTime(span)}
+            {clock.live ? " · generating" : ""}
+          </span>
+        </div>
+      </div>
+
+      <div className="audio-transport">
+        <SeekButton step={-10} disabled={!span} onSeek={seekBy} />
+        <button
+          type="button"
+          className="audio-play-btn"
+          onClick={togglePlay}
+          disabled={!clock.ready}
+          aria-label={clock.paused ? "Play" : "Pause"}
+        >
+          {clock.paused ? (
+            <Play size={15} fill="currentColor" strokeWidth={0} />
+          ) : (
+            <Pause size={15} fill="currentColor" strokeWidth={0} />
+          )}
+        </button>
+        <SeekButton step={10} disabled={!span} onSeek={seekBy} />
       </div>
     </>
   );
@@ -140,7 +142,7 @@ function SeekButton({ step, disabled, onSeek }) {
       aria-label={label}
       title={label}
     >
-      {back ? <RotateCcw size={15} aria-hidden="true" /> : <RotateCw size={15} aria-hidden="true" />}
+      {back ? <RotateCcw size={14} aria-hidden="true" /> : <RotateCw size={14} aria-hidden="true" />}
       <span>10s</span>
     </button>
   );

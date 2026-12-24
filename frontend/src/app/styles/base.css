@@ -15,7 +15,7 @@
   body {
     background: var(--bg);
     color: var(--text-2);
-    font: 400 var(--fs-5) / 1.6 "Inter", "Segoe UI", system-ui, sans-serif;
+    font: 400 var(--fs-5) / 1.55 var(--font-body);
     letter-spacing: 0.002em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -27,6 +27,7 @@
   h3,
   h4 {
     color: var(--text);
+    font-family: var(--font-head);
     font-weight: 600;
     letter-spacing: -0.011em;
     line-height: 1.3;

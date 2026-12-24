@@ -6,7 +6,8 @@
   /* A confirm is a short question: keep the panel narrow and the type calm,
      and beat the generic .modal--sm width by naming the panel explicitly. */
   .form-modal-backdrop .form-panel.confirm-dialog-panel {
-    width: min(100%, 440px);
+    width: min(100%, 460px);
+    border-radius: var(--radius-lg);
   }
 
   .confirm-dialog-panel .form-panel-header {

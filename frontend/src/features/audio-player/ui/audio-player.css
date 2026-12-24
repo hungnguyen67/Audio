@@ -1,71 +1,116 @@
 @layer components {
+  /* Player rail: card on top of the sticky column provided by story.css */
   .player-card {
-    position: sticky;
-    top: calc(var(--navbar-h) + var(--gap-4));
-    padding: var(--gap-5);
+    display: flex;
+    flex-direction: column;
+    padding: var(--gap-4);
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
   }
 
-  .player-label {
-    margin-bottom: var(--gap-1);
+  .player-eyebrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-3);
+    margin-bottom: 10px;
     color: var(--text-dim);
     font-size: var(--fs-1);
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
   }
 
+  .player-counter {
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+  }
+
+  /* Cover art is the story colour, never an image */
+  .player-cover {
+    aspect-ratio: 4 / 3;
+    margin-bottom: var(--gap-3);
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 18% 10%, rgb(255 255 255 / 0.3), transparent 60%),
+      linear-gradient(148deg, var(--a), var(--b));
+    border-radius: 11px;
+    box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.9);
+  }
+
+  .player-cover::after {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: repeating-radial-gradient(
+      circle at 82% 86%,
+      rgb(8 9 11 / 0.14) 0 1px,
+      transparent 1px 9px
+    );
+    border-radius: inherit;
+    content: "";
+  }
+
+  .player-title {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-bottom: 2px;
+    color: var(--text);
+    font-family: var(--font-head);
+    font-size: var(--fs-6);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
   .player-status {
-    min-height: 20px;
-    margin-bottom: var(--gap-5);
+    min-height: 16px;
+    margin-bottom: var(--gap-4);
     color: var(--text-muted);
-    font-size: var(--fs-3);
+    font-size: var(--fs-2);
     line-height: 1.5;
   }
 
-  /* Transport row: toggle dead centre, ±10s balancing it on both sides */
+  /* Transport: toggle dead centre, ±10s balancing it on both sides */
   .audio-transport {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--gap-2);
-    margin-bottom: var(--gap-4);
+    margin-bottom: var(--gap-3);
   }
 
   .audio-play-btn {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     color: var(--accent-fg);
     background: var(--accent);
     border: 0;
-    border-radius: 50%;
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-radius: var(--radius-full);
     cursor: pointer;
     transition:
-      background 0.16s ease,
-      box-shadow 0.16s ease,
-      transform 0.12s ease,
-      opacity 0.16s ease;
+      background var(--dur-state),
+      transform var(--dur-state),
+      opacity var(--dur-state);
   }
 
   .audio-play-btn:hover:not(:disabled) {
     background: var(--accent-hover);
-    box-shadow: 0 0 0 5px var(--accent-soft);
   }
 
   .audio-play-btn:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: scale(0.94);
   }
 
   .audio-play-btn:disabled {
     cursor: not-allowed;
-    opacity: 0.4;
-    box-shadow: none;
+    opacity: 0.35;
   }
 
   .audio-play-btn:focus-visible {
@@ -73,23 +118,19 @@
     outline-offset: 3px;
   }
 
-  /* Progress: times at both ends keep the thin track optically centred */
+  /* Seek line: thin, full-bleed, times under both ends */
   .audio-progress {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--gap-2);
-    margin-bottom: var(--gap-5);
+    gap: 2px;
+    margin-bottom: 2px;
   }
 
   .audio-range {
-    /* Single source of truth: the thumb offset and the hover growth both derive
-       from the track height, so the bar stays optically centred at any size. */
-    --track-h: 3px;
-    --thumb-d: 12px;
+    --track-h: 2px;
+    --thumb-d: 10px;
     width: 100%;
     min-width: 0;
-    height: 20px;
+    height: 18px;
     margin: 0;
     appearance: none;
     background: transparent;
@@ -99,17 +140,16 @@
 
   .audio-range::-webkit-slider-runnable-track {
     height: var(--track-h);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: linear-gradient(
       to right,
       var(--accent) 0 var(--range-played),
-      color-mix(in srgb, var(--accent) 30%, var(--border-2)) var(--range-played) var(--range-buffered),
+      color-mix(in srgb, var(--accent) 26%, var(--border-2)) var(--range-played) var(--range-buffered),
       var(--border-2) var(--range-buffered) 100%
     );
-    transition: height 0.14s ease;
+    transition: height var(--dur-state);
   }
 
-  /* Idle bars stay clean: the knob only appears on hover, drag or keyboard focus */
   .audio-range::-webkit-slider-thumb {
     width: var(--thumb-d);
     height: var(--thumb-d);
@@ -117,14 +157,14 @@
     appearance: none;
     background: var(--accent);
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     box-shadow: 0 0 0 3px var(--surface);
     opacity: 0;
-    transition: opacity 0.14s ease;
+    transition: opacity var(--dur-state);
   }
 
   .audio-progress:hover .audio-range {
-    --track-h: 5px;
+    --track-h: 3px;
   }
 
   .audio-progress:hover .audio-range::-webkit-slider-thumb,
@@ -135,14 +175,13 @@
 
   .audio-range::-moz-range-track {
     height: var(--track-h);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: linear-gradient(
       to right,
       var(--accent) 0 var(--range-played),
-      color-mix(in srgb, var(--accent) 30%, var(--border-2)) var(--range-played) var(--range-buffered),
+      color-mix(in srgb, var(--accent) 26%, var(--border-2)) var(--range-played) var(--range-buffered),
       var(--border-2) var(--range-buffered) 100%
     );
-    transition: height 0.14s ease;
   }
 
   .audio-range::-moz-range-thumb {
@@ -150,21 +189,20 @@
     height: var(--thumb-d);
     background: var(--accent);
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     box-shadow: 0 0 0 3px var(--surface);
     opacity: 0;
-    transition: opacity 0.14s ease;
+    transition: opacity var(--dur-state);
   }
 
   .audio-progress:hover .audio-range::-moz-range-thumb,
-  .audio-range:active::-moz-range-thumb,
   .audio-range:focus-visible::-moz-range-thumb {
     opacity: 1;
   }
 
   .audio-range:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
   .audio-range:focus-visible {
@@ -172,29 +210,28 @@
     outline-offset: 3px;
   }
 
-  .audio-time {
+  /* Times sit under the line instead of squeezing it from both sides */
+  .audio-clock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     color: var(--text-dim);
-    font-size: var(--fs-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
-  .audio-time.is-current {
+  .audio-clock .audio-time.is-current {
     color: var(--text-2);
   }
 
-  /* Wrapping flex instead of a fixed grid: the seek pair simply drops onto its
-     own right-aligned line when the card is too narrow, so no width threshold
-     has to be maintained. Each control gets a basis wide enough for its text. */
   .ctrl-row {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--gap-3);
+    gap: var(--gap-2);
   }
 
-  /* Voice names are longer than speed labels, so the voice control also grows
-     faster than the speed one when there is spare width. */
   .ctrl-col {
     min-width: 0;
     flex: 1.4 1 94px;
@@ -219,17 +256,15 @@
     padding: 0 30px 0 10px;
     color: var(--text-2);
     background: var(--control-bg);
-    border-color: var(--border-2);
-    border-radius: var(--radius-sm);
+    border-color: var(--border);
+    border-radius: var(--radius);
     font-size: var(--fs-3);
   }
 
-  /* Keep the open state unambiguous: this rule outranks the shared one */
   .player-card .player-select[aria-expanded="true"] {
     border-color: var(--accent);
   }
 
-  /* The player keeps its own denser option row than the shared menu */
   .player-card .select-option {
     min-height: 32px;
     font-size: var(--fs-3);
@@ -237,27 +272,27 @@
 
   .audio-seek-btn {
     display: inline-flex;
-    height: 26px;
+    height: var(--control-h-sm);
     align-items: center;
-    gap: var(--gap-1);
-    padding: 0 8px;
+    gap: 5px;
+    padding: 0 10px;
     color: var(--text-muted);
     background: transparent;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font: inherit;
     font-size: var(--fs-2);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     transition:
-      color 0.15s ease,
-      background 0.15s ease;
+      color var(--dur-state),
+      background var(--dur-state);
   }
 
   .audio-seek-btn:hover:not(:disabled) {
     color: var(--text);
-    background: var(--surface-2);
+    background: var(--surface-3);
   }
 
   .audio-seek-btn:focus-visible {
@@ -267,12 +302,23 @@
 
   .audio-seek-btn:disabled {
     cursor: not-allowed;
-    opacity: 0.45;
+    opacity: 0.4;
   }
 
-  @media (max-width: 1100px) {
-    .player-card {
-      position: static;
+  .player-note {
+    margin-top: var(--gap-3);
+    padding-top: var(--gap-3);
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-1);
+    line-height: 1.5;
+  }
+
+  /* On phones the rail is the whole page width: a shorter cover keeps the
+     transport and the chapter list within one screen. */
+  @media (max-width: 520px) {
+    .player-cover {
+      aspect-ratio: 2 / 1;
     }
   }
 }

@@ -38,8 +38,8 @@
     place-items: center;
     width: 30px;
     height: 30px;
-    color: var(--accent-fg);
-    background: var(--accent);
+    color: var(--danger-fg);
+    background: linear-gradient(150deg, #e2705f, var(--danger) 60%, #9c2a24);
     border-radius: 50%;
     font-size: var(--fs-3);
     font-weight: 600;
@@ -106,8 +106,8 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    color: var(--accent-fg);
-    background: var(--accent);
+    color: var(--danger-fg);
+    background: linear-gradient(150deg, #e2705f, var(--danger) 60%, #9c2a24);
     border-radius: 50%;
     font-size: var(--fs-4);
     font-weight: 600;

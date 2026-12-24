@@ -10,32 +10,32 @@
     text-align: center;
   }
 
+  /* Chapter list on the left, player rail pinned on the right */
   .story-wrap {
     display: grid;
-    /* Wide enough for the whole transport row: both selects keep their full
-       labels and the ±10s pair stays on the same line. */
-    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
-    gap: var(--gap-6);
+    grid-template-columns: minmax(0, 1fr) var(--rail-w);
+    gap: var(--gap-5);
     align-items: start;
   }
 
   .story-wrap > .section-card {
     display: flex;
-    grid-column: 2;
-    flex-direction: column;
+    grid-column: 1;
+    grid-row: 1;
     min-width: 0;
+    flex-direction: column;
     margin-bottom: var(--gap-6);
   }
 
-  .story-wrap > :last-child {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
   .story-player-col {
+    position: sticky;
+    top: calc(var(--navbar-h) + var(--gap-4));
     display: flex;
+    grid-column: 2;
+    grid-row: 1;
     flex-direction: column;
     gap: var(--gap-3);
+    min-width: 0;
   }
 
   /* Chapter table */
@@ -54,39 +54,45 @@
   }
 
   .story-wrap > .section-card .section-head {
-    min-height: 64px;
-    padding: var(--gap-4) var(--gap-5);
-  }
-
-  .story-wrap > .section-card .section-title {
-    margin-bottom: 0;
-    font-size: var(--fs-3);
+    min-height: 56px;
+    padding: var(--gap-3) var(--gap-4);
   }
 
   .story-wrap .ch-tbl .dt-row {
-    grid-template-columns: 20px 36px minmax(0, 1fr);
+    grid-template-columns: 18px 32px minmax(0, 1fr);
     justify-content: start;
     column-gap: 10px;
-    padding: var(--gap-3) var(--gap-5);
+    min-height: var(--control-h-lg);
+    padding: 0 var(--gap-4);
+    border-bottom: 1px solid var(--border);
+    transition: background var(--dur-state);
   }
 
-  .story-wrap .ch-tbl .dt-row.progress:not(.active) {
+  .story-wrap .ch-tbl .dt-row:last-child {
+    border-bottom: 0;
+  }
+
+  .story-wrap .ch-tbl .dt-row:hover {
     background: var(--surface-2);
   }
 
+  .story-wrap .ch-tbl .dt-row.progress:not(.active) {
+    background: color-mix(in srgb, var(--accent) 3%, transparent);
+  }
+
   .story-wrap .chapter-selection-checkbox {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     margin: 0;
     justify-self: center;
     appearance: none;
     background: var(--control-bg);
     border: 1px solid var(--border-2);
-    border-radius: var(--radius-xs);
+    border-radius: 4px;
     cursor: pointer;
     transition:
-      background 0.14s ease,
-      border-color 0.14s ease;
+      background var(--dur-state),
+      border-color var(--dur-state);
   }
 
   .story-wrap .chapter-selection-checkbox:hover:not(:disabled) {
@@ -96,15 +102,15 @@
   .story-wrap .chapter-selection-checkbox:checked {
     background-color: var(--accent);
     border-color: var(--accent);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230a0b0d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23690005' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 12px 12px;
+    background-size: 11px 11px;
   }
 
   .story-wrap .chapter-selection-checkbox:disabled {
     cursor: not-allowed;
-    opacity: 0.45;
+    opacity: 0.4;
   }
 
   .story-wrap .chapter-play-button {
@@ -126,35 +132,22 @@
 
   .story-wrap .ch-tbl .row-num {
     color: var(--text-dim);
-    font-size: var(--fs-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
     font-weight: 500;
     text-align: center;
   }
 
-  /* Hero */
-  .story-page .story-page-hero {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--gap-4);
-    padding: 0;
-    margin-bottom: var(--gap-6);
-    border-bottom: 0;
-  }
-
+  /* Page head */
   .story-page .story-page-hero .hero-title {
-    margin-bottom: 6px;
-    font-size: var(--fs-7);
-    line-height: 1.25;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
-  .story-page .story-page-hero .hero-sub {
-    margin: 0;
-    font-size: var(--fs-4);
-  }
-
-  /* Hero action matches the compact hero button on the library page */
   .story-page .story-download-button {
-    min-height: var(--control-h-sm);
+    min-height: var(--control-h);
     padding: 0 var(--gap-3);
     font-size: var(--fs-3);
   }
@@ -162,11 +155,7 @@
   .story-download-button[aria-disabled="true"] {
     pointer-events: none;
     cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .story-actions-heading {
-    text-align: center;
+    opacity: 0.5;
   }
 
   /* Select-all control */
@@ -180,7 +169,8 @@
 
   .story-page .chapter-selection-count {
     color: var(--text-muted);
-    font-size: var(--fs-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
     white-space: nowrap;
   }
 
@@ -211,7 +201,7 @@
     color: var(--accent-fg);
     background: var(--control-bg);
     border: 1px solid var(--border-2);
-    border-radius: var(--radius-xs);
+    border-radius: 4px;
   }
 
   .story-page .chapter-selection-indicator.is-checked {
@@ -224,27 +214,27 @@
     outline-offset: 3px;
   }
 
-  @media (max-width: 1100px) {
+  @media (max-width: 1180px) {
     .story-wrap {
       grid-template-columns: minmax(0, 1fr);
     }
 
     .story-wrap > .section-card,
-    .story-wrap > :last-child {
+    .story-player-col {
       grid-column: 1;
       grid-row: auto;
     }
 
-    .story-wrap > :last-child {
+    .story-player-col {
+      position: static;
       order: -1;
     }
 
-    /* Stacked layout: the player keeps the same 400px measure it has in the
-       two-column layout (instead of stretching across the whole content
-       column) and centres itself, so it never hangs off the left edge. */
-    .story-wrap > :last-child .player-card {
+    /* Stacked: the rail keeps its 380px measure and centres instead of
+       stretching across the content column. */
+    .story-player-col .player-card {
       width: 100%;
-      max-width: 400px;
+      max-width: 380px;
       margin-inline: auto;
     }
   }
@@ -255,15 +245,15 @@
     }
 
     .story-wrap .ch-tbl .dt-row {
-      grid-template-columns: 18px 32px minmax(0, 1fr);
+      grid-template-columns: 16px 26px minmax(0, 1fr);
       column-gap: 8px;
-      padding: var(--gap-3) var(--gap-4);
+      padding: 0 var(--gap-3);
     }
 
     .story-wrap > .section-card .section-head {
       flex-wrap: wrap;
       gap: var(--gap-2);
-      padding: var(--gap-3) var(--gap-4);
+      padding: var(--gap-3);
     }
 
     .story-page .chapter-selection-actions {

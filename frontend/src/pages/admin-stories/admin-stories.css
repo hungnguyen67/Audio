@@ -1,29 +1,4 @@
 @layer components {
-  .admin-stories-page .page-hero {
-    align-items: flex-start;
-    gap: var(--gap-4);
-    padding: 0;
-    margin-bottom: var(--gap-6);
-    border-bottom: 0;
-  }
-
-  .admin-stories-page .hero-title {
-    margin-bottom: 6px;
-    font-size: var(--fs-7);
-    line-height: 1.25;
-  }
-
-  .admin-stories-page .hero-sub {
-    margin: 0;
-    font-size: var(--fs-4);
-  }
-
-  .admin-stories-page .page-hero > .btn-outline {
-    min-height: var(--control-h-sm);
-    padding: 0 var(--gap-3);
-    font-size: var(--fs-3);
-  }
-
   .admin-stories-page .section-card {
     display: flex;
     flex-direction: column;
@@ -33,15 +8,12 @@
   }
 
   .admin-stories-page .section-head {
-    min-height: 64px;
-    padding: var(--gap-4) var(--gap-5);
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    min-height: 56px;
+    padding: var(--gap-3) var(--gap-5);
   }
 
   .admin-stories-page .section-title {
     margin-bottom: 0;
-    font-size: var(--fs-3);
   }
 
   .admin-stories-page .adm-tbl .dt-head,
@@ -106,13 +78,6 @@
   .form-modal-fields {
     min-width: 0;
     padding-bottom: 2px;
-  }
-
-  @media (max-width: 639px) {
-    .admin-stories-page .page-hero {
-      align-items: flex-start;
-      flex-direction: column;
-    }
   }
 
   @media (max-width: 760px) {

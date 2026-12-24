@@ -38,8 +38,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--gap-4);
-    min-height: 64px;
-    padding: var(--gap-4) var(--gap-6);
+    min-height: 60px;
+    padding: var(--gap-4) var(--gap-5);
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
@@ -60,7 +60,7 @@
     color: var(--text-muted);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-btn);
+    border-radius: var(--radius);
     cursor: pointer;
     transition:
       color 0.14s ease,

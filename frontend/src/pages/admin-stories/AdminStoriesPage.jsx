@@ -46,7 +46,7 @@ export function AdminStoriesPage() {
           actions={
             <button
               type="button"
-              className="btn btn-outline"
+              className="btn btn-dark"
               onClick={editor.actions.openNew}
             >
               New story

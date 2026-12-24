@@ -152,10 +152,10 @@ export function StoryPage() {
     <section className="story-page">
       <PageHero
         className="story-page-hero"
-        title="Tap to listen"
-        description={
-          lastListened ? `Listened up to episode ${lastListened}` : "Nothing listened yet"
-        }
+        title={story.title}
+        description={`${story.chapters.length} ${story.chapters.length === 1 ? "chapter" : "chapters"} · ${
+          lastListened ? `listened up to chapter ${lastListened}` : "nothing listened yet"
+        }`}
         actions={
           <button
             type="button"
@@ -168,7 +168,7 @@ export function StoryPage() {
                 : `Merge ${selectedAudioCount} selected chapters into one 2× MP3`
             }
           >
-            <Download size={12} aria-hidden="true" />
+            <Download size={14} aria-hidden="true" />
             {isDownloading
               ? "Merging audio..."
               : `Download audio (${selectedAudioCount})`}
@@ -203,7 +203,7 @@ export function StoryPage() {
           onClearSelection={() => setSelectedChapterIds(new Set())}
         />
         <div className="story-player-col">
-          <PlayerCard />
+          <PlayerCard storyId={storyId} />
         </div>
       </div>
     </section>

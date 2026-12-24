@@ -3,7 +3,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--gap-2);
+    gap: 7px;
     min-height: var(--control-h);
     padding: 0 14px;
     color: var(--text-2);
@@ -12,21 +12,21 @@
     border-radius: var(--radius-btn);
     font-family: inherit;
     font-size: var(--fs-4);
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
     transition:
-      background 0.14s ease,
-      border-color 0.14s ease,
-      color 0.14s ease,
-      opacity 0.14s ease;
+      background var(--dur-state),
+      border-color var(--dur-state),
+      color var(--dur-state),
+      opacity var(--dur-state);
   }
 
   .btn:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.45;
   }
 
   .btn:focus-visible {
@@ -38,27 +38,38 @@
     flex: 0 0 auto;
   }
 
+  /* Primary: the deep red that carries a page's one main action */
   .btn-dark {
-    color: var(--accent-fg);
-    background: var(--accent);
-    border-color: var(--accent);
+    color: var(--danger-fg);
+    background: var(--danger);
+    border-color: var(--danger);
+    font-weight: 600;
   }
 
   .btn-dark:hover:not(:disabled) {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
+    background: var(--danger-hover);
+    border-color: var(--danger-hover);
   }
 
+  /* Secondary: a raised neutral, not a second red */
   .btn-outline {
-    color: var(--text-2);
+    color: var(--text);
     background: var(--surface-2);
     border-color: var(--border-2);
   }
 
   .btn-outline:hover:not(:disabled) {
-    color: var(--text);
     background: var(--surface-3);
     border-color: var(--text-dim);
   }
 
+  .btn-ghost {
+    color: var(--text-2);
+    background: transparent;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
 }

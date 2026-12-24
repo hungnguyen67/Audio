@@ -1,15 +1,16 @@
 import "../PageLayout/page-layout.css";
 
-export function PageHero({ title, description, actions, className = "" }) {
+export function PageHero({ title, description, actions, children, className = "" }) {
   const classes = ["page-hero", className].filter(Boolean).join(" ");
 
   return (
     <header className={classes}>
-      <div>
+      <div className="page-hero-text">
         <h1 className="hero-title">{title}</h1>
-        <p className="hero-sub">{description}</p>
+        {description && <p className="hero-sub">{description}</p>}
       </div>
-      {actions}
+      {actions && <div className="page-hero-actions">{actions}</div>}
+      {children && <div className="page-hero-toolbar">{children}</div>}
     </header>
   );
 }
