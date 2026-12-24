@@ -57,8 +57,8 @@
     height: 40px;
     overflow: hidden;
     background:
-      radial-gradient(120% 90% at 18% 12%, hsl(var(--art-a, 172) 38% 26%), transparent 62%),
-      linear-gradient(160deg, hsl(var(--art-a, 172) 34% 17%), hsl(var(--art-a, 172) 40% 9%));
+      radial-gradient(120% 90% at 18% 12%, hsl(var(--art-a, 172) 46% 24%), transparent 62%),
+      linear-gradient(160deg, hsl(var(--art-a, 172) 42% 16%), hsl(var(--art-a, 172) 48% 8%));
     border-radius: var(--radius-sm);
   }
 
@@ -138,14 +138,14 @@
   }
 
   .confirm-dialog-delete {
-    color: #fff;
-    background: var(--danger);
-    border: 1px solid var(--danger);
+    color: var(--on-danger);
+    background: var(--danger-fill);
+    border: 1px solid transparent;
   }
 
   .confirm-dialog-delete:hover:not(:disabled) {
-    background: var(--danger-hover);
-    border-color: var(--danger-hover);
+    background: var(--danger-fill-hover);
+    border-color: transparent;
   }
 
   .confirm-dialog-delete:focus-visible {

@@ -39,7 +39,7 @@
 
     .btn-primary:active:not(:disabled),
     .btn-dark:active:not(:disabled) {
-      background: var(--danger-hover);
+      background: var(--danger-fill-hover);
     }
 
     .btn-ghost:active:not(:disabled) {
@@ -55,7 +55,7 @@
     /* The selected chip keeps its own fill while the finger is down */
     .chip[aria-pressed="true"]:active {
       color: var(--on-danger);
-      background: var(--primary-container);
+      background: var(--danger-fill);
     }
 
     .card:active {
@@ -82,7 +82,7 @@
 
     /* Touching the waveform previews the same tint a pointer gets */
     .wave-bars:active i {
-      background: #2b2e37;
+      background: #32363f;
     }
 
     .wave-bars:active i.on {

@@ -16,15 +16,20 @@
     padding: 0 var(--g-sm);
   }
 
+  /* The mark is part of the dark room: a lit coral-black tile, pink initials */
   .brand-mark {
     display: grid;
     flex: 0 0 32px;
     width: 32px;
     height: 32px;
     place-items: center;
-    color: #3b0805;
-    background: linear-gradient(150deg, #ffb4ab, #d1433a);
+    color: #ffc9c3;
+    background:
+      radial-gradient(120% 120% at 20% 0%, #57201d, transparent 72%),
+      linear-gradient(160deg, #3a1614, #21100f);
+    border: 1px solid rgb(255 180 171 / 0.2);
     border-radius: var(--r);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
     font-family: var(--font-head);
     font-size: 13px;
     font-weight: 600;

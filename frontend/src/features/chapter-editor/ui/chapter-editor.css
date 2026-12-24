@@ -169,7 +169,7 @@
     cursor: pointer;
     transform: translateY(-50%);
     color-scheme: inherit;
-    accent-color: var(--accent);
+    accent-color: var(--danger-fill);
   }
 
   .chapter-row__check:disabled {

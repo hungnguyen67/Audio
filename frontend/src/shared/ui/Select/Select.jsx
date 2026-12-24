@@ -5,7 +5,7 @@ import "./select.css";
 /**
  * The OS paints a native <select> popup in its own colours, which breaks the dark
  * surface, so every dropdown in the app renders this listbox instead: the trigger
- * keeps the config's 34px field and two-chevron caret, the panel stays on surface.
+ * keeps the config's 34px field and the drawn caret, the panel stays on surface.
  * The panel is portalled to the body and placed against the trigger's rect, so a
  * dialog with overflow hidden still lets it open.
  */
@@ -21,24 +21,22 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
 
   const close = (refocus = false) => {
     setOpen(false);
-    setCursor(-1);
     if (refocus) trigger.current?.focus();
   };
 
   const openMenu = () => {
     if (disabled || !options.length) return;
     const rect = wrap.current?.getBoundingClientRect();
+    if (!rect) return;
     const height = Math.min(options.length * 32 + 12, 264);
     // Flip above the trigger when the panel would hang off the bottom.
-    const up = rect && window.innerHeight - rect.bottom < height + 6 && rect.top > height + 6;
-    if (rect) {
-      setBox({
-        left: rect.left,
-        width: rect.width,
-        top: up ? rect.top - height - 6 : rect.bottom + 6,
-        maxHeight: height,
-      });
-    }
+    const up = window.innerHeight - rect.bottom < height + 6 && rect.top > height + 6;
+    setBox({
+      left: rect.left,
+      width: rect.width,
+      top: up ? rect.top - height - 6 : rect.bottom + 6,
+      maxHeight: height,
+    });
     setCursor(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };
@@ -50,42 +48,39 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
     close(true);
   };
 
+  // Dismissal is listened to only while the menu is up; a scroll inside the panel
+  // must not count, or the list would close on its own first wheel tick.
   useEffect(() => {
+    if (!open) {
+      setCursor(-1);
+      return;
+    }
     const dismiss = (event) => {
-      const target = event.target;
-      if (wrap.current?.contains(target) || menu.current?.contains(target)) return;
-      setOpen(false);
-    };
-    // Any viewport move hides the panel, but never when the panel itself scrolls.
-    const settle = (event) => {
-      const target = event.target;
-      if (target instanceof Node && (wrap.current?.contains(target) || menu.current?.contains(target))) return;
+      if (wrap.current?.contains(event.target) || menu.current?.contains(event.target)) return;
       setOpen(false);
     };
     document.addEventListener("mousedown", dismiss);
-    window.addEventListener("resize", settle);
-    window.addEventListener("scroll", settle, true);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
     return () => {
       document.removeEventListener("mousedown", dismiss);
-      window.removeEventListener("resize", settle);
-      window.removeEventListener("scroll", settle, true);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
     };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
-    if (!disabled) return;
-    setOpen(false);
-    setCursor(-1);
+    if (disabled) setOpen(false);
   }, [disabled]);
 
   useEffect(() => {
     const item = menu.current?.children[cursor];
     if (!open || !item) return;
     // Scroll the panel alone: scrollIntoView() would also move the page and dismiss it.
-    const box = menu.current.getBoundingClientRect();
+    const view = menu.current.getBoundingClientRect();
     const rect = item.getBoundingClientRect();
-    if (rect.top < box.top) menu.current.scrollTop -= box.top - rect.top;
-    else if (rect.bottom > box.bottom) menu.current.scrollTop += rect.bottom - box.bottom;
+    if (rect.top < view.top) menu.current.scrollTop -= view.top - rect.top;
+    else if (rect.bottom > view.bottom) menu.current.scrollTop += rect.bottom - view.bottom;
   }, [open, cursor]);
 
   const onKeyDown = (event) => {
@@ -100,7 +95,9 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
       return;
     }
     if (key === "Escape") {
+      // Close this menu only: the dialog behind it must stay open.
       event.preventDefault();
+      event.stopPropagation();
       close(true);
     } else if (key === "Tab") {
       close();
@@ -141,6 +138,7 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
             className="select-menu"
             role="listbox"
             aria-label={ariaLabel}
+            onKeyDown={onKeyDown}
             style={{ left: box.left, top: box.top, minWidth: box.width, maxHeight: box.maxHeight }}
           >
             {options.map((option, index) => (

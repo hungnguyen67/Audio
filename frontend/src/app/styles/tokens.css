@@ -1,21 +1,19 @@
 /*
  * Design tokens — "Story Studio", dark only.
  *
- * Lifted from the design config: danger red #D1433A carries the one primary
- * action, pink #FFB4AB is the "playing / live" accent, and depth comes from
- * four surface steps plus a single 1px hairline (#282A32).
+ * One coral ramp carries the whole accent story: a deep #8F3429 fill for the
+ * single action of a screen, #B8483A for the play dial, #FFB4AB for text and
+ * icons. Depth comes from four surface steps plus a 1px hairline (#282A32).
  */
 :root {
   color-scheme: dark;
 
-  /* Accent pair */
+  /* Accent ramp — one coral family: deep fills, a coral dial, pale speech */
   --primary: #ffb4ab;
-  --on-primary: #690005;
-  --primary-container: #d1433a;
-  --danger: #d1433a;
-  --danger-hover: #b12c26;
-  --danger-fg: #fffdfF;
-  --on-danger: #fffdfF;
+  --danger: #f2a29b;
+  --danger-fill: #8f3429;
+  --danger-fill-hover: #a13c30;
+  --on-danger: #ffe4df;
   --danger-soft: rgb(209 67 58 / 0.14);
 
   /* Four surface steps, darkest → lightest */
@@ -48,8 +46,6 @@
   --text-muted: var(--on-variant);
   --text-dim: var(--outline);
   --accent: var(--primary);
-  --accent-hover: #ffc9c2;
-  --accent-fg: var(--on-primary);
   --accent-soft: rgb(255 180 171 / 0.14);
   --success: #7ec39a;
   --scrim: rgb(6 7 9 / 0.58);
@@ -108,10 +104,8 @@
   --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --dur-state: 120ms;
-  --dur-enter: 200ms;
   --dur-exit: 150ms;
   --ease-state: ease-out;
-  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --dur: var(--dur-state);
   --ease: var(--ease-state);

@@ -33,12 +33,16 @@
     line-height: 18px;
     text-align: left;
     cursor: pointer;
-    transition:
-      border-color var(--dur-state) var(--ease-state),
-      background-color var(--dur-state) var(--ease-state);
+    transition: border-color var(--dur-state) var(--ease-state);
   }
 
   .select-trigger:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+
+  /* Tactile press only: the field flashes while held, then settles back to
+     surface-c. Nothing stays lit after the menu closes. */
+  .select-trigger:active:not(:disabled) {
     background-color: var(--surface-high);
   }
 
@@ -93,7 +97,7 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--r-md);
     box-shadow: var(--shadow-3);
-    animation: select-in var(--dur-enter) var(--ease-enter);
+    animation: select-in 90ms var(--ease-state);
   }
 
   .select-option {
@@ -113,21 +117,20 @@
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
-    transition:
-      background-color var(--dur-state) var(--ease-state),
-      color var(--dur-state) var(--ease-state);
   }
 
-  /* Pointer and keyboard share the cursor look; the committed value keeps its own */
+  /* Pointer and keyboard share the cursor look; the committed value keeps its own.
+     The highlight is instant so dragging down the list never lags the pointer. */
   .select-option:hover,
   .select-option[data-cursor="true"] {
     color: var(--on-surface);
     background: rgb(255 255 255 / 0.06);
   }
 
+  /* The committed value is marked by colour alone: a filled row would sit there
+     looking pressed for as long as the menu is open. */
   .select-option[aria-selected="true"] {
     color: var(--primary);
-    background: var(--accent-soft);
   }
 
   @keyframes select-in {

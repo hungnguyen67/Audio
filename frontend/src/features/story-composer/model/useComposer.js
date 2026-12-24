@@ -10,8 +10,8 @@ import {
 import { toast } from "../../../shared/ui";
 
 const TABS = [
-  { id: "paste", label: "Paste text" },
   { id: "file", label: "Upload file" },
+  { id: "paste", label: "Paste text" },
   { id: "link", label: "From a link" },
 ];
 
@@ -26,7 +26,7 @@ export function useComposer({ onClose }) {
   const titleRef = useRef(null);
   const fileRef = useRef(null);
 
-  const [tab, setTab] = useState("paste");
+  const [tab, setTab] = useState("file");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [imported, setImported] = useState(null); // { text, note }

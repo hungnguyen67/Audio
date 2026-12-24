@@ -61,7 +61,7 @@
   .row-check {
     width: 15px;
     height: 15px;
-    accent-color: var(--primary-container);
+    accent-color: var(--danger-fill);
     cursor: pointer;
   }
 
@@ -179,9 +179,9 @@
   }
 
   .chapter-row.is-live .chapter-play {
-    color: var(--on-primary);
-    background: var(--primary);
-    border-color: var(--primary);
+    color: var(--on-danger);
+    background: var(--danger-fill);
+    border-color: rgb(255 180 171 / 0.22);
   }
 
   .chapter-empty {

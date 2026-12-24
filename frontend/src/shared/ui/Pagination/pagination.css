@@ -71,8 +71,8 @@
 
   .page-navigation button.page-current,
   .pagination-bar.summary-left .page-current {
-    color: var(--accent-fg);
-    background: var(--accent);
+    color: var(--on-danger);
+    background: var(--danger-fill);
     font-weight: 600;
   }
 
