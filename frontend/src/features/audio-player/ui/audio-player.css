@@ -98,21 +98,10 @@
     border: 0;
     border-radius: var(--r-full);
     cursor: pointer;
-    transition:
-      transform var(--dur-state) var(--ease-state),
-      background-color var(--dur-state) var(--ease-state);
+    transition: background-color var(--dur-state) var(--ease-state);
   }
 
-  /* Press feel comes from the scale, exactly like the config */
-  .play:hover:not(:disabled) {
-    transform: scale(1.04);
-  }
-
-  .play:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-
-  /* The toggle is round and filled, so the focus ring reads as a halo: drop it */
+  /* No scale on hover or press: the toggle used to grow under the pointer */
   .play:focus-visible {
     outline: none;
   }
