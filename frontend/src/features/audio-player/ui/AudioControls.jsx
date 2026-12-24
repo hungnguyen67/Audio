@@ -6,19 +6,12 @@ import "./audio-player.css";
 const BARS = 56;
 
 /**
- * Media state the player needs. Progressive (blob:) sources have no real
- * duration, so their playable window comes from `buffered` instead.
+ * Media state the player needs. The chapter is one HTTP file, so its playable window comes from
+ * `seekable` and `duration`.
  */
 function readClock(audio) {
-  const progressive = audio.src.startsWith("blob:");
-  const ranges = progressive ? audio.buffered : audio.seekable;
-  const start = ranges.length ? ranges.start(0) : 0;
-  const rawEnd = progressive
-    ? ranges.length
-      ? ranges.end(ranges.length - 1)
-      : 0
-    : audio.duration;
-  const end = Number.isFinite(rawEnd) && rawEnd > 0 ? rawEnd : 0;
+  const start = audio.seekable.length ? audio.seekable.start(0) : 0;
+  const end = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
   const buffered = audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0;
   return {
     time: audio.currentTime || 0,
@@ -27,7 +20,6 @@ function readClock(audio) {
     buffered: Math.min(buffered, end),
     paused: audio.paused,
     ready: audio.readyState >= 2,
-    live: progressive && audio.duration === Infinity && end > start,
   };
 }
 
@@ -160,10 +152,7 @@ export function AudioControls({ seed, durationUrl, onStart }) {
 
         <div className="times">
           <span>{formatTime(position)}</span>
-          <span>
-            {formatTime(span)}
-            {clock.live ? " · generating" : ""}
-          </span>
+          <span>{formatTime(span)}</span>
         </div>
       </div>
 

@@ -6,7 +6,27 @@ export const STORAGE_KEYS = {
   generateRate: "audio-generate-rate",
   volume: "audio-volume",
   importUrl: "audio-story:lastChapterImportUrl",
+  lastPlayed: "audio-story:lastChapterPlayed",
 };
+
+/** The chapter the app reopens on. Plain JSON helpers: no React, never throw. */
+export function readLastPlayed() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.lastPlayed) || "null");
+    const valid = saved && typeof saved.storyId === "string" && typeof saved.chapterId === "string";
+    return valid ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberLastPlayed(storyId, chapterId) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.lastPlayed, JSON.stringify({ storyId, chapterId }));
+  } catch {
+    /* ignore: private mode / quota exceeded */
+  }
+}
 
 // Keeps the legacy localStorage format (raw strings) so no saved setting is lost.
 const codecs = {

@@ -17,7 +17,7 @@ export function StoryPage() {
   const story = useSelector(selectStoryById(storyId));
   const stories = useSelector(selectStories);
   const editor = useChapterEditor();
-  const { current, play, audio, isPlaying } = usePlayer();
+  const { current, loaded, play, audio, isPlaying } = usePlayer();
   const { busy, download } = useChapterDownload(storyId);
 
   const [picked, setPicked] = useState([]);
@@ -124,7 +124,9 @@ export function StoryPage() {
               </div>
 
               {visible.map((chapter) => {
-                const isLive = current?.chapterId === chapter.id;
+                // "Live" means the <audio> really holds this chapter; a chapter the app only
+                // remembered from the last session still starts through play() so it can resume.
+                const isLive = loaded && current?.chapterId === chapter.id;
                 const isPicked = picked.includes(chapter.id);
                 return (
                   <div

@@ -23,11 +23,20 @@ export function usePlaybackSettings(audio) {
     audio.volume = volume;
   }, [audio, volume]);
 
-  /** Applies the server-side saved state of one chapter. */
+  /**
+   * Applies the server-side saved state of one chapter. Speed and volume live in localStorage and
+   * are pushed to the server while playing, so this browser's own choice wins: the server value is
+   * only a first-run fallback for a profile that never set one.
+   */
   const apply = useCallback(
     (saved) => {
-      if (Number.isFinite(saved.playbackRate)) setSpeed(saved.playbackRate);
-      if (Number.isFinite(saved.volume)) setVolume(saved.volume);
+      const untouched = (key) => localStorage.getItem(key) === null;
+      if (untouched(STORAGE_KEYS.playbackRate) && Number.isFinite(saved.playbackRate)) {
+        setSpeed(saved.playbackRate);
+      }
+      if (untouched(STORAGE_KEYS.volume) && Number.isFinite(saved.volume)) {
+        setVolume(saved.volume);
+      }
     },
     [setSpeed, setVolume],
   );

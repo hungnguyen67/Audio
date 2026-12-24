@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { useSelector } from "react-redux";
 import { audioApi, progressApi } from "../../../entities/playback";
 import { selectStoryById } from "../../../entities/story";
+import { readLastPlayed, rememberLastPlayed } from "../../../shared/lib/storage";
 import { resolveAudioUrl, waitForAudioUrl } from "../lib/audioJob";
 import { IDLE_STATUS } from "../config";
 import { usePlaybackPersistence } from "./usePlaybackPersistence";
@@ -11,18 +12,25 @@ export const PlayerContext = createContext(null);
 
 const AUTO_NEXT_DELAY_MS = 700;
 
+// A chapter saved this close to its start is not worth resuming; one saved this close to its end
+// was finished, so it replays from the first word.
+const RESUME_FLOOR_SECONDS = 5;
+const RESUME_TAIL_SECONDS = 10;
+
 // Bumping the marker retires anything cached under the old policy. The URL then stays stable: the
 // server revalidates it with the row's content hash on every play, so a replay is a 304 instead of
 // downloading the whole chapter again.
 const AUDIO_CACHE_MARKER = "?v=2";
 
-async function loadAndPlay(audio, url, startAt, signal) {
+async function loadAndPlay(audio, url, resumeAt, signal) {
   audio.src = `${url}${AUDIO_CACHE_MARKER}`;
-  if (startAt > 0) {
+  if (resumeAt > 0) {
     audio.addEventListener(
       "loadedmetadata",
       () => {
-        audio.currentTime = startAt;
+        const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+        const skip = resumeAt < RESUME_FLOOR_SECONDS || (duration > 0 && duration - resumeAt < RESUME_TAIL_SECONDS);
+        audio.currentTime = skip ? 0 : Math.min(resumeAt, duration - 1);
       },
       { once: true },
     );
@@ -48,7 +56,9 @@ function statusFor(error) {
 export function PlayerProvider({ children }) {
   // One <audio> for the whole app, kept outside the DOM so a route change never unmounts it.
   const audio = useMemo(() => new Audio(), []);
-  const [current, setCurrent] = useState(null); // { storyId, chapterId }
+  // Reopening the app puts the last chapter back in the rail, paused, so one press continues it.
+  const [current, setCurrent] = useState(readLastPlayed);
+  const [loaded, setLoaded] = useState(false); // the <audio> really holds `current`
   const [status, setStatus] = useState(IDLE_STATUS);
   const [isPlaying, setIsPlaying] = useState(false);
   const settings = usePlaybackSettings(audio);
@@ -70,7 +80,7 @@ export function PlayerProvider({ children }) {
   }, []);
 
   const play = useCallback(
-    async (storyId, target, options = {}) => {
+    async (storyId, target) => {
       if (!/^[a-f0-9]{32}$/.test(target?.id ?? "")) {
         setStatus("Invalid chapter id. Reload the chapter list.");
         return false;
@@ -84,8 +94,19 @@ export function PlayerProvider({ children }) {
 
       audio.pause();
       loadedChapterIdRef.current = null;
+      setLoaded(false);
       setCurrent({ storyId, chapterId: target.id });
       setStatus("Checking the audio...");
+
+      const started = (ok) => {
+        if (ok) {
+          loadedChapterIdRef.current = target.id;
+          setLoaded(true);
+          rememberLastPlayed(storyId, target.id);
+          setStatus("");
+        }
+        return ok;
+      };
 
       try {
         const saved = await progressApi.getPlaybackState(target.id);
@@ -94,12 +115,6 @@ export function PlayerProvider({ children }) {
         const source = await resolveAudioUrl(target.id, saved.voice, latest.current.settings.generateRate, {
           signal,
         });
-        const requestedPosition = typeof options.positionSeconds === "function"
-          ? options.positionSeconds()
-          : options.positionSeconds;
-        // A chapter always starts at its first word. Silently resuming at the last saved second
-        // is what made a replayed chapter sound like its opening had been cut off.
-        const startAt = Number.isFinite(requestedPosition) ? Math.max(0, requestedPosition) : 0;
         if (source.jobId) {
           setStatus("Generating audio, playback starts as soon as it is ready...");
           const url = await waitForAudioUrl(source.jobId, {
@@ -112,21 +127,10 @@ export function PlayerProvider({ children }) {
           });
           signal.throwIfAborted();
           setStatus("Audio ready. Playing...");
-          const started = await loadAndPlay(audio, url, startAt, signal);
-          if (started) {
-            loadedChapterIdRef.current = target.id;
-            setStatus("");
-          }
-          return started;
-        } else {
-          setStatus("Loading the chapter...");
-          const started = await loadAndPlay(audio, source.url, startAt, signal);
-          if (started) {
-            loadedChapterIdRef.current = target.id;
-            setStatus("");
-          }
-          return started;
+          return started(await loadAndPlay(audio, url, saved.positionSeconds, signal));
         }
+        setStatus("Loading the chapter...");
+        return started(await loadAndPlay(audio, source.url, saved.positionSeconds, signal));
       } catch (error) {
         if (!signal.aborted) setStatus(statusFor(error));
         return false;
@@ -142,6 +146,7 @@ export function PlayerProvider({ children }) {
     audio.removeAttribute("src");
     audio.load();
     loadedChapterIdRef.current = null;
+    setLoaded(false);
     setCurrent(null);
     setStatus(IDLE_STATUS);
   }, [audio, cancelPending, persistence]);
@@ -205,6 +210,7 @@ export function PlayerProvider({ children }) {
       audio,
       current,
       chapter,
+      loaded,
       status,
       settings,
       isPlaying,
@@ -213,7 +219,7 @@ export function PlayerProvider({ children }) {
       seekBy,
       changeVoice,
     }),
-    [audio, current, chapter, status, settings, isPlaying, play, stop, seekBy, changeVoice],
+    [audio, current, chapter, loaded, status, settings, isPlaying, play, stop, seekBy, changeVoice],
   );
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

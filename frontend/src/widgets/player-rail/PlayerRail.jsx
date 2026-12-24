@@ -13,7 +13,7 @@ const VOICE_OPTIONS = VOICES.map(({ value, label }) => ({ value, label }));
 const SPEED_OPTIONS = SPEEDS.map(({ value, label }) => ({ value, label }));
 
 export function PlayerRail() {
-  const { current, chapter, status, settings, isPlaying, play, changeVoice } = usePlayer();
+  const { current, chapter, loaded, status, settings, isPlaying, play, changeVoice } = usePlayer();
   const story = useActiveStory();
   const stories = useSelector(selectStories);
   const playing = useSelector(selectStoryById(current?.storyId));
@@ -48,7 +48,7 @@ export function PlayerRail() {
   const target = active ?? chapters[0] ?? null;
   const index = target ? chapters.findIndex((item) => item.id === target.id) : -1;
   const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
-  const state = !current ? "Ready" : isPlaying ? "Playing" : "Paused";
+  const state = !current || !loaded ? "Ready" : isPlaying ? "Playing" : "Paused";
 
   return (
     <aside className="rail" aria-label="Player">
