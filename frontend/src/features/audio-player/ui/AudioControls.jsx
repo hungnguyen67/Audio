@@ -77,7 +77,7 @@ function barHeights(seed = "") {
   });
 }
 
-export function AudioControls({ seed, onPrev, onNext, canPrev, canNext }) {
+export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart }) {
   const { audio, seekBy } = usePlayer();
   const [clock, setClock] = useAudioClock(audio);
   const bars = useMemo(() => barHeights(seed), [seed]);
@@ -87,7 +87,12 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext }) {
   const ratio = span ? (position - clock.start) / span : 0;
   const playedBars = Math.round(ratio * BARS);
 
+  // Nothing is loaded until the first press: the button starts the chapter
   const togglePlay = () => {
+    if (!clock.ready) {
+      onStart?.();
+      return;
+    }
     if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   };
@@ -177,7 +182,7 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext }) {
           type="button"
           className="play"
           onClick={togglePlay}
-          disabled={!clock.ready}
+          disabled={!clock.ready && !onStart}
           aria-label={clock.paused ? "Play" : "Pause"}
           aria-pressed={!clock.paused}
         >

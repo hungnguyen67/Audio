@@ -16,7 +16,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const { storyId } = useParams();
   const stories = useSelector(selectStories);
-  const { current } = usePlayer();
+  const { current, chapter, audio, play } = usePlayer();
   const [queueOpen, setQueueOpen] = useState(false);
 
   // The chapters panel follows the story you are looking at: the routed one,
@@ -25,15 +25,40 @@ export function AppShell() {
   const toggleQueue = () => setQueueOpen((open) => !open);
 
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key !== "q" && event.key !== "Q") return;
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      setQueueOpen((open) => !open);
+    const togglePlayback = () => {
+      if (audio.getAttribute("src")) {
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
+        return;
+      }
+      const story = stories.find((item) => item.id === activeStoryId);
+      const target =
+        (current?.storyId === story?.id ? chapter : null) ??
+        story?.chapters.find((item) => item.audioUrl) ??
+        story?.chapters[0];
+      if (story && target) play(story.id, target);
     };
+
+    const onKey = (event) => {
+      const tag = document.activeElement?.tagName;
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable;
+      if (typing) return;
+
+      if (event.key === "q" || event.key === "Q") {
+        setQueueOpen((open) => !open);
+        return;
+      }
+
+      // Space belongs to whatever is focused: buttons and the seek slider handle it
+      if (event.key !== " " || tag === "BUTTON" || tag === "A") return;
+      if (document.activeElement?.classList.contains("wave-bars")) return;
+      event.preventDefault();
+      togglePlayback();
+    };
+
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [audio, play, stories, activeStoryId, current, chapter]);
 
   // Leaving the player for the admin table closes the panel it cannot use
   useEffect(() => {

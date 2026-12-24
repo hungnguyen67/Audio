@@ -16,7 +16,7 @@ export function PlayerPage() {
   const routed = useSelector(selectStoryById(storyId));
   const player = usePlayer();
   const { current, chapter, audio, settings, changeVoice, play, status: playerStatus } = player;
-  const [volume, setVolume] = useState(0.72);
+  const { volume, setVolume } = settings;
   const [muted, setMuted] = useState(false);
 
   // Routed story first, then whatever is loaded, then the library's first row
@@ -81,6 +81,7 @@ export function PlayerPage() {
         canNext={index >= 0 && index < total - 1}
         onPrev={() => step(-1)}
         onNext={() => step(1)}
+        onStart={shownChapter ? () => play(story.id, shownChapter) : undefined}
       />
 
       <div className="subrow">
@@ -110,7 +111,7 @@ export function PlayerPage() {
             onClick={() => setMuted((value) => !value)}
             aria-label={muted ? "Unmute" : "Mute"}
             aria-pressed={muted}
-            title={muted ? "Unmute (M)" : "Mute (M)"}
+            title={muted ? "Unmute" : "Mute"}
           >
             {muted ? <VolumeX size={16} strokeWidth={1.8} /> : <Volume2 size={16} strokeWidth={1.8} />}
           </button>
@@ -129,9 +130,7 @@ export function PlayerPage() {
         </div>
       </div>
 
-      {liveChapter && playerStatus && playerStatus !== "Ready" && (
-        <p className="player-note">{playerStatus}</p>
-      )}
+      {liveChapter && playerStatus && <p className="player-note">{playerStatus}</p>}
 
       <p className="hintline">
         <kbd>Space</kbd> play/pause · <kbd>Q</kbd> chapters · <kbd>/</kbd> search · click the

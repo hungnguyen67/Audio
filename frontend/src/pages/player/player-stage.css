@@ -141,6 +141,7 @@
   }
 
   .player-select {
+    min-width: 88px;
     min-height: var(--control-h);
     padding: 0 28px 0 8px;
     color: var(--text-2);

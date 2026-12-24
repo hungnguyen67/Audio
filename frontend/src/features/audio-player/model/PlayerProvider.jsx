@@ -96,12 +96,18 @@ export function PlayerProvider({ children }) {
           signal.throwIfAborted();
           setStatus("Audio ready. Playing...");
           const started = await loadAndPlay(audio, url, startAt, signal);
-          if (started) loadedChapterIdRef.current = target.id;
+          if (started) {
+            loadedChapterIdRef.current = target.id;
+            setStatus("");
+          }
           return started;
         } else {
-          setStatus("Playing the whole book...");
+          setStatus("Loading the chapter...");
           const started = await loadAndPlay(audio, source.url, startAt, signal);
-          if (started) loadedChapterIdRef.current = target.id;
+          if (started) {
+            loadedChapterIdRef.current = target.id;
+            setStatus("");
+          }
           return started;
         }
       } catch (error) {
@@ -141,6 +147,7 @@ export function PlayerProvider({ children }) {
   );
 
   const changeVoice = useCallback((value) => {
+    if (value === latest.current.settings.voice) return;
     latest.current.settings.setVoice(value);
     if (latest.current.current) setStatus("Voice changed. Tap a chapter to listen again.");
   }, []);
