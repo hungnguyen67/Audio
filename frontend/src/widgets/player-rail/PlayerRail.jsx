@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
@@ -21,11 +20,21 @@ export function PlayerRail() {
   if (!story) {
     return (
       <aside className="rail">
+        <div className="rail-strip">
+          <span className="eyebrow">Now playing</span>
+          <span className="rail-ch eyebrow">Nothing selected</span>
+        </div>
+
         <div className="rail-empty">
-          <p>Nothing to play yet.</p>
-          <Link to="/admin" className="btn btn-outline btn-sm">
-            Create a story
-          </Link>
+          <span className="rail-empty-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+              <path d="M8 5l11 7-11 7z" />
+            </svg>
+          </span>
+          <p className="rail-empty-title">No story selected</p>
+          <p className="rail-empty-hint">
+            Play a story from the library and its player lands here.
+          </p>
         </div>
       </aside>
     );

@@ -157,16 +157,42 @@
     display: flex;
   }
 
+  /* Nothing playing and nothing routed: the rail states that instead of guessing */
   .rail-empty {
     display: flex;
-    height: 100%;
+    flex: 1;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--g-md);
+    gap: var(--g-sm);
+    padding: var(--g-xl) 0;
+    text-align: center;
+  }
+
+  .rail-empty-mark {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--g-xs);
+    place-items: center;
+    color: var(--primary);
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-full);
+  }
+
+  .rail-empty-title {
+    color: var(--on-surface);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .rail-empty-hint {
+    max-width: 208px;
     color: var(--outline);
     font-size: 13px;
-    text-align: center;
+    line-height: 18px;
   }
 
   /* Stacked under the content: the rail turns into a dock that stays in reach */
@@ -189,6 +215,24 @@
 
     .rail-strip,
     .now-tags {
+      display: none;
+    }
+
+    /* Docked to the bottom edge the empty state keeps to one compact row */
+    .rail-empty {
+      flex-flow: row nowrap;
+      justify-content: center;
+      gap: var(--g-md);
+      padding: 0;
+    }
+
+    .rail-empty-mark {
+      width: 36px;
+      height: 36px;
+      margin: 0;
+    }
+
+    .rail-empty-hint {
       display: none;
     }
 

@@ -175,11 +175,10 @@ export function LibraryPage() {
           // The config marks the story that sits in the rail, playing or not
           const listening = active?.id === story.id;
           const chapters = chaptersOf(story);
-          const inPlayer = listening;
           return (
             <article
               key={story.id}
-              className={`card${inPlayer ? " is-active" : ""}${leavingId === story.id ? " is-leaving" : ""}`}
+              className={`card${listening ? " is-active" : ""}${leavingId === story.id ? " is-leaving" : ""}`}
             >
               <div className="cover" style={coverStyle(shelf.get(story.id) ?? 0)}>
                 <span className="cover-tag">
@@ -247,7 +246,9 @@ export function LibraryPage() {
             ? "Create your first story to start listening."
             : query
               ? "Clear the search or switch back to “All”."
-              : "Switch back to “All” to see every story."}
+              : filter === "listening"
+                ? "Play a chapter and it shows up here."
+                : "Switch back to “All” to see every story."}
         </p>
       </div>
 
