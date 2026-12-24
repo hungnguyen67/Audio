@@ -169,7 +169,7 @@ export function StoryPage() {
       {confirming && (
         <ConfirmDialog
           title="Delete this story?"
-          description={`"${story.title}" and all of its chapters will be deleted permanently. This cannot be undone.`}
+          description={`“${story.title}” and all of its chapters will be deleted permanently. This cannot be undone.`}
           busy={deleting}
           onConfirm={removeStory}
           onCancel={() => {
