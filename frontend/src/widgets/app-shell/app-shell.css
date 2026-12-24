@@ -1,58 +1,63 @@
 @layer components {
-  /* rail | library | stage [| queue] — one grid, four fixed metrics */
-  .app-shell {
+  /* Shell: 264px workspace column, then a bar and a scrolling body */
+  .app {
     display: grid;
-    grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr);
     height: 100dvh;
-    background: var(--bg);
-    transition: grid-template-columns var(--dur) var(--ease);
-  }
-
-  .app-shell.is-queue {
-    grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr) var(--queue-w);
-  }
-
-  .stage {
-    position: relative;
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
+    grid-template-columns: var(--nav-w) minmax(0, 1fr);
     overflow: hidden;
   }
 
-  .stage-body {
-    position: relative;
-    z-index: 1;
+  .app-main {
     display: flex;
+    min-width: 0;
     min-height: 0;
-    flex: 1 1 auto;
     flex-direction: column;
+  }
+
+  .app-body {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) var(--rail-w);
+  }
+
+  .app.is-plain .app-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content {
+    min-width: 0;
     overflow-y: auto;
-    scrollbar-gutter: stable;
+    padding: var(--page) var(--page) var(--g-sec);
   }
 
-  /* Admin keeps its own scroll box: a table must not clip its menu */
-  .stage-body--page {
-    padding: var(--gap-6) var(--gap-6) var(--gap-8);
-  }
-
-  @media (max-width: 1180px) {
-    .app-shell.is-queue {
-      grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr);
-    }
-  }
-
-  @media (max-width: 900px) {
-    .app-shell,
-    .app-shell.is-queue {
-      grid-template-columns: var(--rail-w) minmax(0, 1fr);
-    }
-  }
-
-  @media (max-width: 620px) {
-    .app-shell,
-    .app-shell.is-queue {
+  /* Below 1200px the rail drops under the content instead of squeezing it */
+  @media (max-width: 1200px) {
+    .app-body {
       grid-template-columns: minmax(0, 1fr);
+      overflow-y: auto;
+    }
+
+    .content {
+      overflow: visible;
+      padding-bottom: 0;
+    }
+  }
+
+  /* Sidebar collapses to icons before the content gets too narrow */
+  @media (max-width: 900px) {
+    .app {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .app {
+      grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    .content {
+      padding: var(--g-lg) var(--g-lg) 0;
     }
   }
 }

@@ -3,111 +3,92 @@ import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { toast } from "../../shared/ui";
 import "./user-menu.css";
 
+const UNAVAILABLE = [
+  { label: "Profile & account", icon: UserRound },
+  { label: "Studio settings", icon: Settings },
+];
+
 export function UserMenu() {
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const userMenuRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
 
   useEffect(() => {
-    if (!userMenuOpen) return undefined;
-
-    function handlePointerDown(event) {
-      if (!userMenuRef.current?.contains(event.target)) {
-        setUserMenuOpen(false);
-      }
-    }
-
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        setUserMenuOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (!boxRef.current?.contains(event.target)) setOpen(false);
     };
-  }, [userMenuOpen]);
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
-  function showUnavailableMessage(feature) {
-    setUserMenuOpen(false);
+  const unavailable = (feature) => {
+    setOpen(false);
     toast.info(feature, "This feature is not available yet.");
-  }
+  };
 
   return (
-    <div className="admin-user-menu" ref={userMenuRef}>
+    <div className="user-menu" ref={boxRef}>
       <button
         type="button"
-        className="admin-user-trigger"
+        className="user-trigger"
         aria-label="Open the account menu"
-        aria-expanded={userMenuOpen}
+        aria-expanded={open}
         aria-haspopup="true"
-        aria-controls="admin-user-dropdown"
-        onClick={() => setUserMenuOpen((isOpen) => !isOpen)}
+        onClick={() => setOpen((value) => !value)}
       >
-        <span className="admin-user-avatar" aria-hidden="true">
+        <span className="user-avatar" aria-hidden="true">
           HN
         </span>
-        <span className="admin-user-details">
-          <span className="admin-user-name">Hung Nguyen</span>
-          <span className="admin-user-role">Admin</span>
+        <span className="user-who">
+          <b>Hung Nguyen</b>
+          <span>Admin</span>
         </span>
-        <ChevronDown
-          className={`admin-user-chevron${userMenuOpen ? " is-open" : ""}`}
-          size={16}
-          aria-hidden="true"
-        />
+        <ChevronDown className={`user-chevron${open ? " is-open" : ""}`} size={15} aria-hidden="true" />
       </button>
-      {userMenuOpen && (
-        <div
-          className="admin-user-dropdown"
-          id="admin-user-dropdown"
-          aria-label="Account menu"
-        >
-          <div className="admin-user-dropdown-header">
-            <span className="admin-user-dropdown-avatar" aria-hidden="true">
+
+      {open && (
+        <div className="user-pop" role="menu" aria-label="Account menu">
+          <div className="user-pop-head">
+            <span className="user-avatar" aria-hidden="true">
               HN
             </span>
-            <span className="admin-user-dropdown-identity">
-              <span className="admin-user-dropdown-name-row">
-                <strong>Hung Nguyen</strong>
-              </span>
-              <span className="admin-user-email">hung.audio@gmail.com</span>
+            <span className="user-pop-id">
+              <b>Hung Nguyen</b>
+              <span>hung.audio@gmail.com</span>
             </span>
           </div>
-          <div className="admin-user-dropdown-actions">
-            <button
-              type="button"
-              className="admin-user-dropdown-item"
-              onClick={() => showUnavailableMessage("Profile")}
-            >
-              <span className="admin-user-dropdown-icon">
-                <UserRound size={13} aria-hidden="true" />
-              </span>
-              <span>Profile &amp; account</span>
-            </button>
-            <button
-              type="button"
-              className="admin-user-dropdown-item"
-              onClick={() => showUnavailableMessage("Studio settings")}
-            >
-              <span className="admin-user-dropdown-icon">
-                <Settings size={13} aria-hidden="true" />
-              </span>
-              <span>Studio settings</span>
-            </button>
+
+          <div className="user-pop-group">
+            {UNAVAILABLE.map(({ label, icon: Icon }) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                className="user-pop-item"
+                onClick={() => unavailable(label)}
+              >
+                <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="admin-user-dropdown-footer">
+
+          <div className="user-pop-group is-foot">
             <button
               type="button"
-              className="admin-user-dropdown-item is-logout"
-              onClick={() => showUnavailableMessage("Sign out")}
+              role="menuitem"
+              className="user-pop-item is-danger"
+              onClick={() => unavailable("Sign out")}
             >
-              <span className="admin-user-dropdown-icon is-logout">
-                <LogOut size={13} aria-hidden="true" />
-              </span>
-              <span>Sign out</span>
+              <LogOut size={15} strokeWidth={1.7} aria-hidden="true" />
+              Sign out
             </button>
           </div>
         </div>

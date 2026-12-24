@@ -1,94 +1,123 @@
 /*
- * Design tokens — "Sóng" audio UI, dark-first.
+ * Design tokens — "Story Studio", dark only.
  *
- * Depth comes from five background steps and 7% hairlines, not from grey
- * borders or heavy shadows. One accent only: playing / progress / focus.
+ * Lifted from the design config: danger red #D1433A carries the one primary
+ * action, pink #FFB4AB is the "playing / live" accent, and depth comes from
+ * four surface steps plus a single 1px hairline (#282A32).
  */
 :root {
   color-scheme: dark;
 
-  /* 5 background steps, darkest → lightest */
-  --bg: #08090b;
-  --bg-elev: #0e1013;
-  --surface: #121418;
-  --surface-2: #171a1f;
-  --surface-3: #1d2126;
+  /* Accent pair */
+  --primary: #ffb4ab;
+  --on-primary: #690005;
+  --primary-container: #d1433a;
+  --danger: #d1433a;
+  --danger-hover: #b12c26;
+  --danger-fg: #fffdfa;
+  --on-danger: #fffdfa;
+  --danger-soft: rgb(209 67 58 / 0.14);
 
-  /* Hairlines replace solid grey borders */
-  --line: rgb(255 255 255 / 0.07);
-  --line-strong: rgb(255 255 255 / 0.12);
+  /* Four surface steps, darkest → lightest */
+  --surface: #0d0e11;
+  --surface-low: #121317;
+  --surface-c: #16171b;
+  --surface-high: #1f2128;
 
-  /* Aliases kept so existing components inherit the new skin unchanged */
-  --border: var(--line);
-  --border-2: var(--line-strong);
-  --control-bg: var(--surface);
-  --menu-bg: var(--surface-2);
-  --menu-hover: var(--surface-3);
-  --text-muted: #a9afb9;
-  --text-dim: #717783;
+  /* Two text steps + one outline */
+  --on-surface: #f4f4f6;
+  --on-variant: #a8acb8;
+  --outline: #717582;
+  --outline-v: #282a32;
 
-  /* 3 text steps + 1 accent */
-  --text: #eceef2;
-  --text-2: #a9afb9;
-  --accent: #9be8c9;
-  --accent-hover: #b7f2dc;
-  --accent-fg: #06231a;
-  --accent-soft: rgb(155 232 201 / 0.12);
+  /* Aliases kept so shared components inherit this skin unchanged */
+  --bg: var(--surface);
+  --bg-elev: var(--surface-low);
+  --surface-2: var(--surface-c);
+  --surface-3: var(--surface-high);
+  --line: var(--outline-v);
+  --line-strong: #343843;
+  --border: var(--outline-v);
+  --border-2: var(--outline-v);
+  --control-bg: var(--surface-c);
+  --menu-bg: var(--surface-c);
+  --menu-hover: var(--surface-high);
+  --text: var(--on-surface);
+  --text-2: var(--on-variant);
+  --text-3: var(--outline);
+  --text-muted: var(--on-variant);
+  --text-dim: var(--outline);
+  --accent: var(--primary);
+  --accent-hover: #ffc9c2;
+  --accent-fg: var(--on-primary);
+  --accent-soft: rgb(255 180 171 / 0.14);
+  --success: #7ec39a;
+  --scrim: rgb(6 7 9 / 0.58);
+  --shadow-2: 0 18px 40px -20px rgb(0 0 0 / 0.9);
+  --shadow-3: 0 18px 40px -16px rgb(0 0 0 / 0.8);
 
-  /* Destructive stays red, never mint */
-  --danger: #d9554c;
-  --danger-hover: #e4716a;
-  --danger-fg: #fffdfd;
-  --danger-soft: rgb(217 85 76 / 0.14);
-  --success: #79b995;
+  /* Radii by role */
+  --r-sm: 6px;
+  --r: 8px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-full: 9999px;
+  --radius-xs: var(--r-sm);
+  --radius-sm: var(--r-sm);
+  --radius: var(--r);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-btn: var(--r);
+  --radius-full: var(--r-full);
 
-  --shadow-2: 0 18px 40px -22px rgb(0 0 0 / 0.9);
-  --shadow-3: 0 40px 80px -32px rgb(0 0 0 / 0.95);
-  --scrim: rgb(5 6 8 / 0.76);
-
-  /* Radii by role: actions square, blocks soft, only round controls round */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 16px;
-  --radius-btn: 4px;
-  --radius-full: 999px;
-
-  /* 4px scale */
+  /* 4px spacing scale */
+  --g-xs: 4px;
+  --g-sm: 8px;
+  --g-md: 12px;
+  --g-lg: 16px;
+  --g-xl: 24px;
+  --g-2xl: 28px;
+  --g-sec: 32px;
+  --page: 24px;
   --gap-1: 4px;
   --gap-2: 8px;
   --gap-3: 12px;
   --gap-4: 16px;
   --gap-5: 20px;
   --gap-6: 24px;
-  --gap-7: 32px;
-  --gap-8: 40px;
+  --gap-7: 28px;
+  --gap-8: 32px;
 
   /* Control heights */
-  --control-h-sm: 26px;
-  --control-h: 32px;
+  --control-h-sm: 30px;
+  --control-h: 34px;
   --control-h-lg: 36px;
 
-  /* Text scale — 13px body, three steps, numbers always tabular */
-  --fs-1: 10.5px;
+  /* Type scale — 15px body, module headings */
+  --fs-1: 11px;
   --fs-2: 11px;
-  --fs-3: 11.5px;
-  --fs-4: 12.5px;
-  --fs-5: 13px;
+  --fs-3: 12px;
+  --fs-4: 13px;
+  --fs-5: 14px;
   --fs-6: 15px;
-  --fs-7: 22px;
+  --fs-7: 28px;
 
-  --font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-head: var(--font-body);
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-head: "Google Sans Flex", "Google Sans", Inter, system-ui, sans-serif;
+  --font-body: Commissioner, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --dur: 140ms;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-state: 120ms;
+  --dur-enter: 200ms;
+  --dur-exit: 150ms;
+  --ease-state: ease-out;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --dur: var(--dur-state);
+  --ease: var(--ease-state);
 
   /* Shell metrics */
-  --rail-w: 64px;
-  --library-w: 304px;
-  --queue-w: 320px;
-  --navbar-h: 56px;
+  --nav-w: 264px;
+  --rail-w: 320px;
+  --topbar-h: 60px;
 }

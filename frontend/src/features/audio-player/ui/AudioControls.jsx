@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
-const BARS = 88;
+const BARS = 56;
 
 /**
  * Media state the player needs. Progressive (blob:) sources have no real
@@ -73,13 +73,13 @@ function barHeights(seed = "") {
   return Array.from({ length: BARS }, (_, index) => {
     x = (x * 9301 + 49297) % 233280;
     const wave = Math.sin((index / BARS) * Math.PI * 3.1) * 0.22 + 0.5;
-    return Math.max(8, Math.min(100, (x / 233280) * 62 + wave * 52));
+    return Math.max(10, Math.min(100, (x / 233280) * 62 + wave * 52));
   });
 }
 
-export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart }) {
+export function AudioControls({ seed, onStart }) {
   const { audio, seekBy } = usePlayer();
-  const [clock, setClock] = useAudioClock(audio);
+  const [clock] = useAudioClock(audio);
   const bars = useMemo(() => barHeights(seed), [seed]);
   const trackRef = useRef(null);
   const span = Math.max(0, clock.end - clock.start);
@@ -102,7 +102,6 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
     if (!box || !span) return;
     const next = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
     audio.currentTime = clock.start + next * span;
-    setClock((current) => ({ ...current, time: audio.currentTime }));
   };
 
   const onPointerDown = (event) => {
@@ -114,7 +113,7 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
     if (event.buttons === 1) seekToPointer(event);
   };
 
-  const onBarKey = (event) => {
+  const onKeyDown = (event) => {
     if (event.key === "ArrowRight") seekBy(5);
     if (event.key === "ArrowLeft") seekBy(-5);
     if (event.key === " " || event.key === "Enter") {
@@ -138,7 +137,7 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
           aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onKeyDown={onBarKey}
+          onKeyDown={onKeyDown}
         >
           {bars.map((height, index) => (
             <i
@@ -148,7 +147,8 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
             />
           ))}
         </div>
-        <div className="wave-times">
+
+        <div className="times">
           <b>{formatTime(position)}</b>
           <span>
             {formatTime(span)}
@@ -160,23 +160,13 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
       <div className="transport">
         <button
           type="button"
-          className="tbtn skip"
+          className="tbtn"
           onClick={() => seekBy(-10)}
           disabled={!span}
           aria-label="Back 10 seconds"
           title="Back 10 seconds"
         >
-          −10s
-        </button>
-        <button
-          type="button"
-          className="tbtn"
-          onClick={onPrev}
-          disabled={!canPrev}
-          aria-label="Previous chapter"
-          title="Previous chapter"
-        >
-          <SkipBack size={17} fill="currentColor" strokeWidth={0} />
+          −10
         </button>
         <button
           type="button"
@@ -187,30 +177,20 @@ export function AudioControls({ seed, onPrev, onNext, canPrev, canNext, onStart 
           aria-pressed={!clock.paused}
         >
           {clock.paused ? (
-            <Play size={21} fill="currentColor" strokeWidth={0} />
+            <Play size={19} fill="currentColor" strokeWidth={0} aria-hidden="true" />
           ) : (
-            <Pause size={21} fill="currentColor" strokeWidth={0} />
+            <Pause size={19} fill="currentColor" strokeWidth={0} aria-hidden="true" />
           )}
         </button>
         <button
           type="button"
           className="tbtn"
-          onClick={onNext}
-          disabled={!canNext}
-          aria-label="Next chapter"
-          title="Next chapter"
-        >
-          <SkipForward size={17} fill="currentColor" strokeWidth={0} />
-        </button>
-        <button
-          type="button"
-          className="tbtn skip"
           onClick={() => seekBy(10)}
           disabled={!span}
           aria-label="Forward 10 seconds"
           title="Forward 10 seconds"
         >
-          +10s
+          +10
         </button>
       </div>
     </>

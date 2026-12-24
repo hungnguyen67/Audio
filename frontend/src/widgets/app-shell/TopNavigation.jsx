@@ -1,39 +1,58 @@
 import { useSelector } from "react-redux";
-import { useLocation, useParams } from "react-router-dom";
-import { ListMusic } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { Bell, Download, Plus } from "lucide-react";
 import { selectStoryById } from "../../entities/story";
-import { NotificationsButton } from "./NotificationsButton";
-import { UserMenu } from "./UserMenu";
+import { useChapterDownload } from "../../features/story-download";
+import { readyChapters, useActiveStory } from "../../features/audio-player/model/useActiveStory";
+import { toast } from "../../shared/ui";
 import "./top-navigation.css";
 
-/** 56px stage bar: where you are, then the panel and account controls. */
-export function TopNavigation({ queueOpen, onToggleQueue }) {
+export function TopNavigation() {
   const { pathname } = useLocation();
   const { storyId } = useParams();
-  const story = useSelector(selectStoryById(storyId));
-  const isAdmin = pathname.startsWith("/admin");
+  const routed = useSelector(selectStoryById(storyId));
+  const active = useActiveStory();
+  const story = routed ?? active;
+  const ready = readyChapters(story);
+  const { busy, download } = useChapterDownload(story?.id);
+
+  const tail = pathname.startsWith("/admin")
+    ? "Manage stories"
+    : pathname.startsWith("/story")
+      ? routed?.title ?? "Story"
+      : "Library";
 
   return (
     <header className="topbar">
-      <div className="crumbs">
-        Library <span aria-hidden="true">/</span>{" "}
-        <b>{isAdmin ? "Manage stories" : story?.title ?? "Now playing"}</b>
-      </div>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link to="/library">Workspace</Link>
+        <span aria-hidden="true">/</span>
+        <b>{tail}</b>
+      </nav>
 
       <div className="top-actions">
+        <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
+          <Bell size={17} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+
         <button
           type="button"
-          className={`icon-btn${queueOpen ? " is-on" : ""}`}
-          onClick={onToggleQueue}
-          aria-pressed={queueOpen}
-          aria-label="Chapters panel"
-          title="Chapters (Q)"
+          className="btn btn-ghost"
+          onClick={() => download(ready, (error) => toast.error("Download failed", error.message))}
+          disabled={!ready.length || busy}
+          title={story ? `Merge ${ready.length} chapter(s) of ${story.title}` : "Nothing to download"}
         >
-          <ListMusic size={16} strokeWidth={1.8} />
+          <Download className="btn-ico" size={15} strokeWidth={1.8} aria-hidden="true" />
+          {busy ? "Merging…" : `Download audio (${ready.length})`}
         </button>
-        <NotificationsButton />
-        <span className="top-divider" aria-hidden="true" />
-        <UserMenu />
+
+        {/* On the admin page the hero already offers the same action */}
+        {!pathname.startsWith("/admin") && (
+          <Link to="/admin" className="btn btn-primary">
+            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+            New story
+          </Link>
+        )}
       </div>
     </header>
   );

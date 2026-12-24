@@ -1,241 +1,195 @@
 @layer components {
-  .admin-user-menu {
+  .user-menu {
     position: relative;
-    z-index: 120;
   }
 
-  .admin-user-trigger {
+  .user-trigger {
     display: flex;
+    width: 100%;
     align-items: center;
-    gap: var(--gap-2);
-    height: var(--control-h);
-    padding: 0 var(--gap-2);
+    gap: 10px;
+    padding: var(--g-xs);
     color: inherit;
-    background: transparent;
+    background: none;
     border: 1px solid transparent;
-    border-radius: var(--radius-btn);
-    cursor: pointer;
-    transition:
-      background 0.14s ease,
-      border-color 0.14s ease;
-  }
-
-  .admin-user-trigger:hover,
-  .admin-user-trigger[aria-expanded="true"] {
-    background: var(--surface-2);
-    border-color: var(--border);
-  }
-
-  .admin-user-trigger:focus-visible,
-  .admin-user-dropdown-item:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .admin-user-avatar {
-    display: grid;
-    flex: 0 0 30px;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    color: var(--danger-fg);
-    background: linear-gradient(150deg, #e2705f, var(--danger) 60%, #9c2a24);
-    border-radius: 50%;
-    font-size: var(--fs-3);
-    font-weight: 600;
-  }
-
-  .admin-user-details {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.3;
+    border-radius: var(--r);
     text-align: left;
+    transition:
+      background-color var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state);
   }
 
-  .admin-user-name {
-    color: var(--text);
-    font-size: var(--fs-3);
+  .user-trigger:hover,
+  .user-trigger[aria-expanded="true"] {
+    background: var(--surface-c);
+    border-color: var(--outline-v);
+  }
+
+  .user-avatar {
+    display: grid;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    color: var(--on-danger);
+    background: linear-gradient(150deg, #e2705f, var(--danger) 62%, #93221d);
+    border-radius: var(--r-full);
+    font-family: var(--font-head);
+    font-size: 11px;
     font-weight: 600;
   }
 
-  .admin-user-role {
-    margin-top: 2px;
-    color: var(--text-dim);
-    font-size: var(--fs-1);
+  .user-who {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
   }
 
-  .admin-user-chevron {
-    width: 14px;
-    height: 14px;
-    color: var(--text-dim);
-    transition: transform 0.2s ease;
+  .user-who b {
+    overflow: hidden;
+    color: var(--on-surface);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .admin-user-chevron.is-open {
+  .user-who span {
+    color: var(--outline);
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .user-chevron {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--outline);
+    transition: transform var(--dur-state) var(--ease-state);
+  }
+
+  .user-chevron.is-open {
     transform: rotate(180deg);
   }
 
-  .admin-user-dropdown {
+  /* Opens upward: the trigger sits at the bottom of the sidebar */
+  .user-pop {
     position: absolute;
-    top: calc(100% + var(--gap-2));
-    right: 0;
+    bottom: calc(100% + var(--g-sm));
+    left: 0;
     z-index: 130;
-    width: 288px;
+    width: 256px;
     max-width: calc(100vw - 32px);
-    max-height: min(80vh, 520px);
     overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-2);
-    animation: admin-user-dropdown-enter 0.16s ease-out;
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-3);
   }
 
-  .admin-user-dropdown-header {
+  .user-pop-head {
     display: flex;
     align-items: center;
-    gap: var(--gap-3);
-    padding: var(--gap-4);
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
+    gap: var(--g-md);
+    padding: var(--g-md);
+    border-bottom: 1px solid var(--outline-v);
   }
 
-  .admin-user-dropdown-avatar {
-    display: grid;
-    flex: 0 0 36px;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    color: var(--danger-fg);
-    background: linear-gradient(150deg, #e2705f, var(--danger) 60%, #9c2a24);
-    border-radius: 50%;
-    font-size: var(--fs-4);
-    font-weight: 600;
+  .user-pop-head .user-avatar {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
   }
 
-  .admin-user-dropdown-identity {
+  .user-pop-id {
     display: flex;
     min-width: 0;
     flex-direction: column;
     gap: 2px;
   }
 
-  .admin-user-dropdown-name-row {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .admin-user-dropdown-name-row strong {
+  .user-pop-id b {
     overflow: hidden;
-    color: var(--text);
-    font-size: var(--fs-4);
+    color: var(--on-surface);
+    font-size: 13px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .admin-user-email {
+  .user-pop-id span {
     overflow: hidden;
-    color: var(--text-muted);
-    font-size: var(--fs-2);
+    color: var(--outline);
+    font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .admin-user-dropdown-actions {
+  .user-pop-group {
     display: grid;
     gap: 2px;
-    padding: var(--gap-2);
-    overflow-y: auto;
+    padding: var(--g-sm);
   }
 
-  .admin-user-dropdown-item {
+  .user-pop-group.is-foot {
+    border-top: 1px solid var(--outline-v);
+  }
+
+  .user-pop-item {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: var(--control-h);
-    padding: 0 10px;
-    color: var(--text-2);
-    background: transparent;
+    height: var(--control-h);
+    padding: 0 var(--g-sm);
+    color: var(--on-variant);
+    background: none;
     border: 0;
-    border-radius: var(--radius-btn);
-    font: inherit;
-    font-size: var(--fs-4);
+    border-radius: var(--r-sm);
+    font-size: 13px;
     text-align: left;
-    cursor: pointer;
     transition:
-      background 0.14s ease,
-      color 0.14s ease;
+      background-color var(--dur-state) var(--ease-state),
+      color var(--dur-state) var(--ease-state);
   }
 
-  .admin-user-dropdown-icon {
-    display: grid;
+  .user-pop-item svg {
     flex: 0 0 auto;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    color: var(--text-muted);
-    background: transparent;
+    color: var(--outline);
   }
 
-  .admin-user-dropdown-icon svg {
-    width: 16px;
-    height: 16px;
-    flex: 0 0 auto;
+  .user-pop-item:hover {
+    color: var(--on-surface);
+    background: var(--surface-high);
   }
 
-  .admin-user-dropdown-item:hover {
-    color: var(--text);
-    background: var(--surface-2);
-  }
-
-  .admin-user-dropdown-footer {
-    padding: var(--gap-2);
-    border-top: 1px solid var(--border);
-  }
-
-  .admin-user-dropdown-item.is-logout {
+  .user-pop-item.is-danger {
     color: var(--danger);
   }
 
-  .admin-user-dropdown-item.is-logout:hover {
+  .user-pop-item.is-danger svg {
     color: var(--danger);
+  }
+
+  .user-pop-item.is-danger:hover {
     background: var(--danger-soft);
   }
 
-  .admin-user-dropdown-item.is-logout:focus-visible {
-    outline-color: var(--danger);
-  }
-
-  @keyframes admin-user-dropdown-enter {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
+  @media (max-width: 900px) {
+    .user-trigger {
+      justify-content: center;
+      padding: var(--g-xs) 0;
     }
 
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .admin-user-dropdown {
-      animation: none;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .admin-user-details {
+    .user-who,
+    .user-chevron {
       display: none;
     }
 
-    .admin-user-trigger {
-      gap: 4px;
-      padding-right: 4px;
+    .user-pop {
+      left: calc(100% + var(--g-sm));
+      bottom: 0;
     }
   }
 }

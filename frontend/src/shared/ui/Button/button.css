@@ -1,15 +1,16 @@
 @layer components {
+  /* Square-ish action buttons: 36px tall, 8px corners, one red primary */
   .btn {
     display: inline-flex;
+    height: 36px;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    min-height: var(--control-h);
-    padding: 0 14px;
-    color: var(--text-2);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-btn);
+    gap: var(--g-sm);
+    padding: 0 var(--g-lg);
+    color: var(--on-surface);
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r);
     font-family: inherit;
     font-size: var(--fs-4);
     font-weight: 500;
@@ -18,10 +19,14 @@
     text-decoration: none;
     cursor: pointer;
     transition:
-      background var(--dur-state),
-      border-color var(--dur-state),
-      color var(--dur-state),
-      opacity var(--dur-state);
+      background-color var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state),
+      color var(--dur-state) var(--ease-state),
+      opacity var(--dur-state) var(--ease-state);
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--line-strong);
   }
 
   .btn:disabled {
@@ -29,47 +34,71 @@
     opacity: 0.45;
   }
 
-  .btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
   .btn svg {
     flex: 0 0 auto;
   }
 
-  /* Primary: the one accent action on a surface */
+  /* Primary: the single filled action per surface */
+  .btn-primary,
   .btn-dark {
-    color: var(--accent-fg);
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: 600;
+    color: #fffdfa;
+    background: var(--danger);
+    border-color: var(--danger);
+    font-weight: 500;
   }
 
+  .btn-primary:hover:not(:disabled),
   .btn-dark:hover:not(:disabled) {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
+    background: var(--danger-hover);
+    border-color: var(--danger-hover);
   }
 
-  /* Secondary: a raised neutral, not a second red */
+  /* Secondary: raised neutral, never a second red */
   .btn-outline {
-    color: var(--text);
-    background: var(--surface-2);
-    border-color: var(--border-2);
+    background: var(--surface-c);
+    border-color: var(--outline-v);
   }
 
   .btn-outline:hover:not(:disabled) {
-    background: var(--surface-3);
-    border-color: var(--text-dim);
+    background: var(--surface-high);
+    border-color: var(--line-strong);
   }
 
   .btn-ghost {
-    color: var(--text-2);
+    color: var(--on-variant);
     background: transparent;
+    border-color: var(--outline-v);
   }
 
   .btn-ghost:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-2);
+    color: var(--on-surface);
+    background: var(--surface-c);
+  }
+
+  .btn-sm {
+    height: var(--control-h);
+    padding: 0 var(--g-md);
+    font-size: var(--fs-3);
+  }
+
+  /* Icon-only square action */
+  .icon-btn {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    place-items: center;
+    color: var(--on-variant);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--r);
+    transition:
+      background-color var(--dur-state) var(--ease-state),
+      color var(--dur-state) var(--ease-state);
+  }
+
+  .icon-btn:hover {
+    color: var(--on-surface);
+    background: var(--surface-c);
   }
 }

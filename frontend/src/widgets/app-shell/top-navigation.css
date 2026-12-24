@@ -1,100 +1,72 @@
 @layer components {
+  /* 60px bar: where you are on the left, the two global actions on the right */
   .topbar {
-    position: relative;
-    z-index: 2;
     display: flex;
-    align-items: center;
-    gap: var(--gap-3);
-    height: var(--navbar-h);
+    height: var(--topbar-h);
     flex: 0 0 auto;
-    padding: 0 var(--gap-5);
-    border-bottom: 1px solid var(--line);
-    backdrop-filter: blur(8px);
+    align-items: center;
+    gap: var(--g-md);
+    padding: 0 var(--g-xl);
+    background: var(--surface);
+    border-bottom: 1px solid var(--outline-v);
   }
 
   .crumbs {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--g-sm);
+    color: var(--outline);
+    font-size: var(--fs-4);
+  }
+
+  .crumbs a:hover {
+    color: var(--on-variant);
+  }
+
+  .crumbs b {
     overflow: hidden;
-    color: var(--text-dim);
-    font-size: var(--fs-3);
+    max-width: 420px;
+    color: var(--on-surface);
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .crumbs b {
-    color: var(--text-2);
-    font-weight: 500;
-  }
-
   .top-actions {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
-    gap: var(--gap-2);
+    gap: var(--g-sm);
     margin-left: auto;
   }
 
-  .top-divider {
-    width: 1px;
-    height: 20px;
-    margin: 0 2px;
-    background: var(--line);
+  /* Text-first actions, as in the design config */
+  .btn-ico {
+    display: none;
   }
 
-  .icon-btn {
-    display: grid;
-    width: 32px;
-    height: 32px;
-    place-items: center;
-    color: var(--text-dim);
-    background: none;
-    border: 1px solid transparent;
-    border-radius: var(--radius-btn);
-    cursor: pointer;
-    transition:
-      color var(--dur) var(--ease),
-      background-color var(--dur) var(--ease),
-      border-color var(--dur) var(--ease);
-  }
-
-  .icon-btn:hover {
-    color: var(--text);
-    background: var(--surface-2);
-  }
-
-  .icon-btn.is-on {
-    color: var(--accent);
-    background: var(--accent-soft);
-    border-color: transparent;
-  }
-
-  .icon-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  /* Notifications keeps its dot inside the shared icon button */
-  .admin-notifications-button {
-    position: relative;
-  }
-
-  .admin-notifications-button svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .admin-notification-indicator {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 6px;
-    height: 6px;
-    background: var(--accent);
-    border: 2px solid var(--bg-elev);
-    border-radius: var(--radius-full);
-  }
-
-  @media (max-width: 620px) {
+  @media (max-width: 640px) {
     .topbar {
-      padding: 0 var(--gap-4);
+      padding: 0 var(--g-lg);
+      gap: var(--g-sm);
+    }
+
+    .crumbs b,
+    .crumbs span {
+      display: none;
+    }
+
+    /* Keep the icons, drop the words */
+    .top-actions .btn {
+      width: var(--control-h-lg);
+      gap: 0;
+      padding: 0;
+      font-size: 0;
+    }
+
+    .btn-ico {
+      display: inline-block;
     }
   }
 }
