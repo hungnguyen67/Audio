@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectStories } from "../../entities/story";
+import { VOICES } from "../../features/audio-player/config";
 import { AccountBadge } from "./AccountBadge";
 import "./sidebar.css";
 
@@ -24,7 +25,14 @@ const ITEMS = [
 ];
 
 export function Sidebar() {
-  const shelf = useSelector(selectStories).length;
+  const stories = useSelector(selectStories);
+  const chapters = stories.reduce((total, story) => total + (story.chapters?.length ?? 0), 0);
+  const counts = {
+    library: stories.length,
+    chapters,
+    voices: VOICES.length,
+    downloads: stories.filter((story) => story.chapters?.some((one) => one.audioCount || one.audioUrl)).length,
+  };
 
   return (
     <aside className="sidebar">
@@ -47,7 +55,7 @@ export function Sidebar() {
                 <path d={ICONS[key]} />
               </svg>
               <span className="nav-text">{label}</span>
-              {key === "library" && shelf > 0 && <span className="nav-count">{shelf}</span>}
+              {counts[key] > 0 && <span className="nav-count">{counts[key]}</span>}
             </>
           );
           return to ? (
