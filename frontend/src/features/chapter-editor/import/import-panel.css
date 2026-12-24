@@ -208,11 +208,12 @@
 
   /* Compact variant inside the shared-chrome editor */
   .modal--compact .chapter-import-panel {
-    margin-bottom: var(--gap-3);
+    margin-bottom: var(--gap-4);
   }
 
   .modal--compact .chapter-import-heading {
-    margin-bottom: var(--gap-2);
+    min-height: var(--editor-head-h);
+    margin-bottom: var(--gap-3);
   }
 
   .modal--compact .chapter-import-heading h2 {

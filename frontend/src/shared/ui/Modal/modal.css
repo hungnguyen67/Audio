@@ -162,7 +162,7 @@
 
   /* Denser variant used by the compact editor dialogs */
   .modal--compact .form-group {
-    margin-bottom: var(--gap-3);
+    margin-bottom: var(--gap-4);
   }
 
   .modal--compact .form-label {
