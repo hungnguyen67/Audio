@@ -60,7 +60,12 @@
     white-space: nowrap;
   }
 
-  /* Compact variant: the library's sort field sits in a 30px toolbar */
+  /* Compact variant: the library's sort field sits in a 30px toolbar and keeps
+     the config's fixed 142px, so picking a shorter label never resizes it. */
+  .select--sm {
+    width: 142px;
+  }
+
   .select--sm .select-trigger {
     height: var(--control-h-sm);
     color: var(--on-variant);
@@ -68,6 +73,13 @@
     background-position:
       calc(100% - 14px) 12px,
       calc(100% - 10px) 12px;
+  }
+
+  /* That field also sits on the toolbar's right edge, so its panel opens
+     leftwards: flush with the trigger instead of spilling into the rail. */
+  .select--sm .select-menu {
+    right: 0;
+    left: auto;
   }
 
   /* The panel is a step lighter than both the rail and the card it drops from,
