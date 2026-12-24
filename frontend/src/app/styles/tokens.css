@@ -1,45 +1,44 @@
 /*
  * Design tokens.
  *
- * One neutral ramp feeds every surface, so light and dark differ only in the
- * values below — components never hardcode a colour. Darkness is the default
- * look; light stays as a fallback for users who switch it off.
+ * One neutral ramp feeds every surface and the app is dark only — there is no
+ * light theme to switch to, so components never hardcode a colour.
  */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* Neutral ramp (page → raised) */
-  --bg: #ffffff;
-  --surface: #f8f9fb;
-  --surface-2: #f1f3f7;
-  --surface-3: #e9ecf2;
-  --control-bg: #ffffff;
-  --border: #e3e7ee;
-  --border-2: #ccd2dd;
+  --bg: #0a0b0d;
+  --surface: #101114;
+  --surface-2: #15171b;
+  --surface-3: #1b1e23;
+  --control-bg: #14161a;
+  --border: #22252b;
+  --border-2: #31353d;
 
   /* Floating panels (select menus, popovers) sit above the card they open from */
-  --menu-bg: #ffffff;
-  --menu-hover: #f1f3f7;
+  --menu-bg: #1c1f25;
+  --menu-hover: #262a32;
 
-  --text: #101319;
-  --text-2: #2b313b;
-  --text-muted: #5c6572;
-  --text-dim: #8b94a1;
+  --text: #eceef1;
+  --text-2: #c6cad1;
+  --text-muted: #8b929d;
+  --text-dim: #666d78;
 
   /* One restrained accent, used for focus and the primary button */
-  --accent: #2f5c9e;
-  --accent-hover: #244a83;
-  --accent-fg: #ffffff;
-  --accent-soft: #ecf1f9;
+  --accent: #8ea6c9;
+  --accent-hover: #a3b8d6;
+  --accent-fg: #0a0b0d;
+  --accent-soft: #1a2130;
 
-  --danger: #b3342b;
-  --danger-hover: #952a22;
-  --danger-soft: #fceceb;
-  --success: #2c7455;
+  --danger: #d9615a;
+  --danger-hover: #e57a73;
+  --danger-soft: #241618;
+  --success: #79b995;
 
-  --shadow-2: 0 8px 24px rgb(16 19 25 / 0.08);
-  --shadow-3: 0 28px 64px rgb(16 19 25 / 0.18);
-  --scrim: rgb(16 19 25 / 0.42);
+  --shadow-2: 0 12px 28px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 32px 72px rgb(0 0 0 / 0.62);
+  --scrim: rgb(5 6 8 / 0.72);
 
   /* Radii */
   --radius-xs: 4px;
@@ -76,39 +75,4 @@
   --sidebar-w: 240px;
   --sidebar-w-collapsed: 72px;
   --navbar-h: 60px;
-}
-
-html.dark {
-  color-scheme: dark;
-
-  --bg: #0a0b0d;
-  --surface: #101114;
-  --surface-2: #15171b;
-  --surface-3: #1b1e23;
-  --control-bg: #14161a;
-  --border: #22252b;
-  --border-2: #31353d;
-
-  /* Floating panels (select menus, popovers) sit above the card they open from */
-  --menu-bg: #1c1f25;
-  --menu-hover: #262a32;
-
-  --text: #eceef1;
-  --text-2: #c6cad1;
-  --text-muted: #8b929d;
-  --text-dim: #666d78;
-
-  --accent: #8ea6c9;
-  --accent-hover: #a3b8d6;
-  --accent-fg: #0a0b0d;
-  --accent-soft: #1a2130;
-
-  --danger: #d9615a;
-  --danger-hover: #e57a73;
-  --danger-soft: #241618;
-  --success: #79b995;
-
-  --shadow-2: 0 12px 28px rgb(0 0 0 / 0.45);
-  --shadow-3: 0 32px 72px rgb(0 0 0 / 0.62);
-  --scrim: rgb(5 6 8 / 0.72);
 }

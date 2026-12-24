@@ -2,12 +2,7 @@ import { NotificationsButton } from "./NotificationsButton";
 import { UserMenu } from "./UserMenu";
 import "./top-navigation.css";
 
-export function TopNavigation({
-  collapsed,
-  onToggleSidebar,
-  darkMode,
-  onToggleDarkMode,
-}) {
+export function TopNavigation({ collapsed, onToggleSidebar }) {
   return (
     <nav className="navbar">
       <div className="navbar-inner">
@@ -39,7 +34,7 @@ export function TopNavigation({
         <div className="admin-header-actions">
           <NotificationsButton />
           <span className="admin-header-divider" aria-hidden="true" />
-          <UserMenu darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} />
+          <UserMenu />
         </div>
       </div>
     </nav>

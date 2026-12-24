@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  LogOut,
-  Moon,
-  Settings,
-  Sun,
-  UserRound,
-} from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { toast } from "../../shared/ui";
 import "./user-menu.css";
 
-export function UserMenu({ darkMode, onToggleDarkMode }) {
+export function UserMenu() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -103,35 +96,6 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
                 <Settings size={13} aria-hidden="true" />
               </span>
               <span>Studio settings</span>
-            </button>
-            <button
-              type="button"
-              className="admin-user-dropdown-item admin-theme-toggle"
-              role="switch"
-              aria-checked={darkMode}
-              onClick={onToggleDarkMode}
-            >
-              <span className="admin-theme-label">
-                <span className="admin-user-dropdown-icon is-theme">
-                  {darkMode ? (
-                    <Sun size={13} aria-hidden="true" />
-                  ) : (
-                    <Moon size={13} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="admin-theme-copy">
-                  <span>Dark mode</span>
-                  <span className="admin-theme-status">
-                    {darkMode ? "On" : "Off"}
-                  </span>
-                </span>
-              </span>
-              <span
-                className={`admin-theme-switch${darkMode ? " is-on" : ""}`}
-                aria-hidden="true"
-              >
-                <span />
-              </span>
             </button>
           </div>
           <div className="admin-user-dropdown-footer">

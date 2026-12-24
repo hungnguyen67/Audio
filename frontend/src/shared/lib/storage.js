@@ -5,7 +5,6 @@ export const STORAGE_KEYS = {
   playbackRate: "audio-playback-rate",
   volume: "audio-volume",
   importUrl: "audio-story:lastChapterImportUrl",
-  darkMode: "audio-dark-mode",
 };
 
 // Keeps the legacy localStorage format (raw strings) so no saved setting is lost.
