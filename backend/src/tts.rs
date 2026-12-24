@@ -568,7 +568,7 @@ mod tests {
     async fn live_synthesize_short_text() {
         let tts = super::Tts::new(1);
         let text = std::env::var("PROBE_TEXT").unwrap_or_else(|_| "The black cat wakes once the sun is up.".into());
-        match tts.synthesize(&text, None).await {
+        match tts.synthesize(&text, None, 1.0).await {
             Ok(audio) => eprintln!("[probe] OK bytes={}", audio.len()),
             Err(error) => eprintln!("[probe] ERR {error}"),
         }

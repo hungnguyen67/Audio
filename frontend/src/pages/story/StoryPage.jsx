@@ -20,7 +20,7 @@ export function StoryPage() {
   const stories = useSelector(selectStories);
   const dispatch = useDispatch();
   const editor = useChapterEditor();
-  const { current, play } = usePlayer();
+  const { current, play, audio, isPlaying } = usePlayer();
   const { busy, download } = useChapterDownload(storyId);
   const photos = useStoryPhotos();
 
@@ -154,10 +154,19 @@ export function StoryPage() {
                     Text
                   </button>
                   <button
-                    onClick={() => play(story.id, chapter)}
-                    aria-label={`Play ${chapter.title}`}
+                    onClick={() => {
+                      if (!isLive) {
+                        play(story.id, chapter);
+                        return;
+                      }
+                      // The live chapter toggles in place: reloading it would jump back to the
+                      // last saved position and swallow the seconds listened since.
+                      if (isPlaying) audio.pause();
+                      else audio.play().catch(() => {});
+                    }}
+                    aria-label={`${isLive && isPlaying ? "Pause" : "Play"} ${chapter.title}`}
                   >
-                    {isLive ? "Pause" : "Play"}
+                    {isLive && isPlaying ? "Pause" : "Play"}
                   </button>
                 </li>
               );

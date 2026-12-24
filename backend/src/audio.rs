@@ -203,7 +203,10 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
         })
         .collect();
     let trimmed: Vec<PathBuf> = stream::iter(trims)
-        .buffer_unordered(max_parallel_ffmpeg().min(sources.len()))
+        // `buffered` keeps the source order: `buffer_unordered` returned the chunks in
+        // completion order, so the playlist started with whichever chunk finished
+        // trimming first and the chapter played its middle sections first.
+        .buffered(max_parallel_ffmpeg().min(sources.len()))
         .collect::<Vec<Result<PathBuf, AudioError>>>()
         .await
         .into_iter()
@@ -234,17 +237,17 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
     Ok(audio)
 }
 
-/// Speeds whole chapters up to 2x and concatenates them in a single FFmpeg pass
-/// instead of one process per chapter.
+/// Concatenates whole chapter files into one download without re-encoding, so the
+/// download plays at the same speed and with the same quality as the chapter itself.
 pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[PathBuf], output: &Path) -> Result<(), AudioError> {
     if chapters.is_empty() {
         return Err(AudioError("This story has no successfully generated audio to download.".into()));
     }
-    let playlist = directory.join("chapters-2x.txt");
+    let playlist = directory.join("chapters.txt");
     write_playlist(&playlist, chapters).await?;
     let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]);
     args.push(playlist.to_string_lossy().into_owned());
-    args.extend(arguments(&["-map", "0:a:0", "-filter:a", "atempo=2.0", "-vn", "-c:a", "libmp3lame", "-q:a", "4"]));
+    args.extend(arguments(&["-map", "0:a:0", "-vn", "-c:a", "copy", "-write_xing", "1"]));
     args.push(output.to_string_lossy().into_owned());
     run_ffmpeg(ffmpeg, &args).await?;
     if std::fs::metadata(output).map(|meta| meta.len()).unwrap_or(0) == 0 {

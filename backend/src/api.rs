@@ -383,7 +383,7 @@ async fn story_audio(state: Arc<AppState>, story_id: String, chapter_ids: Option
         return Err(ApiError::not_found("This story has no successfully generated audio to download."));
     }
 
-    let merged = directory.path().join("audio-gop-2x.mp3");
+    let merged = directory.path().join("chapter-merge.mp3");
     audio::merge_chapter_files(&ffmpeg, directory.path(), &files, &merged)
         .await
         .map_err(|error| {
@@ -722,7 +722,8 @@ async fn stream_chunk(State(state): State<Arc<AppState>>, Path(chunk_id): Path<S
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "audio/mpeg")
         .header(header::CONTENT_LENGTH, audio.len() as u64)
-        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        // A chunk row is overwritten in place when it is re-read, so this URL must be revalidated.
+        .header(header::CACHE_CONTROL, "private, max-age=0, must-revalidate")
         .body(Body::from(audio))
         .map_err(|error| ApiError::internal(error.to_string()))
 }
@@ -733,15 +734,26 @@ async fn stream_audio(
     headers: HeaderMap,
     uri: axum::http::Uri,
 ) -> Result<Response, ApiError> {
-    let row: Option<(Vec<u8>, Option<i64>, Option<String>)> = sqlx::query_as(
-        "SELECT a.audio_data, c.chapter_number, c.title FROM audios a LEFT JOIN chapters c ON c.id = a.chapter_id WHERE a.id = ?",
+    // The browser used to keep the first copy of a chapter for a year, so audio that was rendered by
+    // an older build never reached the player again. Now the row's hash is the validator: the file is
+    // revalidated on every play and a stale copy can never outlive a regenerated one.
+    let row: Option<(Vec<u8>, Option<i64>, Option<String>, String)> = sqlx::query_as(
+        "SELECT a.audio_data, c.chapter_number, c.title, a.content_hash FROM audios a LEFT JOIN chapters c ON c.id = a.chapter_id WHERE a.id = ?",
     )
     .bind(&audio_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((audio, chapter_number, chapter_title)) = row else {
+    let Some((audio, chapter_number, chapter_title, content_hash)) = row else {
         return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
     };
+    let etag = format!("\"{content_hash}\"");
+    if headers.get(header::IF_NONE_MATCH).and_then(|value| value.to_str().ok()) == Some(etag.as_str()) {
+        return Response::builder()
+            .status(StatusCode::NOT_MODIFIED)
+            .header(header::ETAG, &etag)
+            .body(Body::empty())
+            .map_err(|error| ApiError::internal(error.to_string()));
+    }
     let download = uri.query().map(|query| query.split('&').any(|pair| pair == "download=1")).unwrap_or(false);
 
     let total = audio.len();
@@ -778,7 +790,8 @@ async fn stream_audio(
         .status(if range_header.is_some() { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK })
         .header(header::CONTENT_TYPE, "audio/mpeg")
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .header(header::ETAG, &etag)
+        .header(header::CACHE_CONTROL, "private, max-age=0, must-revalidate")
         .header(header::CONTENT_LENGTH, body.len() as u64);
     if range_header.is_some() {
         builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"));

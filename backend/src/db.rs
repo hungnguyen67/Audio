@@ -60,7 +60,25 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     }
     ensure_columns(pool, "audio_chunks", CHUNK_COLUMNS).await?;
     ensure_columns(pool, "chapter_audios", CHAPTER_AUDIO_COLUMNS).await?;
-    ensure_rate_in_cache_key(pool).await
+    ensure_rate_in_cache_key(pool).await?;
+    ensure_audio_owned_by_chapter(pool).await
+}
+
+/// Every chapter audio keeps its own row. The old unique key on `content_hash` shared one row between
+/// chapters with the same text, so deleting either chapter deleted the other's audio too.
+async fn ensure_audio_owned_by_chapter(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    let indexes: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT INDEX_NAME, MIN(NON_UNIQUE) FROM information_schema.STATISTICS \
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audios' GROUP BY INDEX_NAME",
+    )
+    .fetch_all(pool)
+    .await?;
+    if !indexes.iter().any(|(name, unique)| name == "content_hash" && *unique == 0) {
+        return Ok(());
+    }
+    sqlx::query("ALTER TABLE audios DROP INDEX content_hash").execute(pool).await?;
+    log_line!("[db] Chapter audio is no longer shared between chapters with the same text.");
+    Ok(())
 }
 
 /// One chapter can hold several readings of the same text (one per speed), so the

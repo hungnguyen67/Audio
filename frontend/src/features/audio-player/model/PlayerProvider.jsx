@@ -93,9 +93,9 @@ export function PlayerProvider({ children }) {
         const requestedPosition = typeof options.positionSeconds === "function"
           ? options.positionSeconds()
           : options.positionSeconds;
-        const startAt = Number.isFinite(requestedPosition)
-          ? Math.max(0, requestedPosition)
-          : saved.positionSeconds || 0;
+        // A chapter always starts at its first word. Silently resuming at the last saved second
+        // is what made a replayed chapter sound like its opening had been cut off.
+        const startAt = Number.isFinite(requestedPosition) ? Math.max(0, requestedPosition) : 0;
         if (source.jobId) {
           setStatus("Generating audio, playback starts as soon as it is ready...");
           const url = await waitForAudioUrl(source.jobId, {

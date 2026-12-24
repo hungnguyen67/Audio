@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 pub const EDGE_VOICE: &str = "edge:vi-VN-HoaiMyNeural";
 pub const TRUSTED_CLIENT_TOKEN: &str = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-pub const AUDIO_ASSEMBLY_VERSION: &str = "mp3-measured-pacing-v5";
+// Bumped with every change to how chunks are assembled: it is part of the audio cache
+// key, so older (wrongly ordered) chapters are regenerated instead of served again.
+pub const AUDIO_ASSEMBLY_VERSION: &str = "mp3-measured-pacing-v6-ordered-join";
 
 pub const CHUNK_WORD_LIMIT: usize = 30;
 pub const MAX_CHUNK_BYTES: usize = 3000;

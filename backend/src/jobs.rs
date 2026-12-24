@@ -719,19 +719,22 @@ async fn assemble(
     let audio_hash = text::content_hash(voice, content, rate);
     let preview: String = content.chars().take(180).collect();
     let title = format!("Audio {voice}");
-    let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM audios WHERE content_hash = ?")
-        .bind(&audio_hash)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(|error| error.to_string())?;
 
     let mut transaction = state.pool.begin().await.map_err(|error| error.to_string())?;
-    let audio_id = match existing {
-        Some((audio_id,)) => {
-            sqlx::query("UPDATE audios SET chapter_id = ?, title = ?, preview = ?, audio_data = ? WHERE id = ?")
+    // One chapter audio owns one audio row. Sharing a row between chapters with the same text used to
+    // hand out one chapter's audio as another's, and deleting either chapter took both away.
+    let own: Option<(Option<String>,)> = sqlx::query_as("SELECT audio_id FROM chapter_audios WHERE id = ?")
+        .bind(cache_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| error.to_string())?;
+    let audio_id = match own.and_then(|(audio_id,)| audio_id) {
+        Some(audio_id) => {
+            sqlx::query("UPDATE audios SET chapter_id = ?, title = ?, preview = ?, content_hash = ?, audio_data = ? WHERE id = ?")
                 .bind(chapter_id)
                 .bind(&title)
                 .bind(&preview)
+                .bind(&audio_hash)
                 .bind(&merged)
                 .bind(&audio_id)
                 .execute(&mut *transaction)
@@ -855,9 +858,8 @@ async fn next_missing_chapter(state: &AppState) -> Result<Option<(String, i64, S
          FROM chapters c JOIN stories s ON s.id = c.story_id \
          LEFT JOIN chapter_audios ca ON ca.chapter_id = c.id \
            AND ca.voice = ? AND ca.content_hash = SHA2(c.content, 256) \
-           AND (ca.status = 'ready' OR (ca.status = 'generating' AND ca.updated_at >= NOW() - INTERVAL {AUTO_AUDIO_LEASE_MINUTES} MINUTE)) \
-           AND (ca.status != 'ready' OR ca.audio_id = (SELECT a.id FROM audios a WHERE a.content_hash = \
-             SHA2(CONCAT(ca.voice, CHAR(10), c.content, CHAR(10), '{version}'), 256) LIMIT 1)) \
+           AND (ca.status = 'ready' AND ca.audio_id IS NOT NULL \
+             OR ca.status = 'generating' AND ca.updated_at >= NOW() - INTERVAL {AUTO_AUDIO_LEASE_MINUTES} MINUTE) \
          WHERE ca.id IS NULL \
          AND NOT EXISTS (SELECT 1 FROM chapter_audios failed_ca WHERE failed_ca.chapter_id = c.id \
            AND failed_ca.voice = ? AND failed_ca.content_hash = SHA2(c.content, 256) \
@@ -865,13 +867,10 @@ async fn next_missing_chapter(state: &AppState) -> Result<Option<(String, i64, S
          AND NOT EXISTS (SELECT 1 FROM chapters earlier \
            LEFT JOIN chapter_audios earlier_ca ON earlier_ca.chapter_id = earlier.id \
              AND earlier_ca.voice = ? AND earlier_ca.content_hash = SHA2(earlier.content, 256) \
-             AND earlier_ca.status = 'ready' \
-             AND earlier_ca.audio_id = (SELECT a.id FROM audios a WHERE a.content_hash = \
-               SHA2(CONCAT(earlier_ca.voice, CHAR(10), earlier.content, CHAR(10), '{version}'), 256) LIMIT 1) \
+             AND earlier_ca.status = 'ready' AND earlier_ca.audio_id IS NOT NULL \
            WHERE earlier.story_id = c.story_id AND earlier.chapter_number < c.chapter_number \
              AND earlier_ca.id IS NULL) \
-         ORDER BY c.created_at, c.chapter_number LIMIT 1",
-        version = crate::config::AUDIO_ASSEMBLY_VERSION
+         ORDER BY c.created_at, c.chapter_number LIMIT 1"
     );
     let row = sqlx::query_as::<_, (String, i64, String, String)>(&sql)
         .bind(voice)

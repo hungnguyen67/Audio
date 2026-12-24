@@ -210,6 +210,35 @@ mod tests {
         assert!(chunks.iter().all(|chunk| chunk.text.len() <= 80));
     }
 
+    /// Reads one file through the whole text pipeline and prints what the reader would lose.
+    /// `AUDIT_FILE=... cargo test --release audit_pipeline -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn audit_pipeline() {
+        let Ok(path) = std::env::var("AUDIT_FILE") else { return };
+        let raw = std::fs::read_to_string(path).expect("read");
+        let flat = |value: &str| value.split_whitespace().collect::<Vec<_>>().join(" ");
+        let spoken: Vec<String> = split_tts_content(&raw, crate::config::CHUNK_WORD_LIMIT, Some(crate::config::MAX_CHUNK_BYTES))
+            .unwrap()
+            .iter()
+            .map(|chunk| chunk.text.clone())
+            .collect();
+        let text = flat(&normalize_tts_text(&raw));
+        println!("chars={} chunks={} text_lossless={}", text.chars().count(), spoken.len(), flat(&spoken.join(" ")) == text);
+        for (index, chunk) in spoken.iter().enumerate() {
+            let pieces = crate::google_tts::split_text(chunk, crate::config::TTS_FALLBACK_MAX_CHARS);
+            let piece_chars: usize = pieces.iter().map(|piece| piece.chars().count()).sum();
+            println!(
+                "chunk[{index}] chars={} pieces={} piece_chars={} head={:?} tail={:?}",
+                chunk.chars().count(),
+                pieces.len(),
+                piece_chars,
+                chunk.chars().take(45).collect::<String>(),
+                chunk.chars().rev().take(45).collect::<String>().chars().rev().collect::<String>()
+            );
+        }
+    }
+
     #[test]
     fn hashes_are_stable_and_voice_specific() {
         assert_eq!(hash_chunk(&Chunk { text: "a".into(), is_isolated: false, replacement: String::new() }).len(), 64);
