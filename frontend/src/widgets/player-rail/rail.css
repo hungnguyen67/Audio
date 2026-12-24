@@ -36,11 +36,6 @@
     white-space: nowrap;
   }
 
-  .rail-ch b {
-    color: var(--primary);
-    font-weight: 500;
-  }
-
   /* Cover sits above the meta in the 320px column, beside it when stacked */
   .rail-core {
     display: flex;

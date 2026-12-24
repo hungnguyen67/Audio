@@ -20,7 +20,7 @@ const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
 export function LibraryPage() {
   const stories = useSelector(selectStories);
   const status = useSelector(selectStoriesStatus);
-  const { current, settings, play } = usePlayer();
+  const { settings, play } = usePlayer();
   const active = useActiveStory();
   const dispatch = useDispatch();
 
@@ -45,7 +45,7 @@ export function LibraryPage() {
     const needle = query.trim().toLowerCase();
     return stories
       .filter((story) => {
-        if (filter === "listening" && current?.storyId !== story.id) return false;
+        if (filter === "listening" && active?.id !== story.id) return false;
         if (filter === "downloaded" && readyOf(story) === 0) return false;
         if (!needle) return true;
         return `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle);
@@ -55,7 +55,7 @@ export function LibraryPage() {
         if (order === "longest") return isLongest(left, right);
         return 0;
       });
-  }, [stories, query, filter, order, current]);
+  }, [stories, query, filter, order, active]);
 
   // Cover colours follow the shelf order, so sorting the grid never recolours it
   const shelf = useMemo(() => new Map(stories.map((story, index) => [story.id, index])), [stories]);
@@ -159,9 +159,10 @@ export function LibraryPage() {
 
       <div className="grid">
         {shown.map((story) => {
-          const listening = current?.storyId === story.id;
+          // The config marks the story that sits in the rail, playing or not
+          const listening = active?.id === story.id;
           const chapters = chaptersOf(story);
-          const inPlayer = active?.id === story.id;
+          const inPlayer = listening;
           return (
             <article
               key={story.id}
