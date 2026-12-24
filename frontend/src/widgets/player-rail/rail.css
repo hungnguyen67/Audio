@@ -1,10 +1,10 @@
 @layer components {
-  /* 320px player column: one cover, one progress strip, one set of controls */
+  /* 320px player column: one cover, one progress strip, one set of controls.
+     Blocks carry their own margins so the vertical rhythm matches the config. */
   .rail {
     display: flex;
     min-height: 0;
     flex-direction: column;
-    gap: var(--g-md);
     padding: var(--g-xl) var(--g-lg) var(--g-lg);
     overflow-y: auto;
     background: var(--surface-low);
@@ -16,6 +16,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--g-sm);
+    margin-bottom: var(--g-md);
   }
 
   .eyebrow {
@@ -42,14 +43,12 @@
   .rail-core {
     display: flex;
     flex-direction: column;
-    gap: var(--g-md);
   }
 
   .rail-meta {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: var(--g-sm);
   }
 
   /* Cover: three duotone layers, no image assets */
@@ -59,7 +58,7 @@
     max-width: 248px;
     flex: 0 0 auto;
     aspect-ratio: 1;
-    margin: var(--g-xs) auto;
+    margin: 0 auto;
     overflow: hidden;
     background:
       radial-gradient(110% 80% at 20% 12%, hsl(var(--art-a, 172) 74% 64%), transparent 62%),
@@ -83,6 +82,7 @@
   }
 
   .now-title {
+    margin: var(--g-lg) 0 2px;
     color: var(--on-surface);
     font-size: 20px;
     font-weight: 600;
@@ -102,7 +102,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--g-sm);
-    margin-top: var(--g-xs);
+    margin-top: var(--g-md);
   }
 
   .tag {
@@ -126,6 +126,7 @@
   }
 
   .rail-status {
+    margin-top: var(--g-sm);
     color: var(--on-variant);
     font-size: 12px;
     line-height: 16px;
@@ -135,7 +136,7 @@
   .fields {
     display: grid;
     gap: var(--g-sm);
-    margin-top: var(--g-xs);
+    margin-top: var(--g-lg);
     grid-template-columns: 1fr 1fr;
   }
 
@@ -304,16 +305,21 @@
     }
 
     .rail-meta {
-      gap: var(--g-xs);
+      min-width: 0;
     }
 
     .now-title {
+      margin: 0;
       font-size: 17px;
       line-height: 24px;
     }
 
+    .now-tags {
+      margin-top: var(--g-sm);
+    }
+
     .upnext {
-      margin-top: var(--g-md);
+      margin-top: var(--g-lg);
     }
   }
 }
