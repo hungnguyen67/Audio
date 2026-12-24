@@ -55,15 +55,15 @@
     opacity: 0.5;
   }
 
+  /* The panel takes exactly the trigger width so its edges stay flush with the
+     control above it; long option labels are ellipsised (title attr for full text). */
   .select-menu {
     position: absolute;
     top: calc(100% + 6px);
+    right: 0;
     left: 0;
     z-index: 60;
     display: flex;
-    width: max-content;
-    min-width: max(100%, 124px);
-    max-width: min(280px, calc(100vw - 24px));
     max-height: 288px;
     flex-direction: column;
     gap: 2px;
@@ -75,11 +75,6 @@
     border-radius: var(--radius);
     box-shadow: var(--shadow-3);
     animation: select-menu-in 0.14s ease-out;
-  }
-
-  .select-menu.align-end {
-    right: 0;
-    left: auto;
   }
 
   .select-menu.is-up {

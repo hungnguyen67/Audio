@@ -51,7 +51,6 @@ export function Select({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
-  const [alignEnd, setAlignEnd] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const selectRef = useRef(null);
   const buttonRef = useRef(null);
@@ -78,8 +77,6 @@ export function Select({
       setOpenUp(
         window.innerHeight - bounds.bottom < estimatedHeight && bounds.top > estimatedHeight,
       );
-      // Keep the panel inside the viewport when the trigger sits near the right edge.
-      setAlignEnd(bounds.left + Math.min(bounds.width, 200) > window.innerWidth - 12);
     }
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setIsOpen(true);
@@ -211,7 +208,7 @@ export function Select({
         <div
           ref={menuRef}
           id={menuId}
-          className={`select-menu${openUp ? " is-up" : ""}${alignEnd ? " align-end" : ""}`}
+          className={`select-menu${openUp ? " is-up" : ""}`}
           role="listbox"
           aria-labelledby={buttonId}
         >
@@ -230,7 +227,9 @@ export function Select({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => commit(index)}
               >
-                <span className="select-option-label">{option.label}</span>
+                <span className="select-option-label" title={option.label}>
+                  {option.label}
+                </span>
                 {isSelected && <CheckIcon />}
               </button>
             );
