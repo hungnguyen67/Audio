@@ -32,14 +32,8 @@ export function PlayerRail() {
   const active = playing?.id === story.id ? chapter : null;
   const target = active ?? chapters[0] ?? null;
   const index = target ? chapters.findIndex((item) => item.id === target.id) : -1;
-  // The config queues the other stories, not the rest of this one
-  const upNext = stories.filter((item) => item.id !== story.id).slice(0, 3);
   const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
   const state = !current ? "Ready" : isPlaying ? "Playing" : "Paused";
-  const start = (other) => {
-    const first = (other.chapters ?? []).find((item) => item.audioCount || item.audioUrl);
-    if (first) play(other.id, first);
-  };
 
   return (
     <aside className="rail" aria-label="Player">
@@ -104,33 +98,6 @@ export function PlayerRail() {
           </select>
         </label>
       </div>
-
-      {upNext.length > 0 && (
-        <div className="upnext">
-          <p className="upnext-head">
-            Up next
-            <span>{upNext.length}</span>
-          </p>
-          {upNext.map((item) => {
-            const count = item.chapters?.length ?? 0;
-            return (
-              <button key={item.id} type="button" className="next-row" onClick={() => start(item)}>
-                <span
-                  className="next-cover"
-                  style={coverStyle(stories.findIndex((one) => one.id === item.id))}
-                  aria-hidden="true"
-                />
-                <span className="next-text">
-                  <span className="next-title">{item.title}</span>
-                  <span className="next-meta">
-                    {count} chapter{count === 1 ? "" : "s"}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </aside>
   );
 }

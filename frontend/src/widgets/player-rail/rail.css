@@ -7,6 +7,8 @@
     flex-direction: column;
     padding: var(--g-xl) var(--g-lg);
     overflow-y: auto;
+    /* Keeps the config's 277px inner width now that the queue is gone */
+    scrollbar-gutter: stable;
     background: var(--surface-low);
     border-left: 1px solid var(--outline-v);
   }
@@ -179,84 +181,6 @@
     appearance: none;
   }
 
-  .upnext {
-    margin-top: var(--g-lg);
-    padding-top: var(--g-lg);
-    border-top: 1px solid var(--outline-v);
-  }
-
-  .upnext-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--g-sm);
-    margin-bottom: var(--g-md);
-    color: var(--outline);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.14em;
-    line-height: 16px;
-    text-transform: uppercase;
-  }
-
-  .upnext-head span {
-    font-weight: 500;
-  }
-
-  .next-row {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: var(--g-md);
-    padding: var(--g-sm) 0;
-    color: inherit;
-    background: none;
-    border: 0;
-    border-radius: var(--r-sm);
-    text-align: left;
-  }
-
-  .next-title {
-    transition: color var(--dur-state) var(--ease-state);
-  }
-
-  .next-row:hover .next-title {
-    color: var(--primary);
-  }
-
-  .next-cover {
-    flex: 0 0 32px;
-    width: 32px;
-    height: 32px;
-    background: linear-gradient(150deg, var(--a, #3a3f4a), var(--b, #191b21));
-    border-radius: var(--r-sm);
-  }
-
-  .next-text {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-  }
-
-  .next-title {
-    overflow: hidden;
-    color: var(--on-surface);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .next-meta {
-    overflow: hidden;
-    color: var(--outline);
-    font-size: 11px;
-    line-height: 16px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .rail-empty {
     display: flex;
     height: 100%;
@@ -288,8 +212,7 @@
     }
 
     .rail-strip,
-    .now-tags,
-    .upnext {
+    .now-tags {
       display: none;
     }
 
