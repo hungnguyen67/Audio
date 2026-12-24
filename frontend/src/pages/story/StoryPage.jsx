@@ -24,7 +24,7 @@ export function StoryPage() {
   const [page, setPage] = useState(1);
 
   const chapters = story?.chapters ?? [];
-  const ready = useMemo(() => chapters.filter((chapter) => chapter.audioCount), [chapters]);
+  const ready = useMemo(() => chapters.filter((chapter) => chapter.audioUrl), [chapters]);
   const chosen = ready.filter((chapter) => picked.includes(chapter.id));
   const target = chosen.length ? chosen : ready;
   const allPicked = ready.length > 0 && chosen.length === ready.length;
@@ -135,7 +135,7 @@ export function StoryPage() {
                       type="checkbox"
                       className="row-check"
                       checked={isPicked}
-                      disabled={!chapter.audioCount}
+                      disabled={!chapter.audioUrl}
                       onChange={() => toggle(chapter.id)}
                       aria-label={`Select ${chapter.title}`}
                     />
@@ -144,9 +144,9 @@ export function StoryPage() {
 
                     <span className="cell-title">{chapter.title}</span>
 
-                    <span className={`cell-state${chapter.audioCount ? " is-ready" : ""}`}>
+                    <span className={`cell-state${chapter.audioUrl ? " is-ready" : ""}`}>
                       <i aria-hidden="true" />
-                      {chapter.audioCount ? "Audio ready" : "No audio yet"}
+                      {chapter.audioUrl ? "Audio ready" : "No audio yet"}
                     </span>
 
                     <span className="cell-actions">

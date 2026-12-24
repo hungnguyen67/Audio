@@ -111,7 +111,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/runtime-info", get(runtime_info))
         .route("/api/audio-jobs/:id", get(get_audio_job))
         .route("/api/playback-state/:id", get(get_playback_state).put(save_playback_state))
-        .route("/api/story-progress/:id", get(get_story_progress).put(save_story_progress))
         .route("/api/audio/:id", get(stream_audio))
         .route("/api/chapters", post(save_chapter))
         .route("/api/chapters/bulk", post(save_chapters_bulk))
@@ -243,7 +242,6 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
                 "id": chapter_id,
                 "number": row.5,
                 "title": row.6,
-                "audioCount": if row.8.is_some() { 1 } else { 0 },
                 "audioUrl": row.8.map(|audio_id| format!("/api/audio/{audio_id}?download=1")),
                 "createdAt": row.7.map(iso),
             });
@@ -590,18 +588,17 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
             EDGE_VOICE.to_string()
         }
     };
-    let progress: Option<(i64, f64)> = sqlx::query_as(
-        "SELECT chunk_index, CAST(position_seconds AS DOUBLE) FROM chapter_progress WHERE chapter_id = ?",
+    let progress: Option<(f64,)> = sqlx::query_as(
+        "SELECT CAST(position_seconds AS DOUBLE) FROM chapter_progress WHERE chapter_id = ?",
     )
     .bind(&chapter_id)
     .fetch_optional(&state.pool)
     .await?;
-    let (chunk_index, position_seconds) = progress.unwrap_or((0, 0.0));
+    let position_seconds = progress.map(|(position,)| position).unwrap_or(0.0);
     Ok(Json(json!({
         "voice": voice,
         "playbackRate": playback_rate,
         "volume": volume,
-        "chunkIndex": chunk_index,
         "positionSeconds": position_seconds,
     }))
     .into_response())
@@ -609,12 +606,25 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
 
 async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>, body: Body) -> Result<Response, ApiError> {
     let payload = read_json(body, 64 * 1024, "The request body must be UTF-8.").await?;
-    let voice = normalize_voice(payload.get("voice").and_then(Value::as_str))
-        .ok_or_else(|| ApiError::bad_request("Invalid playback settings: unsupported voice. Only Hoai My is available."))?;
-    let playback_rate = number_field(&payload, "playbackRate", 1.0).clamp(0.75, 3.0);
-    let volume = number_field(&payload, "volume", 1.0).clamp(0.0, 1.0);
-    let chunk_index = int_field(&payload, "chunkIndex", 0).max(0);
     let position_seconds = number_field(&payload, "positionSeconds", 0.0).max(0.0);
+
+    // The client only sends `settings` when they changed, so a running playback stops rewriting the
+    // single settings row on every autosave.
+    if let Some(settings) = payload.get("settings") {
+        let voice = normalize_voice(settings.get("voice").and_then(Value::as_str))
+            .ok_or_else(|| ApiError::bad_request("Invalid playback settings: unsupported voice. Only Hoai My is available."))?;
+        let playback_rate = number_field(settings, "playbackRate", 1.0).clamp(0.75, 3.0);
+        let volume = number_field(settings, "volume", 1.0).clamp(0.0, 1.0);
+        sqlx::query(
+            "INSERT INTO playback_settings (id, voice, playback_rate, volume) VALUES (1, ?, ?, ?) \
+             ON DUPLICATE KEY UPDATE voice = VALUES(voice), playback_rate = VALUES(playback_rate), volume = VALUES(volume)",
+        )
+        .bind(&voice)
+        .bind(playback_rate)
+        .bind(volume)
+        .execute(&state.pool)
+        .await?;
+    }
 
     ensure_row(
         &state.pool,
@@ -624,63 +634,14 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     )
     .await?;
     sqlx::query(
-        "INSERT INTO playback_settings (id, voice, playback_rate, volume) VALUES (1, ?, ?, ?) \
-         ON DUPLICATE KEY UPDATE voice = VALUES(voice), playback_rate = VALUES(playback_rate), volume = VALUES(volume)",
-    )
-    .bind(&voice)
-    .bind(playback_rate)
-    .bind(volume)
-    .execute(&state.pool)
-    .await?;
-    sqlx::query(
-        "INSERT INTO chapter_progress (chapter_id, chunk_index, position_seconds) VALUES (?, ?, ?) \
-         ON DUPLICATE KEY UPDATE chunk_index = VALUES(chunk_index), position_seconds = VALUES(position_seconds)",
+        "INSERT INTO chapter_progress (chapter_id, position_seconds) VALUES (?, ?) \
+         ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds)",
     )
     .bind(&chapter_id)
-    .bind(chunk_index)
     .bind(position_seconds)
     .execute(&state.pool)
     .await?;
     Ok(Json(json!({ "message": "Playback progress saved." })).into_response())
-}
-
-async fn get_story_progress(State(state): State<Arc<AppState>>, Path(story_id): Path<String>) -> Result<Response, ApiError> {
-    let progress: Option<(Option<String>, i64)> =
-        sqlx::query_as("SELECT chapter_id, chapter_number FROM story_progress WHERE story_id = ?")
-            .bind(&story_id)
-            .fetch_optional(&state.pool)
-            .await?;
-    let (chapter_id, chapter_number) = progress.unwrap_or((None, 0));
-    Ok(Json(json!({ "chapterId": chapter_id, "chapterNumber": chapter_number })).into_response())
-}
-
-async fn save_story_progress(State(state): State<Arc<AppState>>, Path(story_id): Path<String>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 64 * 1024, "The request body must be UTF-8.").await?;
-    let chapter_id = text_field(&payload, "chapterId");
-    let chapter_number = int_field(&payload, "chapterNumber", 0);
-    if chapter_id.is_empty() || chapter_number < 1 {
-        return Err(ApiError::bad_request("Invalid chapter to play."));
-    }
-    let exists: Option<(i64,)> =
-        sqlx::query_as("SELECT 1 FROM chapters WHERE id = ? AND story_id = ? AND chapter_number = ?")
-            .bind(&chapter_id)
-            .bind(&story_id)
-            .bind(chapter_number)
-            .fetch_optional(&state.pool)
-            .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("Chapter not found in this story."));
-    }
-    sqlx::query(
-        "INSERT INTO story_progress (story_id, chapter_id, chapter_number) VALUES (?, ?, ?) \
-         ON DUPLICATE KEY UPDATE chapter_id = VALUES(chapter_id), chapter_number = VALUES(chapter_number)",
-    )
-    .bind(&story_id)
-    .bind(&chapter_id)
-    .bind(chapter_number)
-    .execute(&state.pool)
-    .await?;
-    Ok(Json(json!({ "message": "Currently playing chapter saved." })).into_response())
 }
 
 // ------------------------------------------------------------------ audio ---

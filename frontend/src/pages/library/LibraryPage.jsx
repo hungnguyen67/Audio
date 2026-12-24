@@ -15,7 +15,7 @@ import { StoryMenu } from "./StoryMenu";
 import "./library.css";
 
 const chaptersOf = (story) => story.chapters.length;
-const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioCount).length;
+const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioUrl).length;
 const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
 
 const SORT_OPTIONS = [
@@ -83,7 +83,7 @@ export function LibraryPage() {
 
   const playStory = (story) => {
     setMenu(null);
-    const first = story.chapters.find((chapter) => chapter.audioCount || chapter.audioUrl);
+    const first = story.chapters.find((chapter) => chapter.audioUrl);
     if (!first) {
       toast.error("Nothing to play yet", "This story has no audio chapters.");
       return;
@@ -92,7 +92,7 @@ export function LibraryPage() {
   };
 
   const downloadStory = (story) => {
-    const ready = story.chapters.filter((chapter) => chapter.audioCount || chapter.audioUrl);
+    const ready = story.chapters.filter((chapter) => chapter.audioUrl);
     setMenu(null);
     download(ready, (error) => toast.error("Download failed", error.message));
   };

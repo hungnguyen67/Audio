@@ -10,11 +10,14 @@ const SETTINGS_DEBOUNCE_MS = 500;
  * - debounced when the voice/speed/volume changes,
  * - keepalive when leaving the page.
  * Only saves once <audio> really holds the current chapter (loadedChapterIdRef).
+ * Settings ride along only when they differ from the last save, so autosaving a position does not
+ * rewrite the settings row every 5s.
  */
 export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const lastSavedAt = useRef(0);
+  const savedSettings = useRef("");
 
   const save = useCallback(
     ({ keepalive = false } = {}) => {
@@ -22,19 +25,13 @@ export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) 
       if (!chapterId) return;
       const { voice, speed, volume } = settingsRef.current;
       lastSavedAt.current = Date.now();
-      progressApi
-        .savePlaybackState(
-          chapterId,
-          {
-            voice,
-            playbackRate: speed,
-            volume,
-            chunkIndex: 0, // the backend still accepts this field; audio is a single file now
-            positionSeconds: audio.currentTime || 0,
-          },
-          { keepalive },
-        )
-        .catch(() => {});
+      const signature = `${voice}|${speed}|${volume}`;
+      const body = { positionSeconds: audio.currentTime || 0 };
+      if (signature !== savedSettings.current) {
+        savedSettings.current = signature;
+        body.settings = { voice, playbackRate: speed, volume };
+      }
+      progressApi.savePlaybackState(chapterId, body, { keepalive }).catch(() => {});
     },
     [audio, loadedChapterIdRef],
   );

@@ -20,9 +20,4 @@ export const progressApi = {
   getPlaybackState: (chapterId) => requestJson(`/api/playback-state/${chapterId}`),
   savePlaybackState: (chapterId, body, { keepalive = false } = {}) =>
     requestJson(`/api/playback-state/${chapterId}`, jsonRequest("PUT", body, { keepalive })),
-  saveStoryProgress: (storyId, chapter) =>
-    requestJson(
-      `/api/story-progress/${storyId}`,
-      jsonRequest("PUT", { chapterId: chapter.id, chapterNumber: chapter.number }),
-    ),
 };

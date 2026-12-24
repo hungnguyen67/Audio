@@ -116,27 +116,18 @@ export function useSaveChapters(editor) {
             }
             remaining -= 1;
             completedNumbers.add(item.number);
-            editorDispatch({
-              type: "SET_PENDING",
-              pending: {
-                ...pending,
-                chapters: pending.chapters.filter(
-                  (chapter) => !completedNumbers.has(chapter.chapterNumber),
-                ),
-              },
-            });
           }
-        } else {
-          editorDispatch({
-            type: "SET_PENDING",
-            pending: {
-              ...pending,
-              chapters: pending.chapters.filter(
-                (chapter) => !completedNumbers.has(chapter.chapterNumber),
-              ),
-            },
-          });
         }
+
+        editorDispatch({
+          type: "SET_PENDING",
+          pending: {
+            ...pending,
+            chapters: pending.chapters.filter(
+              (chapter) => !completedNumbers.has(chapter.chapterNumber),
+            ),
+          },
+        });
       }
 
       await dispatch(fetchStories());

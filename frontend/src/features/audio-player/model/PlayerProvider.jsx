@@ -85,7 +85,6 @@ export function PlayerProvider({ children }) {
       audio.pause();
       loadedChapterIdRef.current = null;
       setCurrent({ storyId, chapterId: target.id });
-      progressApi.saveStoryProgress(storyId, target).catch(() => {});
       setStatus("Checking the audio...");
 
       try {
@@ -149,17 +148,10 @@ export function PlayerProvider({ children }) {
 
   const seekBy = useCallback(
     (seconds) => {
-      const progressive = audio.src.startsWith("blob:");
-      let seekStart = 0;
-      let seekEnd = Number.isFinite(audio.duration) ? audio.duration : 0;
-      if (progressive && audio.buffered.length) {
-        seekStart = audio.buffered.start(0);
-        seekEnd = audio.buffered.end(audio.buffered.length - 1);
-      } else if (!seekEnd && audio.seekable.length) {
-        seekEnd = audio.seekable.end(audio.seekable.length - 1);
-      }
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const seekEnd = duration || (audio.seekable.length ? audio.seekable.end(audio.seekable.length - 1) : 0);
       if (seekEnd <= 0) return;
-      audio.currentTime = Math.min(seekEnd, Math.max(seekStart, audio.currentTime + seconds));
+      audio.currentTime = Math.min(seekEnd, Math.max(0, audio.currentTime + seconds));
     },
     [audio],
   );

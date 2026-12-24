@@ -73,7 +73,7 @@ export function PlayerRail() {
           </div>
 
           <div className="now-tags">
-            <span className={`tag${target?.audioCount || target?.audioUrl ? " is-hi" : ""}`}>{state}</span>
+            <span className={`tag${target?.audioUrl ? " is-hi" : ""}`}>{state}</span>
             <span className="tag">
               {chapters.length} chapter{chapters.length === 1 ? "" : "s"}
             </span>
