@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { deleteStory, fetchStories, selectStories, selectStoriesStatus } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
@@ -112,7 +112,11 @@ export function LibraryPage() {
         </div>
 
         <div className="search">
-          <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+          {/* The config's own magnifier, not the icon library's */}
+          <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6" />
+            <path d="M16 16l4 4" />
+          </svg>
           <input
             ref={searchRef}
             type="search"

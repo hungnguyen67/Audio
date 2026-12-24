@@ -47,9 +47,16 @@
     border-color: var(--outline);
   }
 
-  .search svg {
-    flex: 0 0 auto;
+  .search .ico {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
     color: var(--outline);
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
   }
 
   .search input {
