@@ -14,6 +14,9 @@ export function ChapterEditorModal({ editor }) {
   if (!state.open) return null;
 
   const title = state.editing ? "Edit chapter" : state.storyId ? "Add chapter" : "New story";
+  const eyebrow = state.editing
+    ? `Chapter ${String(state.editing.number ?? 0).padStart(2, "0")}`
+    : story?.title;
   const single = story ? "" : " modal--sm";
   const editing = state.editing ? " modal--editing" : "";
   const compact = !state.editing ? " modal--compact" : "";
@@ -34,6 +37,7 @@ export function ChapterEditorModal({ editor }) {
           aria-labelledby="chapter-editor-title"
         >
           <ModalHeader
+            eyebrow={eyebrow}
             title={title}
             titleId="chapter-editor-title"
             onClose={actions.close}

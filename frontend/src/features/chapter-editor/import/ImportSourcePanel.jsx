@@ -17,10 +17,7 @@ export function ImportSourcePanel() {
   return (
     <section className="chapter-import-panel" aria-label="Import chapters">
       <div className="chapter-import-heading">
-        <div>
-          <h2>Import chapters</h2>
-          <p>Choose how you want to add content</p>
-        </div>
+        <h2>Import</h2>
         <div className="chapter-import-heading-actions">
           {imported && (
             <span className="chapter-import-count" role="status">
@@ -42,7 +39,7 @@ export function ImportSourcePanel() {
               onClick={() => setSource("file")}
               disabled={busy}
             >
-              <FileText size={15} />
+              <FileText size={14} aria-hidden="true" />
               File
             </button>
             <button
@@ -55,7 +52,7 @@ export function ImportSourcePanel() {
               onClick={() => setSource("url")}
               disabled={busy}
             >
-              <Link2 size={15} />
+              <Link2 size={14} aria-hidden="true" />
               Link
             </button>
           </div>

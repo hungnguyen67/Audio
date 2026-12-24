@@ -18,8 +18,6 @@ export function AdminStoriesPage() {
   const stories = useSelector(selectStories);
   const photos = useStoryPhotos();
   const editor = useChapterEditor();
-  const [page, setPage] = useState(1);
-  const pageSize = 5;
   const [storyToDelete, setStoryToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -60,9 +58,6 @@ export function AdminStoriesPage() {
 
         <StoriesTable
           stories={stories}
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
           onOpenStory={editor.actions.openStory}
           onDeleteStory={setStoryToDelete}
         />

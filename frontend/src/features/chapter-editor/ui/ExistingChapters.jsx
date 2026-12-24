@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../../shared/ui";
 import { slugOf } from "../../../shared/lib/slug";
 import { useEditorContext } from "../model/EditorContext";
@@ -68,16 +69,21 @@ export function ExistingChapters() {
   return (
     <div className="existing-chapters-panel">
       <div className="existing-chapters-head">
-        <span>Existing chapters</span>
+        <span className="existing-chapters-title">
+          Existing chapters
+          <span className="existing-chapters-count">{chapters.length}</span>
+        </span>
         <button
           type="button"
           className="existing-chapters-delete"
           onClick={() => setConfirmOpen(true)}
           disabled={deleting || !state.checkedIds.length}
+          title="Delete the selected chapters"
         >
+          <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
           {deleting
-            ? "Deleting..."
-            : `Delete selected (${state.checkedIds.length})`}
+            ? "Deleting…"
+            : `Delete${state.checkedIds.length ? ` (${state.checkedIds.length})` : ""}`}
         </button>
       </div>
       <div className="chapter-list-scroll">

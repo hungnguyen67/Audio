@@ -1,107 +1,77 @@
 @layer components {
-  .section-card:has(.pagination-bar) {
-    overflow: visible;
-  }
-
   .pagination-bar {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: var(--gap-5);
-    min-height: 64px;
-    padding: var(--gap-3) var(--gap-5);
-    color: var(--text-muted);
-    border-top: 1px solid var(--border);
-    font-size: var(--fs-3);
-  }
-
-  .pagination-bar.summary-left {
     justify-content: space-between;
+    gap: var(--g-md);
+    margin-top: var(--g-md);
+    padding: 2px 0 0;
+    color: var(--outline);
+    font-size: 12px;
   }
 
   .page-summary {
-    margin-right: var(--gap-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
     white-space: nowrap;
-  }
-
-  .pagination-bar.summary-left .page-summary {
-    margin: 0;
   }
 
   .page-navigation {
     display: flex;
     align-items: center;
-    gap: var(--gap-1);
+    gap: 2px;
   }
 
-  .pagination-bar.summary-left .page-navigation {
-    gap: var(--gap-1);
-  }
-
-  .page-navigation button,
-  .page-current {
+  .page-navigation button {
     display: inline-flex;
+    width: 28px;
+    height: 28px;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    color: var(--text-muted);
-    background: transparent;
+    color: var(--on-variant);
+    background: none;
     border: 0;
-    border-radius: 50%;
-    font: inherit;
-    font-size: var(--fs-3);
+    border-radius: var(--r-full);
+    font-family: inherit;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
-    cursor: pointer;
     transition:
-      background 0.14s ease,
-      color 0.14s ease;
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
   }
 
   .page-navigation button:hover:not(:disabled):not(.page-current) {
-    color: var(--text);
-    background: var(--surface-2);
+    color: var(--on-surface);
+    background: var(--surface-high);
   }
 
   .page-navigation button:disabled {
-    color: var(--text-dim);
+    color: var(--outline);
+    opacity: 0.35;
     cursor: not-allowed;
-    opacity: 0.6;
   }
 
-  .page-navigation button.page-current,
-  .pagination-bar.summary-left .page-current {
+  .page-navigation button.page-current {
     color: var(--on-danger);
     background: var(--danger-fill);
     font-weight: 600;
   }
 
-  .page-ellipsis {
-    width: 22px;
-    color: var(--text-dim);
-    text-align: center;
-  }
-
   .page-navigation button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 1px solid var(--primary);
     outline-offset: 2px;
   }
 
-  .admin-stories-page .pagination-bar.summary-left,
-  .story-wrap > .section-card .pagination-bar.summary-left {
-    margin-top: auto;
+  .page-ellipsis {
+    width: 20px;
+    color: var(--outline);
+    text-align: center;
   }
 
   @media (max-width: 520px) {
     .pagination-bar {
-      align-items: center;
       flex-wrap: wrap;
-      justify-content: space-between;
-      padding: var(--gap-3) var(--gap-4);
-    }
-
-    .page-navigation {
-      gap: 1px;
     }
   }
 }

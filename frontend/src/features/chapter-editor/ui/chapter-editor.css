@@ -1,4 +1,121 @@
 @layer components {
+  /* Chapter editor: a form column with a chapter sidebar on the right */
+  .chapter-editor-modal {
+    height: min(680px, 92vh);
+  }
+
+  .chapter-editor-modal .form-panel-header {
+    padding: var(--g-lg) var(--g-xl);
+  }
+
+  .chapter-editor-modal .form-footer {
+    padding: var(--g-md) var(--g-xl);
+    gap: var(--g-md);
+  }
+
+  /* Stretch the fields so the textarea absorbs the leftover height */
+  .chapter-editor-modal .chapter-editor-modal__grid {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: stretch;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .chapter-editor-modal .chapter-editor-modal__grid.modal-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chapter-editor-modal__fields {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    padding: var(--g-lg) var(--g-xl);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .chapter-details {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: var(--g-lg);
+  }
+
+  /* The same mono section label the import block uses */
+  .editor-label {
+    margin: 0 0 var(--g-md);
+    padding-bottom: var(--g-sm);
+    color: var(--outline);
+    border-bottom: 1px solid var(--outline-v);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 16px;
+    text-transform: uppercase;
+  }
+
+  .chapter-editor-modal .form-label {
+    margin-bottom: 6px;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .chapter-editor-modal .form-group {
+    margin-bottom: var(--g-md);
+  }
+
+  .chapter-editor-modal .form-input {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    background: var(--surface-low);
+    border-color: var(--outline-v);
+    border-radius: var(--r-sm);
+    font-size: 13px;
+  }
+
+  .chapter-editor-modal .form-input:focus,
+  .chapter-editor-modal .form-textarea:focus {
+    border-color: rgb(255 180 171 / 0.5);
+    box-shadow: 0 0 0 2px rgb(255 180 171 / 0.1);
+  }
+
+  .chapter-editor-modal__content-group {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .chapter-editor-modal .chapter-editor-modal__content {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 150px;
+    max-height: none;
+    padding: 12px 13px;
+    background: var(--surface-low);
+    border-color: var(--outline-v);
+    border-radius: var(--r-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 23px;
+    resize: none;
+  }
+
+  /* Sidebar: chapters already saved to the story */
   .existing-chapters-panel,
   .existing-chapters-panel * {
     user-select: none;
@@ -6,141 +123,104 @@
     -webkit-user-drag: none;
   }
 
-  .chapter-editor-modal {
-    /* Shared height for the two column heads so their content starts level. */
-    --editor-head-h: 38px;
-    height: 680px;
-  }
-
-  /* Compact (new story / add chapter) dialog: fill the viewport instead of a
-     fixed 680px, and let the textarea absorb the leftover height so the fields
-     never push past the footer or get clipped. */
-  .chapter-editor-modal.modal--compact {
-    height: min(680px, 92vh);
-  }
-
-  .chapter-editor-modal.modal--compact .chapter-editor-modal__content-group {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .chapter-editor-modal.modal--compact .chapter-editor-modal__content {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 140px;
-    max-height: none;
-  }
-
-  .chapter-editor-modal__grid {
-    overflow-y: hidden;
-  }
-
-  .chapter-editor-modal__fields {
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-    min-width: 0;
-    min-height: 0;
-    padding-bottom: 2px;
-    overflow-y: auto;
-  }
-
-  .chapter-editor-modal__content-group {
-    flex: 0 0 auto;
-  }
-
-  .chapter-editor-modal__content {
-    display: block;
-    flex: none;
-    width: 100%;
-    height: 260px;
-    min-height: 260px;
-    max-height: 260px;
-    resize: none;
-  }
-
-  .chapter-editor-modal .chapter-editor-modal__content {
-    border-radius: 0;
-  }
-
-  /* Right-hand column: chapters already saved */
   .existing-chapters-panel {
     display: flex;
-    flex-direction: column;
-    height: 100%;
     min-height: 0;
-    padding-left: 16px;
-    border-left: 1px solid var(--border);
+    flex-direction: column;
+    padding: var(--g-lg) var(--g-lg) var(--g-md) var(--g-xl);
+    background: var(--surface-low);
+    border-left: 1px solid var(--outline-v);
   }
 
   .existing-chapters-head {
     display: flex;
-    min-height: var(--editor-head-h);
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: var(--gap-3);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    gap: var(--g-sm);
+    padding-bottom: var(--g-sm);
+    border-bottom: 1px solid var(--outline-v);
+  }
+
+  .existing-chapters-title {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 16px;
     text-transform: uppercase;
-    color: var(--text-muted);
+  }
+
+  .existing-chapters-count {
+    display: inline-flex;
+    height: 16px;
+    align-items: center;
+    padding: 0 5px;
+    color: var(--on-variant);
+    background: var(--surface-high);
+    border-radius: var(--r-full);
+    font-size: 10px;
+    letter-spacing: 0;
   }
 
   .existing-chapters-delete {
-    flex-shrink: 0;
-    height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--border-2);
-    border-radius: var(--radius-btn);
-    background: var(--surface-2);
-    color: var(--text-2);
-    font: 500 11px / 1 inherit;
+    display: inline-flex;
+    height: 24px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    padding: 0 8px;
+    color: var(--outline);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
     cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    transition:
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
   }
 
   .existing-chapters-delete:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-3);
-    border-color: var(--text-dim);
+    color: var(--danger);
+    background: var(--surface-high);
   }
 
   .existing-chapters-delete:disabled {
-    color: var(--text-dim);
-    background: var(--surface);
-    border-color: var(--border);
+    opacity: 0.4;
     cursor: not-allowed;
   }
 
   .chapter-list-scroll {
     flex: 1 1 auto;
     min-height: 0;
+    margin: var(--g-sm) calc(var(--g-sm) * -1) 0 0;
+    padding-right: var(--g-sm);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-    color: var(--text-2);
-    background: var(--control-bg);
-    border: 1px solid var(--border);
-    border-radius: 0;
   }
 
   .chapter-row {
     position: relative;
     display: grid;
-    grid-template-columns: 14px 24px minmax(0, 1fr);
+    grid-template-columns: 14px 26px minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
-    min-height: 36px;
-    padding: 6px 10px;
-    font-size: 12px;
-    color: var(--text-2);
-    border-bottom: 1px solid var(--border);
+    min-height: 34px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--outline-v);
+    color: var(--on-variant);
+    font-size: 13px;
     cursor: pointer;
-    transition: background-color 0.15s;
+    transition: background-color var(--dur-state) var(--ease-state);
   }
 
   .chapter-row:last-child {
@@ -148,7 +228,7 @@
   }
 
   .chapter-row:hover {
-    background: var(--surface-2);
+    background: var(--surface-c);
   }
 
   /* The label is the first grid column, so the checkbox sits in the row grid. */
@@ -174,7 +254,7 @@
 
   .chapter-row__check:disabled {
     cursor: not-allowed;
-    opacity: 0.55;
+    opacity: 0.5;
   }
 
   .chapter-row__num,
@@ -184,12 +264,11 @@
   }
 
   .chapter-row__num {
-    width: 24px;
-    flex-shrink: 0;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
     pointer-events: none;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
   }
 
   .chapter-row__title {
@@ -199,8 +278,8 @@
     padding: 0;
     justify-self: start;
     overflow: hidden;
+    color: var(--on-variant);
     font: inherit;
-    color: var(--text-2);
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -209,33 +288,31 @@
     cursor: pointer;
   }
 
-  .chapter-row__title:hover,
-  .chapter-row__title.is-editing {
-    color: var(--text);
+  .chapter-row__title:hover {
+    color: var(--on-surface);
   }
 
   .chapter-row__title.is-editing {
-    font-weight: 700;
+    color: var(--primary);
+    font-weight: 600;
   }
 
   @media (max-width: 860px) {
-    .chapter-editor-modal,
-    .chapter-editor-modal.modal--compact {
+    .chapter-editor-modal {
       height: auto;
     }
 
-    .chapter-editor-modal__grid {
+    .chapter-editor-modal .chapter-editor-modal__grid {
+      grid-template-columns: minmax(0, 1fr);
       overflow-y: auto;
     }
 
-    /* One scrollbar for the whole dialog, not one per column. */
     .chapter-editor-modal__fields {
       min-height: auto;
       overflow-y: visible;
     }
 
-    .chapter-editor-modal__content,
-    .chapter-editor-modal.modal--compact .chapter-editor-modal__content {
+    .chapter-editor-modal .chapter-editor-modal__content {
       flex: 0 0 auto;
       height: 200px;
       min-height: 200px;
@@ -243,10 +320,16 @@
     }
 
     .existing-chapters-panel {
-      height: auto;
-      padding: var(--gap-4) 0 0;
-      border-top: 1px solid var(--border);
+      padding: var(--g-md) var(--g-xl) var(--g-lg);
+      background: transparent;
+      border-top: 1px solid var(--outline-v);
       border-left: 0;
+    }
+
+    .chapter-list-scroll {
+      max-height: 240px;
+      margin-right: 0;
+      padding-right: 0;
     }
   }
 }

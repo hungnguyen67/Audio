@@ -1,70 +1,42 @@
 @layer components {
-  .admin-import-controls {
-    display: grid;
-    grid-template-columns: minmax(100px, 1fr) 88px 88px auto;
-    align-items: end;
-    gap: var(--gap-2);
-  }
-
-  .admin-import-controls > .form-group {
-    margin-bottom: 0;
-  }
-
-  .admin-import-controls > .form-group .form-label {
-    white-space: nowrap;
-  }
-
-  .admin-import-url {
-    min-width: 0;
-  }
-
-  .admin-import-controls > .admin-import-url > .form-input,
-  .admin-import-controls > .form-group > .form-input,
-  .admin-import-controls > .btn {
-    min-height: 36px;
-    height: 36px;
-  }
-
+  /* Import block: mono section label, segmented File/Link control, dashed drop zone */
   .chapter-import-panel {
-    margin-bottom: var(--gap-5);
-    padding: 0;
-    background: transparent;
-    border-radius: var(--radius);
+    margin-bottom: var(--g-lg);
   }
 
   .chapter-import-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--gap-3);
-    margin-bottom: var(--gap-3);
+    gap: var(--g-md);
+    margin-bottom: var(--g-md);
+    padding-bottom: var(--g-sm);
+    border-bottom: 1px solid var(--outline-v);
   }
 
   .chapter-import-heading h2 {
     margin: 0;
-    color: var(--text);
-    font-size: var(--fs-4);
-    font-weight: 600;
-  }
-
-  .chapter-import-heading p {
-    margin: 3px 0 0;
-    color: var(--text-muted);
-    font-size: var(--fs-2);
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 16px;
+    text-transform: uppercase;
   }
 
   .chapter-import-heading-actions {
     display: flex;
     min-width: 0;
     align-items: center;
-    justify-content: flex-end;
-    gap: var(--gap-2);
+    gap: var(--g-sm);
   }
 
   .chapter-import-count {
     color: var(--success);
-    font-size: var(--fs-2);
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.02em;
     white-space: nowrap;
   }
 
@@ -72,206 +44,159 @@
     display: flex;
     flex: 0 0 auto;
     gap: 2px;
-    padding: 3px;
-    background: var(--surface-2);
-    border-radius: var(--radius-btn);
+    padding: 2px;
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-sm);
   }
 
   .chapter-import-tab {
     display: inline-flex;
-    min-height: 28px;
+    height: 24px;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    padding: 0 10px;
-    color: var(--text-muted);
-    background: transparent;
+    padding: 0 9px;
+    color: var(--outline);
+    background: none;
     border: 0;
-    border-radius: var(--radius-btn);
-    font: inherit;
-    font-size: var(--fs-2);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 500;
+    line-height: 1;
     cursor: pointer;
     transition:
-      color 0.14s ease,
-      background 0.14s ease;
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
   }
 
   .chapter-import-tab:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-3);
+    color: var(--on-surface);
   }
 
   .chapter-import-tab.is-active {
-    color: var(--text);
-    background: var(--surface-3);
-    font-weight: 600;
+    color: var(--on-surface);
+    background: var(--surface-high);
   }
 
   .chapter-import-tab:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 1px solid var(--primary);
     outline-offset: 1px;
   }
 
   .chapter-import-tab:disabled {
     cursor: wait;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
+  /* Drop zone */
   .chapter-import-file-button {
     display: flex;
     width: 100%;
     align-items: center;
-    gap: var(--gap-3);
-    margin-top: 0;
-    padding: var(--gap-4);
-    color: var(--text-2);
-    background: var(--surface-2);
-    border: 1px dashed var(--border-2);
-    border-radius: var(--radius-btn);
+    gap: var(--g-md);
+    padding: 13px 14px;
+    color: var(--on-variant);
+    background: var(--surface-low);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-md);
     font: inherit;
     text-align: left;
     cursor: pointer;
     transition:
-      background 0.14s ease,
-      border-color 0.14s ease,
-      color 0.14s ease;
-  }
-
-  .chapter-import-content .chapter-import-file-button {
-    min-height: 68px;
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state);
   }
 
   .chapter-import-file-button:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-3);
-    border-color: var(--accent);
+    color: var(--on-surface);
+    background: var(--surface-c);
+    border-color: rgb(255 180 171 / 0.45);
   }
 
   .chapter-import-file-button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 1px solid var(--primary);
     outline-offset: 2px;
   }
 
   .chapter-import-file-button:disabled {
     cursor: wait;
-    opacity: 0.65;
+    opacity: 0.6;
   }
 
   .chapter-import-file-icon {
     display: grid;
-    flex: 0 0 40px;
+    flex: 0 0 34px;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    color: var(--accent);
-    background: var(--accent-soft);
-    border-radius: var(--radius);
+    width: 34px;
+    height: 34px;
+    color: var(--primary);
+    background: rgb(255 180 171 / 0.09);
+    border-radius: var(--r-sm);
   }
 
   .chapter-import-file-copy {
     display: grid;
-    gap: 4px;
     min-width: 0;
+    gap: 3px;
   }
 
   .chapter-import-file-copy strong {
-    color: var(--text);
-    font-size: var(--fs-4);
+    color: var(--on-surface);
+    font-size: 13px;
     font-weight: 600;
+    line-height: 18px;
   }
 
   .chapter-import-file-copy small {
-    color: var(--text-muted);
-    font-size: var(--fs-2);
-    line-height: 1.5;
+    overflow: hidden;
+    color: var(--outline);
+    font-size: 11px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .chapter-import-content .admin-import-controls {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--gap-2);
+  /* Link tab: one field, one action */
+  .admin-import-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--g-sm);
   }
 
-  .chapter-import-content .admin-import-url .form-label,
-  .chapter-import-content .admin-import-controls > .form-group .form-label {
-    margin-bottom: 5px;
+  .admin-import-url {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
-  .chapter-import-content .admin-import-controls > .form-group {
-    min-width: 72px;
-  }
-
-  .chapter-import-content .admin-import-controls > .btn {
-    padding: 0 var(--gap-3);
-    font-size: var(--fs-3);
-  }
-
-  /* Compact variant inside the shared-chrome editor */
-  .modal--compact .chapter-import-panel {
-    margin-bottom: var(--gap-4);
-  }
-
-  .modal--compact .chapter-import-heading {
-    min-height: var(--editor-head-h);
-    margin-bottom: var(--gap-3);
-  }
-
-  .modal--compact .chapter-import-heading h2 {
-    font-size: var(--fs-3);
-  }
-
-  .modal--compact .chapter-import-heading p {
-    font-size: var(--fs-2);
-  }
-
-  .modal--compact .chapter-import-content .chapter-import-file-button {
-    min-height: 58px;
-    padding: var(--gap-3);
-  }
-
-  .modal--compact .chapter-import-file-icon {
-    flex-basis: 34px;
-    width: 34px;
+  .admin-import-controls .form-input {
     height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    background: var(--surface-low);
+    border-color: var(--outline-v);
+    border-radius: var(--r-sm);
+    font-size: 13px;
   }
 
-  .modal--compact .chapter-import-file-copy strong {
-    font-size: var(--fs-3);
-  }
-
-  .modal--compact .chapter-import-file-copy small {
-    font-size: var(--fs-2);
+  .admin-import-controls .btn {
+    height: 34px;
+    flex: 0 0 auto;
+    font-size: 12px;
   }
 
   @media (max-width: 640px) {
     .chapter-import-heading {
       align-items: flex-start;
       flex-direction: column;
-      gap: var(--gap-2);
-    }
-
-    .chapter-import-heading-actions,
-    .chapter-import-tabs {
-      width: 100%;
+      gap: var(--g-sm);
     }
 
     .chapter-import-heading-actions {
+      width: 100%;
       justify-content: space-between;
-    }
-
-    .chapter-import-tab {
-      flex: 1 1 0;
-    }
-  }
-
-  @media (max-width: 520px) {
-    .admin-import-controls {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .admin-import-url,
-    .admin-import-controls > .btn {
-      grid-column: 1 / -1;
     }
   }
 }

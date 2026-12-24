@@ -9,35 +9,32 @@ export function ChapterFields() {
   });
 
   return (
-    <>
+    <div className="chapter-details">
+      <p className="editor-label">Details</p>
+
       <div className="form-group">
-        <label
-          className="form-label form-label--subdued"
-          htmlFor="chapter-story-title"
-        >
+        <label className="form-label" htmlFor="chapter-story-title">
           Story title
         </label>
         <input
           id="chapter-story-title"
-          className="form-input form-input--subdued"
+          className="form-input"
           placeholder="Type or edit the story title..."
           {...bind("story")}
         />
       </div>
+
       <div className="form-group chapter-editor-modal__content-group">
-        <label
-          className="form-label form-label--subdued"
-          htmlFor="chapter-content"
-        >
+        <label className="form-label" htmlFor="chapter-content">
           Chapter content
         </label>
         <textarea
           id="chapter-content"
-          className="form-textarea form-textarea--subdued chapter-editor-modal__content"
+          className="form-textarea chapter-editor-modal__content"
           placeholder="Paste the chapter content here..."
           {...bind("content")}
         />
       </div>
-    </>
+    </div>
   );
 }

@@ -7,8 +7,49 @@
     text-transform: lowercase;
   }
 
-  .crumb-slug + h1 {
+  /* Story head: slug, title, two counted pills, actions on the right */
+  .story-head {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--g-lg);
+    padding-bottom: var(--g-xl);
+  }
+
+  .story-head-text {
+    min-width: 0;
+    flex: 1 1 280px;
+  }
+
+  .story-head-text h1 {
     margin-top: 2px;
+    color: var(--on-surface);
+    font-family: var(--font-head);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.4px;
+    line-height: 36px;
+  }
+
+  .story-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--g-sm);
+    margin-top: var(--g-md);
+  }
+
+  .meta-pill {
+    display: inline-flex;
+    height: 24px;
+    align-items: center;
+    padding: 0 10px;
+    color: var(--on-variant);
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-full);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.01em;
   }
 
   .head-actions {
@@ -18,33 +59,37 @@
     gap: var(--g-sm);
   }
 
-  /* Chapter table: one raised panel, hairline rows */
-  .chapter-panel {
-    background: var(--surface-low);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-lg);
-    overflow: hidden;
-  }
-
-  .chapter-head {
+  /* Chapter shelf: labelled hairline, then a table of hairline-separated rows */
+  .shelf-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--g-md);
-    padding: var(--g-md) var(--g-lg);
+    padding-bottom: var(--g-md);
     border-bottom: 1px solid var(--outline-v);
   }
 
-  .chapter-head h2 {
-    color: var(--on-surface);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
+  .shelf-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--g-md);
+    min-width: 0;
   }
 
-  .chapter-head p {
+  .shelf-title h2 {
+    color: var(--on-surface);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 16px;
+    text-transform: uppercase;
+  }
+
+  .shelf-count {
     color: var(--outline);
-    font-size: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
     line-height: 16px;
   }
 
@@ -68,153 +113,170 @@
   .check input:disabled,
   .row-check:disabled {
     cursor: not-allowed;
-    opacity: 0.4;
+    opacity: 0.32;
   }
 
-  .chapter-rows {
+  .chapters-table {
     display: flex;
     flex-direction: column;
-    list-style: none;
   }
 
-  .chapter-row {
-    display: flex;
+  .chapters-head,
+  .chapters-row {
+    display: grid;
+    grid-template-columns: 26px 34px minmax(0, 1fr) 132px 128px;
     align-items: center;
     gap: var(--g-md);
-    padding: var(--g-sm) var(--g-lg);
+  }
+
+  .chapters-head {
+    padding: 10px 12px 8px;
+    color: var(--outline);
+    border-bottom: 1px solid var(--outline-v);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    line-height: 14px;
+    text-transform: uppercase;
+  }
+
+  .chapters-row {
+    position: relative;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--outline-v);
     transition: background-color var(--dur-state) var(--ease-state);
   }
 
-  .chapter-row:last-child {
-    border-bottom: 0;
+  .chapters-row:hover {
+    background: var(--surface-low);
   }
 
-  .chapter-row:hover {
+  .chapters-row.is-picked {
+    background: rgb(255 180 171 / 0.045);
+  }
+
+  .chapters-row.is-live {
     background: var(--surface-c);
   }
 
-  .chapter-row.is-live {
-    background: rgb(255 180 171 / 0.06);
+  /* The live chapter carries a coral spine on its leading edge */
+  .chapters-row.is-live::before {
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    left: 0;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--primary);
+    content: "";
   }
 
-  .chapter-row .row-check {
-    flex: 0 0 15px;
-  }
-
-  .chapter-no {
-    flex: 0 0 26px;
+  .cell-no {
     color: var(--outline);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 16px;
   }
 
-  .chapter-row.is-live .chapter-no {
+  .chapters-row.is-live .cell-no {
     color: var(--primary);
   }
 
-  .chapter-text {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .chapter-title {
+  .cell-title {
     overflow: hidden;
     color: var(--on-surface);
     font-size: 14px;
+    font-weight: 500;
     line-height: 20px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .chapter-meta {
+  .cell-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     color: var(--outline);
     font-size: 11px;
     line-height: 14px;
+    white-space: nowrap;
   }
 
-  .chapter-peek {
-    flex: 0 0 auto;
-    height: var(--control-h);
-    padding: 0 var(--g-md);
-    color: var(--outline);
-    background: none;
-    border: 1px solid transparent;
-    border-radius: var(--r-sm);
-    font-family: inherit;
-    font-size: 12px;
-    transition:
-      color var(--dur-state) var(--ease-state),
-      background var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state);
+  .cell-state i {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    border-radius: var(--r-full);
+    background: var(--line-strong);
   }
 
-  .chapter-peek:hover {
-    color: var(--on-surface);
-    background: var(--surface-c);
-    border-color: var(--outline-v);
+  .cell-state.is-ready {
+    color: var(--on-variant);
   }
 
-  .chapter-play {
-    flex: 0 0 auto;
-    height: var(--control-h);
-    padding: 0 var(--g-md);
+  .cell-state.is-ready i {
+    background: var(--success);
+  }
+
+  .cell-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--g-xs);
+  }
+
+  .act-play {
+    height: 26px;
+    min-width: 56px;
+    padding: 0 12px;
     color: var(--on-variant);
     background: var(--surface-c);
     border: 1px solid var(--outline-v);
     border-radius: var(--r-sm);
     font-family: inherit;
     font-size: 12px;
+    line-height: 24px;
     transition:
       color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state),
       border-color var(--dur-state) var(--ease-state);
   }
 
-  .chapter-play:hover {
+  .act-play:hover {
     color: var(--on-surface);
+    background: var(--surface-high);
     border-color: var(--line-strong);
   }
 
-  .chapter-row.is-live .chapter-play {
+  .chapters-row.is-live .act-play {
     color: var(--on-danger);
     background: var(--danger-fill);
-    border-color: rgb(255 180 171 / 0.22);
+    border-color: rgb(255 180 171 / 0.24);
   }
 
-  .chapter-empty {
-    padding: var(--g-xl) var(--g-lg);
+  .chapters-row.is-live .act-play:hover {
+    background: var(--danger-fill-hover);
+  }
+
+  .shelf-empty {
+    padding: var(--g-2xl) 0;
     color: var(--outline);
     font-size: 13px;
   }
 
-  .story-delete {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: var(--g-lg);
-    padding: 0;
-    color: var(--outline);
-    background: none;
-    border: 0;
-    font-family: inherit;
-    font-size: 12px;
-    transition: color var(--dur-state) var(--ease-state);
-  }
-
-  .story-delete:hover {
-    color: var(--danger);
-  }
-
-  @media (max-width: 640px) {
-    .head-actions {
-      flex-wrap: wrap;
+  @media (max-width: 720px) {
+    .chapters-head,
+    .chapters-row {
+      grid-template-columns: 24px 30px minmax(0, 1fr) auto;
     }
 
-    .chapter-row {
-      padding: var(--g-sm) var(--g-md);
+    .chapters-head span:nth-child(4),
+    .cell-state {
+      display: none;
+    }
+
+    .head-actions {
+      flex-wrap: wrap;
     }
   }
 }
