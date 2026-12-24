@@ -12,7 +12,9 @@
 
   .story-wrap {
     display: grid;
-    grid-template-columns: minmax(320px, 340px) minmax(0, 1fr);
+    /* Wide enough for the whole transport row: both selects keep their full
+       labels and the ±10s pair stays on the same line. */
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
     gap: var(--gap-6);
     align-items: start;
   }
