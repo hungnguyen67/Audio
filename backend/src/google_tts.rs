@@ -233,25 +233,22 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
 pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     let mut units: Vec<(String, bool)> = Vec::new();
     for block in text.split('\n') {
-        let mut first_in_block = true;
+        let mut parts = Vec::new();
         for sentence in split_at_sentence_ends(block) {
             if sentence.chars().count() <= max_chars {
-                units.push((sentence, first_in_block));
-                first_in_block = false;
-                continue;
-            }
-            for clause in split_at_clause_marks(&sentence) {
-                if clause.chars().count() <= max_chars {
-                    units.push((clause, first_in_block));
-                    first_in_block = false;
-                } else {
-                    for part in split_at_whitespace(&clause, max_chars) {
-                        units.push((part, first_in_block));
-                        first_in_block = false;
+                parts.push(sentence);
+            } else {
+                for clause in split_at_clause_marks(&sentence) {
+                    if clause.chars().count() <= max_chars {
+                        parts.push(clause);
+                    } else {
+                        parts.extend(split_at_whitespace(&clause, max_chars));
                     }
                 }
             }
         }
+        // Only the first unit of a paragraph is `hard`; the rest may merge into it.
+        units.extend(parts.into_iter().enumerate().map(|(index, part)| (part, index == 0)));
     }
     merge_units(units, max_chars)
 }
@@ -263,17 +260,22 @@ pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
 fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<String> {
     let mut pieces: Vec<String> = Vec::new();
     let mut current = String::new();
+    let mut size = 0;
     for (unit, hard) in units {
         if unit.is_empty() {
             continue;
         }
+        let width = unit.chars().count();
         if current.is_empty() {
+            size = width;
             current = unit;
-        } else if !hard && current.chars().count() + 1 + unit.chars().count() <= max_chars {
+        } else if !hard && size + 1 + width <= max_chars {
             current.push(' ');
             current.push_str(&unit);
+            size += 1 + width;
         } else {
             pieces.push(std::mem::take(&mut current));
+            size = width;
             current = unit;
         }
     }
@@ -291,21 +293,15 @@ fn push_trimmed(units: &mut Vec<String>, current: &mut String) {
     current.clear();
 }
 
-/// Splits after every sentence terminator while keeping `...`, `?!` and `3.5` whole.
-fn split_at_sentence_ends(block: &str) -> Vec<String> {
-    let normalized = block.split_whitespace().collect::<Vec<_>>().join(" ");
+/// Collects the units that end right after a boundary character, judging each
+/// character together with its neighbour.
+fn split_after(text: &str, is_boundary: impl Fn(char, Option<char>) -> bool) -> Vec<String> {
     let mut units = Vec::new();
     let mut current = String::new();
-    let mut characters = normalized.chars().peekable();
+    let mut characters = text.chars().peekable();
     while let Some(character) = characters.next() {
         current.push(character);
-        let next = characters.peek().copied();
-        let boundary = match character {
-            '.' => !matches!(next, Some('.' | '!' | '?' | '…')) && !next.is_some_and(|value| value.is_ascii_digit()),
-            '!' | '?' | '…' => !matches!(next, Some('.' | '!' | '?' | '…')),
-            _ => false,
-        };
-        if boundary {
+        if is_boundary(character, characters.peek().copied()) {
             push_trimmed(&mut units, &mut current);
         }
     }
@@ -313,47 +309,52 @@ fn split_at_sentence_ends(block: &str) -> Vec<String> {
     units
 }
 
+/// Splits after every sentence terminator while keeping `...`, `?!` and `3.5` whole.
+fn split_at_sentence_ends(block: &str) -> Vec<String> {
+    let normalized = block.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cluster = |next: Option<char>| matches!(next, Some('.' | '!' | '?' | '…'));
+    split_after(&normalized, |character, next| match character {
+        '.' => !cluster(next) && !next.is_some_and(|value| value.is_ascii_digit()),
+        '!' | '?' | '…' => !cluster(next),
+        _ => false,
+    })
+}
+
 /// Splits after clause punctuation, skipping cases such as `12:30`.
 fn split_at_clause_marks(sentence: &str) -> Vec<String> {
-    let mut units = Vec::new();
-    let mut current = String::new();
-    let mut characters = sentence.chars().peekable();
-    while let Some(character) = characters.next() {
-        current.push(character);
-        let boundary = match character {
-            ',' | ';' | ':' => !characters.peek().is_some_and(|value| value.is_ascii_digit()),
-            _ => false,
-        };
-        if boundary {
-            push_trimmed(&mut units, &mut current);
-        }
-    }
-    push_trimmed(&mut units, &mut current);
-    units
+    split_after(sentence, |character, next| {
+        matches!(character, ',' | ';' | ':') && !next.is_some_and(|value| value.is_ascii_digit())
+    })
 }
 
 /// Splits at the nearest space; only a single word longer than the limit is cut by character.
 fn split_at_whitespace(clause: &str, max_chars: usize) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut current = String::new();
+    let mut size = 0;
     for word in clause.split_whitespace() {
-        let extra = word.chars().count() + usize::from(!current.is_empty());
-        if !current.is_empty() && current.chars().count() + extra > max_chars {
-            pieces.push(std::mem::take(&mut current));
-        }
-        if word.chars().count() > max_chars {
+        let width = word.chars().count();
+        if width > max_chars {
             if !current.is_empty() {
                 pieces.push(std::mem::take(&mut current));
+                size = 0;
             }
-            for chunk in word.chars().collect::<Vec<_>>().chunks(max_chars) {
-                pieces.push(chunk.iter().collect());
+            let mut rest = word.chars();
+            while let Some(first) = rest.next() {
+                pieces.push(std::iter::once(first).chain(rest.by_ref().take(max_chars - 1)).collect());
             }
             continue;
         }
+        if !current.is_empty() && size + 1 + width > max_chars {
+            pieces.push(std::mem::take(&mut current));
+            size = 0;
+        }
         if !current.is_empty() {
             current.push(' ');
+            size += 1;
         }
         current.push_str(word);
+        size += width;
     }
     if !current.is_empty() {
         pieces.push(current);

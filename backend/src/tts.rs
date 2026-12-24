@@ -515,17 +515,19 @@ fn escape_xml(text: &str) -> String {
 /// Expands a short voice name (`vi-VN-HoaiMyNeural`) into the full service name the
 /// endpoint expects; it silently returns no audio for the short form.
 fn speech_voice_name(voice: &str) -> String {
-    let pattern = regex::Regex::new(r"^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$").expect("voice pattern");
-    let Some(captures) = pattern.captures(voice) else {
+    let mut parts = voice.splitn(3, '-');
+    let (Some(language), Some(region), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
         return voice.to_string();
     };
-    let language = &captures[1];
-    let mut region = captures[2].to_string();
-    let mut name = captures[3].to_string();
-    if let Some(dash) = name.find('-') {
-        region = format!("{region}-{}", &name[..dash]);
-        name = name[dash + 1..].to_string();
+    if name.len() <= "Neural".len() || !name.ends_with("Neural") {
+        return voice.to_string();
     }
+    // A dash inside the name carries a refinement that the long form puts in the
+    // region, so `en-US-Foo-BarNeural` expands to `(en-US-Foo, BarNeural)`.
+    let (region, name) = match name.split_once('-') {
+        Some((suffix, rest)) => (format!("{region}-{suffix}"), rest),
+        _ => (region.to_string(), name),
+    };
     format!("Microsoft Server Speech Text to Speech Voice ({language}-{region}, {name})")
 }
 

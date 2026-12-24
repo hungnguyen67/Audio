@@ -1,9 +1,6 @@
-@layer theme, base, components, utilities;
-
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+/* Layer order: the reset in `base` always loses to the component styles. */
+@layer base, components;
 
 @import "./tokens.css";
 @import "./base.css";
 @import "./scrollbar.css";
-@import "./dark-utilities.css";

@@ -126,6 +126,22 @@
     border-top: 1px solid var(--border);
   }
 
+  .form-footer-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-3);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .form-footer-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: right;
+  }
+
   .form-footer-buttons {
     display: flex;
     align-items: center;
@@ -157,20 +173,6 @@
     padding: 0 var(--gap-3);
     border-radius: var(--radius-sm);
     font-size: var(--fs-3);
-  }
-
-  .form-footer .text-slate-500 {
-    color: var(--text-muted);
-    font-size: var(--fs-3);
-  }
-
-  .form-footer-buttons.is-status-on-left {
-    order: 1;
-    margin-left: 0;
-  }
-
-  .form-footer-buttons.is-primary-first {
-    flex-direction: row-reverse;
   }
 
   /* Denser variant used by the compact editor dialogs */

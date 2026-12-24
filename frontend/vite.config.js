@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 
 const frontendPort = 50000;
 const backendPort = process.env.AUDIO_BACKEND_PORT || 50001;
@@ -13,7 +12,7 @@ const vendorChunks = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react()],
   server: {
     port: frontendPort,
     proxy: {

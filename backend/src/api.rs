@@ -179,6 +179,16 @@ fn chapter_id_valid(value: &str) -> bool {
     value.len() == 32 && value.chars().all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase())
 }
 
+/// Fails with `message` when no row carries that id. The statement stays a literal,
+/// so the two call sites per table share one prepared query.
+async fn ensure_row(pool: &MySqlPool, statement: &'static str, id: &str, message: &'static str) -> Result<(), ApiError> {
+    let row: Option<(String,)> = sqlx::query_as(statement).bind(id).fetch_optional(pool).await?;
+    if row.is_none() {
+        return Err(ApiError::not_found(message));
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------- stories ---
 
 async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
@@ -253,13 +263,7 @@ async fn update_story(State(state): State<Arc<AppState>>, Path(story_id): Path<S
     if title.is_empty() {
         return Err(ApiError::bad_request("The story title cannot be empty."));
     }
-    let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM stories WHERE id = ?")
-        .bind(&story_id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("Story not found."));
-    }
+    ensure_row(&state.pool, "SELECT id FROM stories WHERE id = ?", &story_id, "Story not found.").await?;
     sqlx::query("UPDATE stories SET title = ? WHERE id = ?")
         .bind(&title)
         .bind(&story_id)
@@ -483,13 +487,7 @@ async fn save_chapters_bulk(State(state): State<Arc<AppState>>, body: Body) -> R
         rows.push((uuid::Uuid::new_v4().simple().to_string(), number, title, content));
     }
 
-    let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM stories WHERE id = ?")
-        .bind(&story_id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("Story not found."));
-    }
+    ensure_row(&state.pool, "SELECT id FROM stories WHERE id = ?", &story_id, "Story not found.").await?;
 
     let placeholders = vec!["(?, ?, ?, ?, ?)"; rows.len()].join(",");
     let statement = format!("INSERT INTO chapters (id, story_id, chapter_number, title, content) VALUES {placeholders}");
@@ -512,13 +510,7 @@ async fn update_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Pa
     if chapter_number < 1 || title.is_empty() || content.is_empty() {
         return Err(ApiError::bad_request("Chapter number, title and content are required."));
     }
-    let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM chapters WHERE id = ?")
-        .bind(&chapter_id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("Chapter not found."));
-    }
+    ensure_row(&state.pool, "SELECT id FROM chapters WHERE id = ?", &chapter_id, "Chapter not found.").await?;
     sqlx::query("UPDATE chapters SET chapter_number = ?, title = ?, content = ? WHERE id = ?")
         .bind(chapter_number)
         .bind(&title)
@@ -609,13 +601,13 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     let chunk_index = int_field(&payload, "chunkIndex", 0).max(0);
     let position_seconds = number_field(&payload, "positionSeconds", 0.0).max(0.0);
 
-    let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM chapters WHERE id = ?")
-        .bind(&chapter_id)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(ApiError::not_found("Chapter not found, the progress was not saved."));
-    }
+    ensure_row(
+        &state.pool,
+        "SELECT id FROM chapters WHERE id = ?",
+        &chapter_id,
+        "Chapter not found, the progress was not saved.",
+    )
+    .await?;
     sqlx::query(
         "INSERT INTO playback_settings (id, voice, playback_rate, volume) VALUES (1, ?, ?, ?) \
          ON DUPLICATE KEY UPDATE voice = VALUES(voice), playback_rate = VALUES(playback_rate), volume = VALUES(volume)",

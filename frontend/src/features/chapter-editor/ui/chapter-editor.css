@@ -44,17 +44,39 @@
 
   /* Right-hand column: chapters already saved */
   .existing-chapters-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding-left: 16px;
     border-left: 1px solid var(--border);
   }
 
-  .existing-chapters-panel > div:first-child {
+  .existing-chapters-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding-bottom: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--text-muted);
   }
 
   .existing-chapters-delete {
-    color: var(--text-2);
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--border-2);
+    border-radius: 6px;
     background: var(--surface-2);
-    border-color: var(--border-2);
+    color: var(--text-2);
+    font: 500 11px / 1 inherit;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
   }
 
   .existing-chapters-delete:hover:not(:disabled) {
@@ -67,42 +89,111 @@
     color: var(--text-dim);
     background: var(--surface);
     border-color: var(--border);
+    cursor: not-allowed;
   }
 
   .chapter-list-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-right: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     color: var(--text-2);
     background: var(--control-bg);
-    border-color: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px 0 0 0;
   }
 
-  .chapter-list-scroll > div {
+  .chapter-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 14px 24px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 12px;
     color: var(--text-2);
-    border-bottom-color: var(--border);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color 0.15s;
   }
 
-  .chapter-list-scroll > div:hover {
+  .chapter-row:last-child {
+    border-bottom: 0;
+  }
+
+  .chapter-row:hover {
     background: var(--surface-2);
   }
 
-  .chapter-list-scroll > div > span {
+  /* The label is the first grid column, so the checkbox sits in the row grid. */
+  .chapter-row__pick {
+    position: relative;
+    align-self: stretch;
+    width: 14px;
+    cursor: pointer;
+  }
+
+  .chapter-row__check {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    margin: 0;
+    cursor: pointer;
+    transform: translateY(-50%);
+    color-scheme: inherit;
+    accent-color: var(--accent);
+  }
+
+  .chapter-row__check:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .chapter-row__num,
+  .chapter-row__title {
+    position: relative;
+    z-index: 10;
+  }
+
+  .chapter-row__num {
+    width: 24px;
+    flex-shrink: 0;
+    pointer-events: none;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
   }
 
-  .chapter-list-scroll > div > button {
+  .chapter-row__title {
+    width: fit-content;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    justify-self: start;
+    overflow: hidden;
+    font: inherit;
     color: var(--text-2);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    cursor: pointer;
   }
 
-  .chapter-list-scroll > div > button:hover {
+  .chapter-row__title:hover,
+  .chapter-row__title.is-editing {
     color: var(--text);
   }
 
-  .chapter-list-scroll > div > button.chapter-title--editing {
-    color: var(--text);
-  }
-
-  .chapter-list-scroll input[type="checkbox"] {
-    color-scheme: inherit;
-    accent-color: var(--accent);
+  .chapter-row__title.is-editing {
+    font-weight: 700;
   }
 
   @media (max-width: 860px) {
@@ -121,8 +212,9 @@
     }
 
     .existing-chapters-panel {
-      border-left: 0;
+      padding: 12px 0 0;
       border-top: 1px solid var(--border);
+      border-left: 0;
     }
   }
 }

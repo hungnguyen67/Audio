@@ -34,27 +34,18 @@ export function ModalFooter({
   onSecondary,
   secondaryDisabled = false,
   secondaryButtonRef,
-  statusOnLeft = false,
-  primaryFirst = false,
   status,
   liveStatus,
 }) {
   return (
     <footer className="form-footer">
-      <div
-        className="flex w-full min-w-0 items-center gap-3"
-      >
+      <div className="form-footer-row">
         {status && (
-          <div
-            className={`min-w-0 flex-1 text-slate-500 ${statusOnLeft ? "order-2 text-left text-[11px] leading-4" : "text-right text-xs"}`}
-            aria-live="polite"
-          >
+          <div className="form-footer-status" aria-live="polite">
             {status}
           </div>
         )}
-        <div
-          className={`form-footer-buttons${statusOnLeft ? " is-status-on-left" : ""}${primaryFirst ? " is-primary-first" : ""}`}
-        >
+        <div className="form-footer-buttons">
           <button
             ref={secondaryButtonRef}
             type="button"
