@@ -63,7 +63,15 @@ export function Sidebar() {
               {body}
             </NavLink>
           ) : (
-            <button key={key} type="button" className="nav-item" disabled title={`${label} · not in this build yet`}>
+            /* The config's rows are all live, so they all take a hover; ours have
+               no page yet, which `aria-disabled` says without killing the hover. */
+            <button
+              key={key}
+              type="button"
+              className="nav-item"
+              aria-disabled="true"
+              title={`${label} · not in this build yet`}
+            >
               {body}
             </button>
           );

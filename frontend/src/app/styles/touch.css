@@ -19,7 +19,7 @@
   /* Fingers never hover, so the config's hover palette becomes the press state:
      a tap lights the target for as long as it is held, exactly as a pointer would. */
   @media (hover: none) {
-    .nav-item:not(:disabled):active {
+    .nav-item:active {
       color: var(--on-surface);
       background: var(--surface-c);
     }
