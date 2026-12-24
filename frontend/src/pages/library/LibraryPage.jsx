@@ -51,6 +51,9 @@ export function LibraryPage() {
         return `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle);
       })
       .sort((left, right) => {
+        // The story being listened to stays on top, whatever the chosen order
+        const pin = (left.id === active?.id ? 0 : 1) - (right.id === active?.id ? 0 : 1);
+        if (pin) return pin;
         if (order === "title") return left.title.localeCompare(right.title);
         if (order === "longest") return isLongest(left, right);
         return 0;

@@ -51,8 +51,14 @@ export function TopNavigation() {
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => download(ready, (error) => toast.error("Download failed", error.message))}
-          disabled={!ready.length || busy}
+          onClick={() => {
+            if (busy) return;
+            if (!ready.length) {
+              toast.error("Nothing to download", "This story has no audio chapters yet.");
+              return;
+            }
+            download(ready, (error) => toast.error("Download failed", error.message));
+          }}
           title={story ? `Merge ${ready.length} chapter(s) of ${story.title}` : "Nothing to download"}
         >
           <svg
