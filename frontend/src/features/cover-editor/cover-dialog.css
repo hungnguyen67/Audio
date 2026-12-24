@@ -65,6 +65,11 @@
     cursor: pointer;
   }
 
+  .cover-frame.is-empty:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+
   .cover-frame.has-image {
     cursor: grab;
   }
@@ -121,10 +126,6 @@
     color: var(--text-muted);
     font-size: 12px;
     line-height: 18px;
-  }
-
-  .cover-browse {
-    margin-top: var(--gap-2);
   }
 
   /* Zoom rail */

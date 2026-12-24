@@ -189,6 +189,14 @@ export function CoverDialog({ story, onClose }) {
             onClick={() => {
               if (!image) inputRef.current?.click();
             }}
+            onKeyDown={(event) => {
+              if (image || (event.key !== "Enter" && event.key !== " ")) return;
+              event.preventDefault();
+              inputRef.current?.click();
+            }}
+            role={image ? undefined : "button"}
+            tabIndex={image ? undefined : 0}
+            aria-label={image ? undefined : "Choose a cover photo"}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -208,16 +216,6 @@ export function CoverDialog({ story, onClose }) {
                 <ImagePlus size={22} strokeWidth={1.6} aria-hidden="true" />
                 <p className="cover-drop-title">Drop a photo here</p>
                 <p className="cover-drop-hint">JPG, PNG or WebP</p>
-                <button
-                  type="button"
-                  className="btn btn-outline cover-browse"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    inputRef.current?.click();
-                  }}
-                >
-                  Browse files
-                </button>
               </div>
             )}
             <span className="cover-grid" aria-hidden="true" />

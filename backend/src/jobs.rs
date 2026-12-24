@@ -292,6 +292,23 @@ async fn run(
         Err(error) => Err(error),
     };
 
+    // Deleting a chapter or story mid-run cascades the cache row away, so every later chunk write
+    // hits the audio_chunks foreign key. That is a deletion, not a failure: drop the job quietly.
+    if !cache_alive(&state, &cache_id).await {
+        log_line!(
+            "[audio {}] Dropped chapter {} \"{}\" ({}): the chapter was deleted, so its audio was discarded.",
+            job_id,
+            chapter_number,
+            label,
+            chapter_id
+        );
+        if let Ok(mut jobs) = state.jobs.lock() {
+            jobs.remove(&job_id);
+        }
+        finish(&state, &job_key);
+        return;
+    }
+
     match outcome {
         Ok((audio_id, audio_bytes)) => {
             let seconds = started.elapsed().as_secs_f64();
@@ -328,6 +345,19 @@ fn finish(state: &AppState, job_key: &str) {
         keys.remove(job_key);
     }
     state.wake.notify_one();
+}
+
+/// The row a job writes chunks into disappears when its chapter or story is deleted mid-run.
+async fn cache_alive(state: &AppState, cache_id: &str) -> bool {
+    match sqlx::query_scalar::<_, i64>("SELECT 1 FROM chapter_audios WHERE id = ?")
+        .bind(cache_id)
+        .fetch_optional(&state.pool)
+        .await
+    {
+        Ok(row) => row.is_some(),
+        // A read error is not proof that the row is gone, so let the real write error surface.
+        Err(_) => true,
+    }
 }
 
 async fn fail(state: &AppState, job_id: &str, cache_id: &str, message: &str) {
