@@ -1,12 +1,14 @@
 @layer components {
   .select-wrap {
     position: relative;
+    min-width: 0;
   }
 
   .ctrl-select {
     width: 100%;
+    min-width: 0;
     min-height: var(--control-h);
-    padding: 0 34px 0 12px;
+    padding: 0 32px 0 12px;
     color: var(--text-2);
     background: var(--control-bg);
     border: 1px solid var(--border-2);
@@ -17,6 +19,7 @@
     cursor: pointer;
     transition:
       border-color 0.14s ease,
+      background 0.14s ease,
       box-shadow 0.14s ease;
   }
 
@@ -24,30 +27,59 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--gap-2);
     text-align: left;
   }
 
-  .ctrl-select:focus {
+  /* The value never wraps: a two-line "Hoài My" makes the control jump height */
+  .select-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ctrl-select:hover:not(:disabled) {
+    border-color: var(--text-dim);
+  }
+
+  .ctrl-select:focus-visible,
+  .ctrl-select[aria-expanded="true"] {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
+  .ctrl-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   .select-menu {
     position: absolute;
     top: calc(100% + 6px);
-    right: 0;
     left: 0;
-    z-index: 20;
+    z-index: 60;
     display: flex;
+    width: max-content;
+    min-width: max(100%, 124px);
+    max-width: min(280px, calc(100vw - 24px));
+    max-height: 288px;
     flex-direction: column;
     gap: 2px;
-    padding: 6px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 5px;
+    background: var(--menu-bg);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-3);
     animation: select-menu-in 0.14s ease-out;
+  }
+
+  .select-menu.align-end {
+    right: 0;
+    left: auto;
   }
 
   .select-menu.is-up {
@@ -57,9 +89,12 @@
   }
 
   .select-option {
-    display: block;
+    display: flex;
     width: 100%;
-    padding: 8px 10px;
+    min-height: 34px;
+    align-items: center;
+    gap: var(--gap-2);
+    padding: 0 var(--gap-2) 0 10px;
     color: var(--text-2);
     background: transparent;
     border: 0;
@@ -73,10 +108,30 @@
       color 0.12s ease;
   }
 
+  .select-option-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Hover and keyboard cursor share one look; the committed value gets its own */
   .select-option:hover,
-  .select-option.selected {
+  .select-option[data-active="true"] {
     color: var(--text);
-    background: var(--surface-2);
+    background: var(--menu-hover);
+  }
+
+  .select-option[aria-selected="true"],
+  .select-option[aria-selected="true"]:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .select-option-check {
+    flex: 0 0 auto;
+    margin-left: auto;
   }
 
   .select-chevron {
@@ -96,26 +151,24 @@
     transform: translateY(-50%) rotate(180deg);
   }
 
+  /* Transform-only: if the tab is throttled or animations are paused, the menu
+     must still be usable instead of sitting at opacity 0. */
   @keyframes select-menu-in {
     from {
-      opacity: 0;
       transform: translateY(-4px);
     }
 
     to {
-      opacity: 1;
       transform: translateY(0);
     }
   }
 
   @keyframes select-menu-in-up {
     from {
-      opacity: 0;
       transform: translateY(4px);
     }
 
     to {
-      opacity: 1;
       transform: translateY(0);
     }
   }

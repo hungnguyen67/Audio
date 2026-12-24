@@ -17,6 +17,10 @@
   --border: #e3e7ee;
   --border-2: #ccd2dd;
 
+  /* Floating panels (select menus, popovers) sit above the card they open from */
+  --menu-bg: #ffffff;
+  --menu-hover: #f1f3f7;
+
   --text: #101319;
   --text-2: #2b313b;
   --text-muted: #5c6572;
@@ -84,6 +88,10 @@ html.dark {
   --control-bg: #14161a;
   --border: #22252b;
   --border-2: #31353d;
+
+  /* Floating panels (select menus, popovers) sit above the card they open from */
+  --menu-bg: #1c1f25;
+  --menu-hover: #262a32;
 
   --text: #eceef1;
   --text-2: #c6cad1;

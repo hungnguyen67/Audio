@@ -6,6 +6,9 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+    /* The transport row must react to the card's own width: on wide screens the
+       card sits in a narrow story column, which the viewport never reveals. */
+    container-type: inline-size;
   }
 
   .player-label {
@@ -150,7 +153,10 @@
 
   .ctrl-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    /* Voice names are long, speeds are short: give each column the share of
+       width its content actually needs, and never less than the voice label
+       itself, so "Hoài My" can never be truncated. */
+    grid-template-columns: minmax(max-content, 1.4fr) minmax(92px, 1fr) auto;
     align-items: end;
     gap: var(--gap-3);
   }
@@ -172,11 +178,26 @@
 
   .player-card .player-select {
     min-height: var(--control-h-sm);
-    padding: 0 28px 0 10px;
+    padding: 0 30px 0 10px;
     color: var(--text-2);
     background: var(--control-bg);
     border-color: var(--border-2);
     border-radius: var(--radius-sm);
+    font-size: var(--fs-3);
+  }
+
+  /* Keep the open state unambiguous: this rule outranks the shared one */
+  .player-card .player-select[aria-expanded="true"] {
+    border-color: var(--accent);
+  }
+
+  /* The menu keeps the player's denser type scale */
+  .player-card .select-menu {
+    font-size: var(--fs-3);
+  }
+
+  .player-card .select-option {
+    min-height: 32px;
     font-size: var(--fs-3);
   }
 
@@ -228,9 +249,11 @@
     }
   }
 
-  @media (max-width: 560px) {
+  /* Card-based, not viewport-based: the same CSS must hold when the player is a
+     narrow side column on a wide desktop screen or a WebView at 125 % zoom. */
+  @container (max-width: 372px) {
     .ctrl-row {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
       row-gap: var(--gap-3);
     }
 
