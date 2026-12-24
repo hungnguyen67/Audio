@@ -10,6 +10,27 @@
     height: 680px;
   }
 
+  /* Compact (new story / add chapter) dialog: fill the viewport instead of a
+     fixed 680px, and let the textarea absorb the leftover height so the fields
+     never push past the footer or get clipped. */
+  .chapter-editor-modal.modal--compact {
+    height: min(680px, 92vh);
+  }
+
+  .chapter-editor-modal.modal--compact .chapter-editor-modal__content-group {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .chapter-editor-modal.modal--compact .chapter-editor-modal__content {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 150px;
+    max-height: none;
+  }
+
   .chapter-editor-modal__grid {
     overflow-y: hidden;
   }
