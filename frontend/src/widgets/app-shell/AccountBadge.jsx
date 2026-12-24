@@ -8,7 +8,7 @@ export function AccountBadge() {
         HN
       </span>
       <span className="user-who">
-        <b>Hung Nguyen</b>
+        <b>Hưng Nguyễn</b>
         <span>Admin</span>
       </span>
     </div>
