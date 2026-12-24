@@ -4,9 +4,13 @@ import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { selectStories, selectStoryById } from "../../entities/story";
+import { Select } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
+
+const VOICE_OPTIONS = VOICES.map(({ value, label }) => ({ value, label }));
+const SPEED_OPTIONS = SPEEDS.map(({ value, label }) => ({ value, label }));
 
 export function PlayerRail() {
   const { current, chapter, status, settings, isPlaying, play, changeVoice } = usePlayer();
@@ -75,27 +79,17 @@ export function PlayerRail() {
       <div className="fields">
         <label className="field">
           <span>Voice</span>
-          <select value={settings.voice} onChange={(event) => changeVoice(event.target.value)}>
-            {VOICES.map((voice) => (
-              <option key={voice.value} value={voice.value}>
-                {voice.label}
-              </option>
-            ))}
-          </select>
+          <Select value={settings.voice} options={VOICE_OPTIONS} onChange={changeVoice} ariaLabel="Voice" />
         </label>
 
         <label className="field">
           <span>Speed</span>
-          <select
+          <Select
             value={settings.speed}
-            onChange={(event) => settings.setSpeed(Number(event.target.value))}
-          >
-            {SPEEDS.map((speed) => (
-              <option key={speed.value} value={speed.value}>
-                {speed.label}
-              </option>
-            ))}
-          </select>
+            options={SPEED_OPTIONS}
+            onChange={settings.setSpeed}
+            ariaLabel="Speed"
+          />
         </label>
       </div>
     </aside>

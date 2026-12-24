@@ -143,7 +143,8 @@
     gap: var(--g-xs);
   }
 
-  .field span {
+  /* Only the field's own caption: the select renders a span value of its own */
+  .field > span {
     color: var(--outline);
     font-size: 10px;
     font-weight: 500;
@@ -152,30 +153,8 @@
     text-transform: uppercase;
   }
 
-  .field select {
-    width: 100%;
-    height: var(--control-h);
-    padding: 0 var(--g-sm);
-    overflow: hidden;
-    color: var(--on-surface);
-    background-color: var(--surface-c);
-    background-image: linear-gradient(45deg, transparent 50%, var(--outline) 50%),
-      linear-gradient(135deg, var(--outline) 50%, transparent 50%);
-    background-position:
-      calc(100% - 14px) 14px,
-      calc(100% - 10px) 14px;
-    background-repeat: no-repeat;
-    background-size:
-      4px 4px,
-      4px 4px;
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r);
-    font-family: var(--font-body);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    appearance: none;
+  .field .select {
+    display: flex;
   }
 
   .rail-empty {
@@ -274,7 +253,7 @@
       gap: var(--g-xs);
     }
 
-    .fields .field span {
+    .fields .field > span {
       display: none;
     }
 

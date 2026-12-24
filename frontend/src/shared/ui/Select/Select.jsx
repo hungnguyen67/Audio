@@ -1,214 +1,143 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
 import "./select.css";
 
-export function Select({
-  id,
-  value,
-  options,
-  onChange,
-  className = "",
-  ariaLabel,
-  disabled = false,
-  placeholder = "Select...",
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [openUp, setOpenUp] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const selectRef = useRef(null);
-  const buttonRef = useRef(null);
-  const menuRef = useRef(null);
-  const generatedId = useId();
-  const buttonId = id || `select-${generatedId}`;
-  const menuId = `${buttonId}-menu`;
+/**
+ * The OS paints a native <select> popup in its own colours, which breaks the dark
+ * surface, so every dropdown in the app renders this listbox instead: the trigger
+ * keeps the config's 34px field and two-chevron caret, the panel stays on surface.
+ */
+export function Select({ value, options, onChange, ariaLabel, className = "", disabled = false }) {
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const [cursor, setCursor] = useState(-1);
+  const wrap = useRef(null);
+  const trigger = useRef(null);
+  const menu = useRef(null);
+  const id = useId();
+  const current = options.find((option) => option.value === value);
 
-  const selectedIndex = options.findIndex((option) => option.value === value);
-  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
-
-  const closeMenu = (restoreFocus = false) => {
-    setIsOpen(false);
-    setActiveIndex(-1);
-    if (restoreFocus) buttonRef.current?.focus();
+  const close = (refocus = false) => {
+    setOpen(false);
+    setCursor(-1);
+    if (refocus) trigger.current?.focus();
   };
 
   const openMenu = () => {
     if (disabled || !options.length) return;
-    const bounds = selectRef.current?.getBoundingClientRect();
-    const estimatedHeight = Math.min(options.length * 34 + 12, 288);
-    if (bounds) {
-      // Flip above the trigger when there is not enough room underneath it.
-      setOpenUp(
-        window.innerHeight - bounds.bottom < estimatedHeight && bounds.top > estimatedHeight,
-      );
-    }
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-    setIsOpen(true);
+    const rect = wrap.current?.getBoundingClientRect();
+    const height = Math.min(options.length * 32 + 12, 264);
+    // Flip above the trigger when the panel would hang off the bottom.
+    if (rect) setUp(window.innerHeight - rect.bottom < height && rect.top > height);
+    setCursor(Math.max(0, options.findIndex((option) => option.value === value)));
+    setOpen(true);
   };
-
-  const toggleMenu = () => (isOpen ? closeMenu(false) : openMenu());
 
   const commit = (index) => {
     const option = options[index];
     if (!option) return;
     onChange(option.value);
-    closeMenu(true);
+    close(true);
   };
 
   useEffect(() => {
-    const handlePointerDown = (event) => {
-      if (!selectRef.current?.contains(event.target)) setIsOpen(false);
+    const dismiss = (event) => {
+      if (!wrap.current?.contains(event.target)) setOpen(false);
     };
-    // A panel left hanging over a scrolled page reads as a glitch, so dismiss it
-    // as soon as the viewport moves — but never when the panel itself scrolls.
-    const handleViewportChange = (event) => {
-      if (event.target instanceof Node && selectRef.current?.contains(event.target)) return;
-      setIsOpen(false);
+    // Any viewport move hides the panel, but never when the panel itself scrolls.
+    const settle = (event) => {
+      if (event.target instanceof Node && wrap.current?.contains(event.target)) return;
+      setOpen(false);
     };
-    document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
+    document.addEventListener("mousedown", dismiss);
+    window.addEventListener("resize", settle);
+    window.addEventListener("scroll", settle, true);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
+      document.removeEventListener("mousedown", dismiss);
+      window.removeEventListener("resize", settle);
+      window.removeEventListener("scroll", settle, true);
     };
   }, []);
 
   useEffect(() => {
-    if (disabled) {
-      setIsOpen(false);
-      setActiveIndex(-1);
-    }
+    if (!disabled) return;
+    setOpen(false);
+    setCursor(-1);
   }, [disabled]);
 
   useEffect(() => {
-    if (!isOpen || activeIndex < 0) return;
-    const menu = menuRef.current;
-    const item = menu?.children[activeIndex];
-    if (!menu || !item) return;
-    // Scroll the panel only — scrollIntoView() would also scroll the page,
-    // which then dismisses the very menu we are positioning.
-    const menuRect = menu.getBoundingClientRect();
-    const itemRect = item.getBoundingClientRect();
-    if (itemRect.top < menuRect.top) {
-      menu.scrollTop -= menuRect.top - itemRect.top;
-    } else if (itemRect.bottom > menuRect.bottom) {
-      menu.scrollTop += itemRect.bottom - menuRect.bottom;
-    }
-  }, [isOpen, activeIndex]);
+    const item = menu.current?.children[cursor];
+    if (!open || !item) return;
+    // Scroll the panel alone: scrollIntoView() would also move the page and dismiss it.
+    const box = menu.current.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    if (rect.top < box.top) menu.current.scrollTop -= box.top - rect.top;
+    else if (rect.bottom > box.bottom) menu.current.scrollTop += rect.bottom - box.bottom;
+  }, [open, cursor]);
 
-  const handleKeyDown = (event) => {
+  const onKeyDown = (event) => {
     if (disabled) return;
     const { key } = event;
 
-    if (!isOpen) {
+    if (!open) {
       if (key === "ArrowDown" || key === "ArrowUp" || key === "Enter" || key === " ") {
         event.preventDefault();
         openMenu();
       }
       return;
     }
-
     if (key === "Escape") {
       event.preventDefault();
-      closeMenu(true);
-      return;
-    }
-    if (key === "Tab") {
-      closeMenu(false);
-      return;
-    }
-    if (key === "ArrowDown" || key === "ArrowUp") {
+      close(true);
+    } else if (key === "Tab") {
+      close();
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       const step = key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((current) => {
-        const next = current + step;
-        if (next < 0) return options.length - 1;
-        if (next >= options.length) return 0;
-        return next;
-      });
-      return;
-    }
-    if (key === "Home") {
+      setCursor((index) => (index + step + options.length) % options.length);
+    } else if (key === "Home" || key === "End") {
       event.preventDefault();
-      setActiveIndex(0);
-      return;
-    }
-    if (key === "End") {
+      setCursor(key === "Home" ? 0 : options.length - 1);
+    } else if (key === "Enter" || key === " ") {
       event.preventDefault();
-      setActiveIndex(options.length - 1);
-      return;
-    }
-    if (key === "Enter" || key === " ") {
-      event.preventDefault();
-      commit(activeIndex);
+      commit(cursor);
     }
   };
 
   return (
-    <div ref={selectRef} className="select-wrap">
+    <div ref={wrap} className={`select${className ? ` ${className}` : ""}`}>
       <button
-        ref={buttonRef}
+        ref={trigger}
         type="button"
-        id={buttonId}
-        className={`ctrl-select custom-select-button ${className}`}
+        className="select-trigger"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? menuId : undefined}
-        aria-activedescendant={
-          isOpen && activeIndex >= 0 ? `${menuId}-option-${activeIndex}` : undefined
-        }
+        aria-expanded={open}
+        aria-activedescendant={open && cursor >= 0 ? `${id}-${cursor}` : undefined}
         disabled={disabled}
-        onClick={toggleMenu}
-        onKeyDown={handleKeyDown}
+        onClick={() => (open ? close() : openMenu())}
+        onKeyDown={onKeyDown}
       >
-        <span className="select-value">{selectedOption?.label || placeholder}</span>
-        <ChevronDown
-          className={`select-chevron${isOpen ? " is-open" : ""}`}
-          size={16}
-          strokeWidth={2}
-          aria-hidden="true"
-        />
+        <span className="select-value">{current?.label ?? ""}</span>
       </button>
 
-      {isOpen && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          className={`select-menu${openUp ? " is-up" : ""}`}
-          role="listbox"
-          aria-labelledby={buttonId}
-        >
-          {options.map((option, index) => {
-            const isSelected = option.value === value;
-            return (
-              <button
-                type="button"
-                id={`${menuId}-option-${index}`}
-                role="option"
-                aria-selected={isSelected}
-                data-active={index === activeIndex ? "true" : undefined}
-                tabIndex={-1}
-                className="select-option"
-                key={option.value}
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => commit(index)}
-              >
-                <span className="select-option-label" title={option.label}>
-                  {option.label}
-                </span>
-                {isSelected && (
-                  <Check
-                    className="select-option-check"
-                    size={14}
-                    strokeWidth={2.4}
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            );
-          })}
+      {open && (
+        <div ref={menu} className={`select-menu${up ? " is-up" : ""}`} role="listbox" aria-label={ariaLabel}>
+          {options.map((option, index) => (
+            <button
+              key={option.value}
+              id={`${id}-${index}`}
+              type="button"
+              role="option"
+              tabIndex={-1}
+              className="select-option"
+              aria-selected={option.value === value}
+              data-cursor={index === cursor ? "true" : undefined}
+              onMouseEnter={() => setCursor(index)}
+              onClick={() => commit(index)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

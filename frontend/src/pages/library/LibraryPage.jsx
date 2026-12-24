@@ -7,7 +7,7 @@ import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { VOICES } from "../../features/audio-player/config";
 import { useChapterDownload } from "../../features/story-download";
-import { ConfirmDialog, toast } from "../../shared/ui";
+import { ConfirmDialog, Select, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import { StoryMenu } from "./StoryMenu";
@@ -16,6 +16,12 @@ import "./library.css";
 const chaptersOf = (story) => story.chapters.length;
 const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioCount).length;
 const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
+
+const SORT_OPTIONS = [
+  { value: "recent", label: "Recently updated" },
+  { value: "title", label: "Title A–Z" },
+  { value: "longest", label: "Longest first" },
+];
 
 export function LibraryPage() {
   const stories = useSelector(selectStories);
@@ -155,13 +161,13 @@ export function LibraryPage() {
 
         <span className="toolbar-spacer" />
 
-        <label className="sort">
-          <select value={order} aria-label="Sort stories" onChange={(event) => setOrder(event.target.value)}>
-            <option value="recent">Recently updated</option>
-            <option value="title">Title A–Z</option>
-            <option value="longest">Longest first</option>
-          </select>
-        </label>
+        <Select
+          className="select--sm"
+          value={order}
+          options={SORT_OPTIONS}
+          onChange={setOrder}
+          ariaLabel="Sort stories"
+        />
       </div>
 
       <div className="grid">

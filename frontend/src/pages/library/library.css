@@ -136,33 +136,6 @@
     border-color: transparent;
   }
 
-  .sort {
-    display: inline-flex;
-    height: var(--control-h-sm);
-    align-items: stretch;
-    color: var(--on-variant);
-  }
-
-  .sort select {
-    height: 100%;
-    padding: 0 var(--g-sm);
-    color: inherit;
-    background: var(--surface-c);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
-    font-family: var(--font-body);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 18px;
-    outline: none;
-    cursor: pointer;
-  }
-
-  .sort option {
-    color: var(--on-surface);
-    background: var(--surface-c);
-  }
-
   /* Card grid: 232px tracks, 16px gutters */
   .grid {
     display: grid;

@@ -1,170 +1,141 @@
 @layer components {
-  .select-wrap {
+  /* The trigger copies the config's field: 34px, 8px corners, surface-c, and the
+     caret drawn as two 4px chevrons at 10px and 14px from the right edge. */
+  .select {
     position: relative;
+    display: inline-flex;
     min-width: 0;
   }
 
-  .ctrl-select {
+  .select-trigger {
+    display: flex;
     width: 100%;
+    height: var(--control-h);
     min-width: 0;
-    min-height: var(--control-h);
-    padding: 0 32px 0 12px;
-    color: var(--text-2);
-    background: var(--control-bg);
-    border: 1px solid var(--border-2);
-    border-radius: var(--radius);
-    font-family: inherit;
-    font-size: var(--fs-4);
-    appearance: none;
+    align-items: center;
+    padding: 0 var(--g-sm);
+    color: var(--on-surface);
+    background-color: var(--surface-c);
+    background-image: linear-gradient(45deg, transparent 50%, var(--outline) 50%),
+      linear-gradient(135deg, var(--outline) 50%, transparent 50%);
+    background-position:
+      calc(100% - 14px) 14px,
+      calc(100% - 10px) 14px;
+    background-repeat: no-repeat;
+    background-size:
+      4px 4px,
+      4px 4px;
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    text-align: left;
     cursor: pointer;
     transition:
-      border-color 0.14s ease,
-      background 0.14s ease,
-      box-shadow 0.14s ease;
+      border-color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
   }
 
-  .custom-select-button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--gap-2);
-    text-align: left;
+  .select-trigger:hover:not(:disabled) {
+    background-color: var(--surface-high);
   }
 
-  /* The value never wraps: a two-line voice name would make the control jump height */
+  .select-trigger[aria-expanded="true"] {
+    border-color: var(--outline);
+  }
+
+  .select-trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  /* The value never wraps, and never runs under the caret */
   .select-value {
     min-width: 0;
     overflow: hidden;
+    padding-right: 20px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .ctrl-select:hover:not(:disabled) {
-    border-color: var(--text-dim);
+  /* Compact variant: the library's sort field sits in a 30px toolbar */
+  .select--sm .select-trigger {
+    height: var(--control-h-sm);
+    color: var(--on-variant);
+    border-radius: var(--r-sm);
+    background-position:
+      calc(100% - 14px) 12px,
+      calc(100% - 10px) 12px;
   }
 
-  .ctrl-select:focus-visible,
-  .ctrl-select[aria-expanded="true"] {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
-
-  .ctrl-select:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  /* The panel takes exactly the trigger width so its edges stay flush with the
-     control above it; long option labels are ellipsised (title attr for full text). */
+  /* The panel is a step lighter than both the rail and the card it drops from,
+     so a dark theme still reads as a layer instead of vanishing. */
   .select-menu {
     position: absolute;
     top: calc(100% + 6px);
-    right: 0;
     left: 0;
     z-index: 60;
     display: flex;
-    max-height: 288px;
+    width: max-content;
+    min-width: 100%;
+    max-width: 240px;
+    max-height: 264px;
     flex-direction: column;
     gap: 2px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 5px;
-    background: var(--menu-bg);
-    border: 1px solid var(--border-2);
-    border-radius: var(--radius);
+    padding: var(--g-xs);
+    background: var(--surface-high);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
     box-shadow: var(--shadow-3);
-    animation: select-menu-in 0.14s ease-out;
+    animation: select-in var(--dur-enter) var(--ease-enter);
   }
 
   .select-menu.is-up {
     top: auto;
     bottom: calc(100% + 6px);
-    animation-name: select-menu-in-up;
   }
 
   .select-option {
     display: flex;
     width: 100%;
-    min-height: 34px;
+    min-height: 30px;
     align-items: center;
-    gap: var(--gap-2);
-    padding: 0 var(--gap-2) 0 10px;
-    color: var(--text-2);
+    padding: 0 var(--g-sm);
+    color: var(--on-variant);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
-    font: inherit;
-    font-size: var(--fs-4);
+    border-radius: var(--r-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
     text-align: left;
+    white-space: nowrap;
     cursor: pointer;
     transition:
-      background 0.12s ease,
-      color 0.12s ease;
+      background-color var(--dur-state) var(--ease-state),
+      color var(--dur-state) var(--ease-state);
   }
 
-  .select-option-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Hover and keyboard cursor share one look; the committed value gets its own */
+  /* Pointer and keyboard share the cursor look; the committed value keeps its own */
   .select-option:hover,
-  .select-option[data-active="true"] {
-    color: var(--text);
-    background: var(--menu-hover);
+  .select-option[data-cursor="true"] {
+    color: var(--on-surface);
+    background: rgb(255 255 255 / 0.06);
   }
 
-  .select-option[aria-selected="true"],
-  .select-option[aria-selected="true"]:hover {
-    color: var(--accent);
+  .select-option[aria-selected="true"] {
+    color: var(--primary);
     background: var(--accent-soft);
-    font-weight: 600;
   }
 
-  .select-option-check {
-    flex: 0 0 auto;
-    margin-left: auto;
-  }
-
-  .select-chevron {
-    position: absolute;
-    top: 50%;
-    right: 11px;
-    color: var(--text-muted);
-    pointer-events: none;
-    transform: translateY(-50%);
-    transition:
-      transform 0.18s ease,
-      color 0.18s ease;
-  }
-
-  .select-chevron.is-open {
-    color: var(--accent);
-    transform: translateY(-50%) rotate(180deg);
-  }
-
-  /* Transform-only: if the tab is throttled or animations are paused, the menu
-     must still be usable instead of sitting at opacity 0. */
-  @keyframes select-menu-in {
+  @keyframes select-in {
     from {
       transform: translateY(-4px);
-    }
-
-    to {
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes select-menu-in-up {
-    from {
-      transform: translateY(4px);
-    }
-
-    to {
-      transform: translateY(0);
     }
   }
 }
