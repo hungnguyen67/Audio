@@ -158,7 +158,8 @@
     .brand-text,
     .nav-label,
     .nav-text,
-    .nav-count {
+    .nav-count,
+    .user-who {
       display: none;
     }
 

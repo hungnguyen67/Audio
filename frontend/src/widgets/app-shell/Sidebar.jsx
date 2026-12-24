@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectStories } from "../../entities/story";
 import { VOICES } from "../../features/audio-player/config";
-import { UserMenu } from "./UserMenu";
+import { AccountBadge } from "./AccountBadge";
 import "./sidebar.css";
 
 // Silhouettes come from the design config, so the nav keeps its exact look.
@@ -72,7 +72,7 @@ export function Sidebar() {
       </nav>
 
       <div className="sb-foot">
-        <UserMenu />
+        <AccountBadge />
       </div>
     </aside>
   );
