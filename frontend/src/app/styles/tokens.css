@@ -1,59 +1,61 @@
 /*
- * Design tokens — "Story Studio".
+ * Design tokens — "Sóng" audio UI, dark-first.
  *
- * Dark only: there is no light theme to switch to, so no component ever
- * hardcodes a colour. One tonal ramp feeds every surface, one soft red drives
- * playback/selection, and the deeper red is reserved for destructive actions.
+ * Depth comes from five background steps and 7% hairlines, not from grey
+ * borders or heavy shadows. One accent only: playing / progress / focus.
  */
 :root {
   color-scheme: dark;
 
-  /* Tonal ramp (page → raised) */
-  --bg: #0d0e11;
-  --surface: #121317;
-  --surface-2: #16171b;
-  --surface-3: #1f2128;
-  --control-bg: #16171b;
-  --border: #282a32;
-  --border-2: #343843;
+  /* 5 background steps, darkest → lightest */
+  --bg: #08090b;
+  --bg-elev: #0e1013;
+  --surface: #121418;
+  --surface-2: #171a1f;
+  --surface-3: #1d2126;
 
-  /* Floating panels (menus, popovers) sit above the card they open from */
-  --menu-bg: #1c1f26;
-  --menu-hover: #262a32;
+  /* Hairlines replace solid grey borders */
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.12);
 
-  --text: #f4f4f6;
-  --text-2: #a8acb8;
-  --text-muted: #8a8f9b;
-  --text-dim: #717582;
+  /* Aliases kept so existing components inherit the new skin unchanged */
+  --border: var(--line);
+  --border-2: var(--line-strong);
+  --control-bg: var(--surface);
+  --menu-bg: var(--surface-2);
+  --menu-hover: var(--surface-3);
+  --text-muted: #a9afb9;
+  --text-dim: #717783;
 
-  /* Playback / selection / focus */
-  --accent: #ffb4ab;
-  --accent-hover: #ffc9c2;
-  --accent-fg: #690005;
-  --accent-soft: #2b1a1c;
+  /* 3 text steps + 1 accent */
+  --text: #eceef2;
+  --text-2: #a9afb9;
+  --accent: #9be8c9;
+  --accent-hover: #b7f2dc;
+  --accent-fg: #06231a;
+  --accent-soft: rgb(155 232 201 / 0.12);
 
-  /* Destructive actions */
-  --danger: #d1433a;
-  --danger-hover: #b12c26;
+  /* Destructive stays red, never mint */
+  --danger: #d9554c;
+  --danger-hover: #e4716a;
   --danger-fg: #fffdfd;
-  --danger-soft: #2a1517;
+  --danger-soft: rgb(217 85 76 / 0.14);
   --success: #79b995;
 
-  --shadow-2: 0 12px 28px rgb(0 0 0 / 0.5);
-  --shadow-3: 0 32px 72px rgb(0 0 0 / 0.66);
-  --scrim: rgb(6 7 9 / 0.76);
+  --shadow-2: 0 18px 40px -22px rgb(0 0 0 / 0.9);
+  --shadow-3: 0 40px 80px -32px rgb(0 0 0 / 0.95);
+  --scrim: rgb(5 6 8 / 0.76);
 
-  /* Radii — controls 8, panels 16, dialogs 20, pills full */
-  --radius-xs: 6px;
+  /* Radii by role: actions square, blocks soft, only round controls round */
+  --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius: 8px;
+  --radius: 10px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-md: 10px;
-  --radius-btn: 8px;
-  --radius-full: 9999px;
+  --radius-xl: 16px;
+  --radius-btn: 4px;
+  --radius-full: 999px;
 
-  /* Spacing scale */
+  /* 4px scale */
   --gap-1: 4px;
   --gap-2: 8px;
   --gap-3: 12px;
@@ -63,32 +65,30 @@
   --gap-7: 32px;
   --gap-8: 40px;
 
-  /* Control heights — every interactive element snaps to one of these */
-  --control-h-sm: 32px;
-  --control-h: 36px;
-  --control-h-lg: 40px;
+  /* Control heights */
+  --control-h-sm: 26px;
+  --control-h: 32px;
+  --control-h-lg: 36px;
 
-  /* Type scale */
-  --fs-1: 11px;
-  --fs-2: 12px;
-  --fs-3: 13px;
-  --fs-4: 14px;
-  --fs-5: 15px;
-  --fs-6: 18px;
-  --fs-7: 28px;
+  /* Text scale — 13px body, three steps, numbers always tabular */
+  --fs-1: 10.5px;
+  --fs-2: 11px;
+  --fs-3: 11.5px;
+  --fs-4: 12.5px;
+  --fs-5: 13px;
+  --fs-6: 15px;
+  --fs-7: 22px;
 
-  --font-head: "Inter", system-ui, sans-serif;
-  --font-body: "Commissioner", "Inter", system-ui, sans-serif;
-  --font-mono: "Fira Code", ui-monospace, "Cascadia Mono", monospace;
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: var(--font-body);
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Motion */
-  --dur-state: 120ms ease-out;
-  --dur-enter: 200ms cubic-bezier(0.2, 0, 0, 1);
-  --dur-exit: 150ms cubic-bezier(0.3, 0, 1, 1);
+  --dur: 140ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* Shell metrics, shared by the sidebar and the content offset */
-  --sidebar-w: 264px;
-  --sidebar-w-collapsed: 72px;
-  --navbar-h: 60px;
-  --rail-w: 340px;
+  /* Shell metrics */
+  --rail-w: 64px;
+  --library-w: 304px;
+  --queue-w: 320px;
+  --navbar-h: 56px;
 }

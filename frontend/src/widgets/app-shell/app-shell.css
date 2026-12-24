@@ -1,55 +1,58 @@
 @layer components {
-  .admin-layout {
-    min-height: 100vh;
+  /* rail | library | stage [| queue] — one grid, four fixed metrics */
+  .app-shell {
+    display: grid;
+    grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr);
+    height: 100dvh;
     background: var(--bg);
+    transition: grid-template-columns var(--dur) var(--ease);
   }
 
-  .admin-main {
+  .app-shell.is-queue {
+    grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr) var(--queue-w);
+  }
+
+  .stage {
+    position: relative;
+    display: flex;
     min-width: 0;
-    min-height: 100vh;
-    margin-left: var(--sidebar-w);
-    transition: margin-left var(--dur-enter);
+    flex-direction: column;
+    overflow: hidden;
   }
 
-  .admin-layout.is-sidebar-collapsed .admin-main {
-    margin-left: var(--sidebar-w-collapsed);
+  .stage-body {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 
-  @media (max-width: 520px) {
-    .admin-main,
-    .admin-layout.is-sidebar-collapsed .admin-main {
-      margin-left: 0;
+  /* Admin keeps its own scroll box: a table must not clip its menu */
+  .stage-body--page {
+    padding: var(--gap-6) var(--gap-6) var(--gap-8);
+  }
+
+  @media (max-width: 1180px) {
+    .app-shell.is-queue {
+      grid-template-columns: var(--rail-w) var(--library-w) minmax(0, 1fr);
     }
   }
 
-  .admin-content {
-    padding-bottom: var(--gap-8);
-  }
-
-  /* One page gutter for every page: 24px, then 32px on wide desktops */
-  .admin-content .container {
-    width: min(100%, 1600px);
-    padding: var(--gap-6) var(--gap-4) 0;
-  }
-
-  @media (min-width: 768px) {
-    .admin-content .container {
-      padding-right: var(--gap-6);
-      padding-left: var(--gap-6);
+  @media (max-width: 900px) {
+    .app-shell,
+    .app-shell.is-queue {
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
     }
   }
 
-  @media (min-width: 1400px) {
-    .admin-content .container {
-      padding-right: var(--gap-7);
-      padding-left: var(--gap-7);
-    }
-  }
-
-  @media (max-width: 520px) {
-    .admin-content .container {
-      padding-right: var(--gap-4);
-      padding-left: var(--gap-4);
+  @media (max-width: 620px) {
+    .app-shell,
+    .app-shell.is-queue {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 }

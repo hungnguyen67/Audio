@@ -1,148 +1,100 @@
 @layer components {
-  .navbar {
-    position: sticky;
-    top: 0;
-    z-index: 100;
+  .topbar {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
+    gap: var(--gap-3);
     height: var(--navbar-h);
-    background: color-mix(in srgb, var(--surface) 86%, var(--bg));
-    border-bottom: 1px solid var(--border);
-    backdrop-filter: blur(12px);
+    flex: 0 0 auto;
+    padding: 0 var(--gap-5);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
   }
 
-  .navbar-inner {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--gap-4);
-    margin: 0 auto;
-    padding: 0 var(--gap-6) 0 var(--gap-4);
-  }
-
-  .admin-header-leading {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: var(--gap-2);
-  }
-
-  /* Breadcrumb: quiet, mono-free, one separator glyph */
-  .admin-crumbs {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-dim);
-    font-size: var(--fs-4);
-    font-weight: 500;
-  }
-
-  .admin-crumbs a {
-    color: var(--text-muted);
-    text-decoration: none;
-    transition: color var(--dur-state);
-  }
-
-  .admin-crumbs a:hover {
-    color: var(--text);
-  }
-
-  .admin-crumbs strong {
+  .crumbs {
     overflow: hidden;
-    color: var(--text);
-    font-weight: 600;
+    color: var(--text-dim);
+    font-size: var(--fs-3);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .admin-crumbs svg {
-    flex: 0 0 auto;
-    color: var(--text-dim);
-    opacity: 0.7;
+  .crumbs b {
+    color: var(--text-2);
+    font-weight: 500;
   }
 
-  .admin-header-actions {
+  .top-actions {
     display: flex;
-    flex: 0 0 auto;
     align-items: center;
-    gap: var(--gap-1);
+    gap: var(--gap-2);
+    margin-left: auto;
   }
 
-  .admin-notifications-button,
-  .admin-sidebar-toggle {
+  .top-divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 2px;
+    background: var(--line);
+  }
+
+  .icon-btn {
     display: grid;
+    width: 32px;
+    height: 32px;
     place-items: center;
-    width: var(--control-h-sm);
-    height: var(--control-h-sm);
-    padding: 0;
-    color: var(--text-muted);
-    background: transparent;
+    color: var(--text-dim);
+    background: none;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: var(--radius-btn);
     cursor: pointer;
     transition:
-      color var(--dur-state),
-      background var(--dur-state);
+      color var(--dur) var(--ease),
+      background-color var(--dur) var(--ease),
+      border-color var(--dur) var(--ease);
   }
 
-  .admin-notifications-button svg,
-  .admin-sidebar-toggle svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .admin-notifications-button:hover,
-  .admin-sidebar-toggle:hover {
+  .icon-btn:hover {
     color: var(--text);
     background: var(--surface-2);
   }
 
-  .admin-notification-indicator {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 6px;
-    height: 6px;
-    background: var(--accent);
-    border: 2px solid var(--surface);
-    border-radius: var(--radius-full);
+  .icon-btn.is-on {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: transparent;
   }
 
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Notifications keeps its dot inside the shared icon button */
   .admin-notifications-button {
     position: relative;
   }
 
-  .admin-header-divider {
-    width: 1px;
-    height: 20px;
-    margin: 0 6px;
-    background: var(--border);
+  .admin-notifications-button svg {
+    width: 16px;
+    height: 16px;
   }
 
-  .admin-main .navbar-inner {
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    justify-content: space-between;
+  .admin-notification-indicator {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border: 2px solid var(--bg-elev);
+    border-radius: var(--radius-full);
   }
 
-  @media (max-width: 640px) {
-    .navbar-inner {
+  @media (max-width: 620px) {
+    .topbar {
       padding: 0 var(--gap-4);
-    }
-  }
-
-  @media (max-width: 520px) {
-    .admin-layout .admin-sidebar-toggle,
-    .admin-crumbs {
-      display: none;
-    }
-
-    .navbar-inner {
-      justify-content: flex-end;
-      padding: 0 var(--gap-3);
     }
   }
 }

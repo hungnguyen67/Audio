@@ -1,3 +1,4 @@
 export { PlayerProvider } from "./model/PlayerProvider";
 export { usePlayer } from "./model/usePlayer";
-export { PlayerCard } from "./ui/PlayerCard";
+export { AudioControls } from "./ui/AudioControls";
+export { SPEEDS, VOICES } from "./config";

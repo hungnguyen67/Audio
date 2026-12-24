@@ -1,10 +1,4 @@
 @layer components {
-  .container {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 0 var(--gap-6);
-  }
-
   /* Page head: title + lede on the left, page actions on the right, and an
      optional toolbar row that always takes the full width underneath. */
   .page-hero {

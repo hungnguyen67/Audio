@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
+const BARS = 88;
+
 /**
- * Media state the player bar needs. Progressive (blob:) sources have no real
+ * Media state the player needs. Progressive (blob:) sources have no real
  * duration, so their playable window comes from `buffered` instead.
  */
 function readClock(audio) {
@@ -42,108 +44,170 @@ const CLOCK_EVENTS = [
 
 function useAudioClock(audio) {
   const [clock, setClock] = useState(() => readClock(audio));
+
   useEffect(() => {
     const sync = () => setClock(readClock(audio));
     CLOCK_EVENTS.forEach((name) => audio.addEventListener(name, sync));
     sync();
     return () => CLOCK_EVENTS.forEach((name) => audio.removeEventListener(name, sync));
   }, [audio]);
+
   return [clock, setClock];
 }
 
 function formatTime(seconds) {
-  const total = Math.max(0, Math.floor(seconds));
+  const total = Math.max(0, Math.round(seconds));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-export function AudioControls() {
+/* Deterministic pseudo-random bars: a chapter keeps its own silhouette */
+function barHeights(seed = "") {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 33 + seed.charCodeAt(index)) % 233280;
+  }
+  let x = hash || 7;
+  return Array.from({ length: BARS }, (_, index) => {
+    x = (x * 9301 + 49297) % 233280;
+    const wave = Math.sin((index / BARS) * Math.PI * 3.1) * 0.22 + 0.5;
+    return Math.max(8, Math.min(100, (x / 233280) * 62 + wave * 52));
+  });
+}
+
+export function AudioControls({ seed, onPrev, onNext, canPrev, canNext }) {
   const { audio, seekBy } = usePlayer();
   const [clock, setClock] = useAudioClock(audio);
+  const bars = useMemo(() => barHeights(seed), [seed]);
+  const trackRef = useRef(null);
   const span = Math.max(0, clock.end - clock.start);
   const position = Math.min(Math.max(clock.time, clock.start), clock.start + span);
-  const percent = (value) => (span ? ((Math.min(Math.max(value, clock.start), clock.start + span) - clock.start) / span) * 100 : 0);
+  const ratio = span ? (position - clock.start) / span : 0;
+  const playedBars = Math.round(ratio * BARS);
 
   const togglePlay = () => {
     if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   };
 
-  const scrub = (event) => {
-    const value = Number(event.currentTarget.value);
-    audio.currentTime = value;
-    // Paint the new position immediately; timeupdate follows on the next frame.
-    setClock((current) => ({ ...current, time: value }));
+  const seekToPointer = (event) => {
+    const box = trackRef.current?.getBoundingClientRect();
+    if (!box || !span) return;
+    const next = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    audio.currentTime = clock.start + next * span;
+    setClock((current) => ({ ...current, time: audio.currentTime }));
+  };
+
+  const onPointerDown = (event) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekToPointer(event);
+  };
+
+  const onPointerMove = (event) => {
+    if (event.buttons === 1) seekToPointer(event);
+  };
+
+  const onBarKey = (event) => {
+    if (event.key === "ArrowRight") seekBy(5);
+    if (event.key === "ArrowLeft") seekBy(-5);
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      togglePlay();
+    }
   };
 
   return (
     <>
-      {/* Seek line first, clock under it, transport centred beneath both */}
-      <div
-        className="audio-progress"
-        style={{
-          "--range-played": `${percent(position)}%`,
-          "--range-buffered": `${percent(Math.max(clock.buffered, position))}%`,
-        }}
-      >
-        <input
-          className="audio-range"
-          type="range"
-          min={clock.start}
-          max={clock.start + span}
-          step="0.1"
-          value={position}
-          onChange={scrub}
-          disabled={!clock.ready || span <= 0}
-          aria-label="Seek bar"
+      <div className="wave">
+        <div
+          ref={trackRef}
+          className={`wave-bars${clock.ready ? "" : " is-dim"}`}
+          role="slider"
+          tabIndex={0}
+          aria-label="Seek audio"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(span)}
+          aria-valuenow={Math.round(position)}
           aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
-        />
-        <div className="audio-clock">
-          <span className="audio-time is-current">{formatTime(position)}</span>
-          <span className="audio-time">
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onKeyDown={onBarKey}
+        >
+          {bars.map((height, index) => (
+            <i
+              key={index}
+              className={index < playedBars ? "on" : undefined}
+              style={{ height: `${height}%` }}
+            />
+          ))}
+        </div>
+        <div className="wave-times">
+          <b>{formatTime(position)}</b>
+          <span>
             {formatTime(span)}
             {clock.live ? " · generating" : ""}
           </span>
         </div>
       </div>
 
-      <div className="audio-transport">
-        <SeekButton step={-10} disabled={!span} onSeek={seekBy} />
+      <div className="transport">
         <button
           type="button"
-          className="audio-play-btn"
+          className="tbtn skip"
+          onClick={() => seekBy(-10)}
+          disabled={!span}
+          aria-label="Back 10 seconds"
+          title="Back 10 seconds"
+        >
+          −10s
+        </button>
+        <button
+          type="button"
+          className="tbtn"
+          onClick={onPrev}
+          disabled={!canPrev}
+          aria-label="Previous chapter"
+          title="Previous chapter"
+        >
+          <SkipBack size={17} fill="currentColor" strokeWidth={0} />
+        </button>
+        <button
+          type="button"
+          className="play"
           onClick={togglePlay}
           disabled={!clock.ready}
           aria-label={clock.paused ? "Play" : "Pause"}
+          aria-pressed={!clock.paused}
         >
           {clock.paused ? (
-            <Play size={15} fill="currentColor" strokeWidth={0} />
+            <Play size={21} fill="currentColor" strokeWidth={0} />
           ) : (
-            <Pause size={15} fill="currentColor" strokeWidth={0} />
+            <Pause size={21} fill="currentColor" strokeWidth={0} />
           )}
         </button>
-        <SeekButton step={10} disabled={!span} onSeek={seekBy} />
+        <button
+          type="button"
+          className="tbtn"
+          onClick={onNext}
+          disabled={!canNext}
+          aria-label="Next chapter"
+          title="Next chapter"
+        >
+          <SkipForward size={17} fill="currentColor" strokeWidth={0} />
+        </button>
+        <button
+          type="button"
+          className="tbtn skip"
+          onClick={() => seekBy(10)}
+          disabled={!span}
+          aria-label="Forward 10 seconds"
+          title="Forward 10 seconds"
+        >
+          +10s
+        </button>
       </div>
     </>
-  );
-}
-
-function SeekButton({ step, disabled, onSeek }) {
-  const back = step < 0;
-  const label = back ? "Back 10 seconds" : "Forward 10 seconds";
-  return (
-    <button
-      type="button"
-      className="audio-seek-btn"
-      onClick={() => onSeek(step)}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-    >
-      {back ? <RotateCcw size={14} aria-hidden="true" /> : <RotateCw size={14} aria-hidden="true" />}
-      <span>10s</span>
-    </button>
   );
 }

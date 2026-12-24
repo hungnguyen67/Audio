@@ -1,18 +1,17 @@
 /**
- * Cover art without assets: a stable duotone per story id paints the same
- * gradient on the library card and on the player rail, so a story keeps a
- * recognisable colour wherever it appears.
+ * Cover art without assets: a stable duotone per story id paints the card, the
+ * player cover and the glow behind the stage, so one story keeps one colour.
  *
- * The six pairs are picked from the app's dark ramp on purpose — a raw hue
- * rotation would eventually land on a muddy yellow-green that fights the UI.
+ * Hues are kept in the 36–58% lightness band the design asks for, which is what
+ * keeps white text and the 22% glow legible on top of them.
  */
 const COVERS = [
-  ["#7c2b3a", "#2a1116"], // oxblood
-  ["#2f3d5c", "#131825"], // slate
-  ["#4b3a24", "#1c1710"], // amber
-  ["#2c4a3f", "#121e1a"], // pine
-  ["#46305a", "#1a1222"], // plum
-  ["#33414c", "#141a1f"], // graphite
+  [172, 206], // sea
+  [24, 340], // ember
+  [286, 212], // dusk
+  [48, 16], // amber
+  [210, 258], // indigo
+  [330, 300], // plum
 ];
 
 export function coverHue(id = "") {
@@ -24,6 +23,11 @@ export function coverHue(id = "") {
 }
 
 export function coverStyle(id = "") {
-  const [from, to] = COVERS[coverHue(id)];
-  return { "--a": from, "--b": to };
+  const [a, b] = COVERS[coverHue(id)];
+  return {
+    "--a": `hsl(${a} 62% 44%)`,
+    "--b": `hsl(${b} 60% 18%)`,
+    "--art-a": a,
+    "--art-b": b,
+  };
 }

@@ -1,0 +1,204 @@
+@layer components {
+  .library-panel {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-elev);
+    border-right: 1px solid var(--line);
+  }
+
+  .lib-head {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    padding: var(--gap-4) var(--gap-4) var(--gap-3);
+  }
+
+  .lib-title {
+    font-size: var(--fs-6);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .lib-count {
+    margin-left: auto;
+    color: var(--text-dim);
+    font-size: var(--fs-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lib-add {
+    margin-left: 2px;
+  }
+
+  .lib-search {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    height: var(--control-h-lg);
+    margin: 0 var(--gap-3) var(--gap-3);
+    padding: 0 10px;
+    color: var(--text-dim);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    transition: border-color var(--dur) var(--ease);
+  }
+
+  .lib-search:focus-within {
+    border-color: var(--line-strong);
+  }
+
+  .lib-search input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    color: var(--text);
+    background: none;
+    border: 0;
+    outline: none;
+    font: inherit;
+    font-size: var(--fs-4);
+  }
+
+  .lib-search input::placeholder {
+    color: var(--text-dim);
+  }
+
+  .kbd {
+    padding: 2px 5px;
+    color: var(--text-dim);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 var(--gap-3) var(--gap-3);
+  }
+
+  .chip {
+    height: 26px;
+    padding: 0 10px;
+    color: var(--text-dim);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-full);
+    font: inherit;
+    font-size: var(--fs-3);
+    cursor: pointer;
+    transition:
+      color var(--dur) var(--ease),
+      background-color var(--dur) var(--ease),
+      border-color var(--dur) var(--ease);
+  }
+
+  .chip:hover {
+    color: var(--text-2);
+    border-color: var(--line-strong);
+  }
+
+  .chip[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: transparent;
+  }
+
+  .tracklist {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 var(--gap-2) var(--gap-4);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .track {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-2);
+    width: 100%;
+    padding: var(--gap-2);
+    color: inherit;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease),
+      border-color var(--dur) var(--ease);
+  }
+
+  .track:hover {
+    background: var(--surface);
+  }
+
+  .track[aria-current="true"] {
+    background: var(--surface-2);
+    border-color: var(--line);
+  }
+
+  .track:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .track-art {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(145deg, var(--a), var(--b));
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+
+  .track-body {
+    display: block;
+    min-width: 0;
+  }
+
+  .track-title {
+    display: block;
+    overflow: hidden;
+    font-size: var(--fs-4);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .track-meta {
+    display: block;
+    margin-top: 2px;
+    overflow: hidden;
+    color: var(--text-dim);
+    font-size: var(--fs-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .track-live {
+    margin-left: 6px;
+    color: var(--accent);
+  }
+
+  .tracklist-empty {
+    padding: var(--gap-5) var(--gap-3);
+    color: var(--text-dim);
+    font-size: var(--fs-3);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 900px) {
+    .library-panel {
+      display: none;
+    }
+  }
+}

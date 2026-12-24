@@ -1,324 +1,142 @@
 @layer components {
-  /* Player rail: card on top of the sticky column provided by story.css */
-  .player-card {
-    display: flex;
-    flex-direction: column;
-    padding: var(--gap-4);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-  }
-
-  .player-eyebrow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--gap-3);
-    margin-bottom: 10px;
-    color: var(--text-dim);
-    font-size: var(--fs-1);
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .player-counter {
-    font-family: var(--font-mono);
-    letter-spacing: 0.02em;
-  }
-
-  /* Cover art is the story colour, never an image */
-  .player-cover {
-    aspect-ratio: 4 / 3;
-    margin-bottom: var(--gap-3);
-    overflow: hidden;
-    background:
-      radial-gradient(120% 90% at 18% 10%, rgb(255 255 255 / 0.3), transparent 60%),
-      linear-gradient(148deg, var(--a), var(--b));
-    border-radius: 11px;
-    box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.9);
-  }
-
-  .player-cover::after {
-    display: block;
+  /* 88 bars, 64px tall: the one place that grows with the audio */
+  .wave {
     width: 100%;
-    height: 100%;
-    background: repeating-radial-gradient(
-      circle at 82% 86%,
-      rgb(8 9 11 / 0.14) 0 1px,
-      transparent 1px 9px
-    );
-    border-radius: inherit;
-    content: "";
+    max-width: 660px;
+    margin-top: var(--gap-6);
   }
 
-  .player-title {
-    display: -webkit-box;
-    overflow: hidden;
-    margin-bottom: 2px;
-    color: var(--text);
-    font-family: var(--font-head);
-    font-size: var(--fs-6);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    line-height: 1.35;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .player-status {
-    min-height: 16px;
-    margin-bottom: var(--gap-4);
-    color: var(--text-muted);
-    font-size: var(--fs-2);
-    line-height: 1.5;
-  }
-
-  /* Transport: toggle dead centre, ±10s balancing it on both sides */
-  .audio-transport {
+  .wave-bars {
     display: flex;
+    height: 64px;
+    align-items: flex-end;
+    gap: 2px;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .wave-bars:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
+
+  .wave-bars i {
+    min-height: 3px;
+    flex: 1 1 auto;
+    background: var(--surface-3);
+    border-radius: 1px;
+    transition: background-color 100ms linear;
+  }
+
+  .wave-bars i.on {
+    background: var(--accent);
+  }
+
+  .wave-bars.is-dim i {
+    opacity: 0.55;
+  }
+
+  .wave-times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: var(--gap-2);
+    color: var(--text-dim);
+    font-size: var(--fs-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wave-times b {
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  /* Transport: skip pair, chapter pair, 56px pill in the middle */
+  .transport {
+    display: flex;
+    width: 100%;
+    max-width: 660px;
     align-items: center;
     justify-content: center;
     gap: var(--gap-2);
-    margin-bottom: var(--gap-3);
+    margin-top: var(--gap-5);
   }
 
-  .audio-play-btn {
+  .tbtn {
     display: grid;
+    min-width: 38px;
+    height: 38px;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    color: var(--accent-fg);
-    background: var(--accent);
-    border: 0;
-    border-radius: var(--radius-full);
+    color: var(--text-2);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-btn);
     cursor: pointer;
     transition:
-      background var(--dur-state),
-      transform var(--dur-state),
-      opacity var(--dur-state);
+      color var(--dur) var(--ease),
+      background-color var(--dur) var(--ease);
   }
 
-  .audio-play-btn:hover:not(:disabled) {
-    background: var(--accent-hover);
+  .tbtn:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
   }
 
-  .audio-play-btn:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  .audio-play-btn:disabled {
+  .tbtn:disabled {
     cursor: not-allowed;
     opacity: 0.35;
   }
 
-  .audio-play-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  /* Seek line: thin, full-bleed, times under both ends */
-  .audio-progress {
-    display: grid;
-    gap: 2px;
-    margin-bottom: 2px;
-  }
-
-  .audio-range {
-    --track-h: 2px;
-    --thumb-d: 10px;
-    width: 100%;
-    min-width: 0;
-    height: 18px;
-    margin: 0;
-    appearance: none;
-    background: transparent;
-    cursor: pointer;
-    touch-action: pan-y;
-  }
-
-  .audio-range::-webkit-slider-runnable-track {
-    height: var(--track-h);
-    border-radius: var(--radius-full);
-    background: linear-gradient(
-      to right,
-      var(--accent) 0 var(--range-played),
-      color-mix(in srgb, var(--accent) 26%, var(--border-2)) var(--range-played) var(--range-buffered),
-      var(--border-2) var(--range-buffered) 100%
-    );
-    transition: height var(--dur-state);
-  }
-
-  .audio-range::-webkit-slider-thumb {
-    width: var(--thumb-d);
-    height: var(--thumb-d);
-    margin-top: calc((var(--track-h) - var(--thumb-d)) / 2);
-    appearance: none;
-    background: var(--accent);
-    border: 0;
-    border-radius: var(--radius-full);
-    box-shadow: 0 0 0 3px var(--surface);
-    opacity: 0;
-    transition: opacity var(--dur-state);
-  }
-
-  .audio-progress:hover .audio-range {
-    --track-h: 3px;
-  }
-
-  .audio-progress:hover .audio-range::-webkit-slider-thumb,
-  .audio-range:active::-webkit-slider-thumb,
-  .audio-range:focus-visible::-webkit-slider-thumb {
-    opacity: 1;
-  }
-
-  .audio-range::-moz-range-track {
-    height: var(--track-h);
-    border-radius: var(--radius-full);
-    background: linear-gradient(
-      to right,
-      var(--accent) 0 var(--range-played),
-      color-mix(in srgb, var(--accent) 26%, var(--border-2)) var(--range-played) var(--range-buffered),
-      var(--border-2) var(--range-buffered) 100%
-    );
-  }
-
-  .audio-range::-moz-range-thumb {
-    width: var(--thumb-d);
-    height: var(--thumb-d);
-    background: var(--accent);
-    border: 0;
-    border-radius: var(--radius-full);
-    box-shadow: 0 0 0 3px var(--surface);
-    opacity: 0;
-    transition: opacity var(--dur-state);
-  }
-
-  .audio-progress:hover .audio-range::-moz-range-thumb,
-  .audio-range:focus-visible::-moz-range-thumb {
-    opacity: 1;
-  }
-
-  .audio-range:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  .audio-range:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  /* Times sit under the line instead of squeezing it from both sides */
-  .audio-clock {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--text-dim);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .audio-clock .audio-time.is-current {
-    color: var(--text-2);
-  }
-
-  .ctrl-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--gap-2);
-  }
-
-  .ctrl-col {
-    min-width: 0;
-    flex: 1.4 1 94px;
-  }
-
-  .ctrl-col + .ctrl-col {
-    flex: 1 1 76px;
-  }
-
-  .ctrl-label {
-    display: block;
-    margin-bottom: 6px;
-    color: var(--text-dim);
-    font-size: var(--fs-1);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .player-card .player-select {
-    min-height: var(--control-h-sm);
-    padding: 0 30px 0 10px;
-    color: var(--text-2);
-    background: var(--control-bg);
-    border-color: var(--border);
-    border-radius: var(--radius);
-    font-size: var(--fs-3);
-  }
-
-  .player-card .player-select[aria-expanded="true"] {
-    border-color: var(--accent);
-  }
-
-  .player-card .select-option {
-    min-height: 32px;
-    font-size: var(--fs-3);
-  }
-
-  .audio-seek-btn {
-    display: inline-flex;
-    height: var(--control-h-sm);
-    align-items: center;
-    gap: 5px;
-    padding: 0 10px;
-    color: var(--text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius-full);
-    font: inherit;
-    font-size: var(--fs-2);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    transition:
-      color var(--dur-state),
-      background var(--dur-state);
-  }
-
-  .audio-seek-btn:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface-3);
-  }
-
-  .audio-seek-btn:focus-visible {
+  .tbtn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
-  .audio-seek-btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-  }
-
-  .player-note {
-    margin-top: var(--gap-3);
-    padding-top: var(--gap-3);
-    color: var(--text-dim);
-    border-top: 1px solid var(--border);
+  .tbtn.skip {
+    min-width: 40px;
     font-size: var(--fs-1);
-    line-height: 1.5;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
-  /* On phones the rail is the whole page width: a shorter cover keeps the
-     transport and the chapter list within one screen. */
-  @media (max-width: 520px) {
-    .player-cover {
-      aspect-ratio: 2 / 1;
+  .play {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    margin: 0 var(--gap-2);
+    place-items: center;
+    color: var(--accent-fg);
+    background: var(--accent);
+    border: 0;
+    border-radius: var(--radius-full);
+    box-shadow: 0 12px 34px -14px hsl(var(--art-a, 172) 85% 50% / 0.9);
+    cursor: pointer;
+    transition:
+      transform var(--dur) var(--ease),
+      filter var(--dur) var(--ease);
+  }
+
+  .play:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+
+  .play:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .play:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .play:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 620px) {
+    .wave-bars {
+      height: 48px;
     }
   }
 }
