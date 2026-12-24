@@ -87,56 +87,54 @@ export function AudioControls() {
   };
 
   return (
-    <div className="audio-controls-wrap" onClick={(event) => event.stopPropagation()}>
-      <div className="audio-controls">
-        <button
-          type="button"
-          className="audio-play-btn"
-          onClick={togglePlay}
-          disabled={!ready}
-          aria-label={paused ? "Phát" : "Tạm dừng"}
-        >
-          {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
-        </button>
-        <div className="audio-seek-wrap">
-          <input
-            className="audio-range"
-            type="range"
-            min={sliderMin}
-            max={sliderMax || 0}
-            step="any"
-            value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
-            style={{
-              "--range-progress": `${seekProgress}%`,
-            }}
-            disabled={!ready || duration <= 0}
-            aria-label="Thanh tua"
-            onPointerDown={(event) => {
-              seekingRef.current = true;
-              setSeekState({
-                value: Number(event.currentTarget.value),
-                min: Number(event.currentTarget.min),
-                max: Number(event.currentTarget.max),
-              });
-            }}
-            onChange={(event) => {
-              const value = Number(event.currentTarget.value);
-              if (seekingRef.current) {
-                setSeekState((state) => state && { ...state, value });
-                return;
-              }
-              setSeekState({ value, min: sliderMin, max: sliderMax });
-              audio.currentTime = value;
-            }}
-            onPointerUp={(event) => finishSeeking(event.currentTarget.value)}
-            onPointerCancel={(event) => finishSeeking(event.currentTarget.value)}
-            onBlur={(event) => finishSeeking(event.currentTarget.value)}
-          />
-        </div>
-        <span className="audio-time">
-          {formatTime(displayedTime)} / {formatTime(duration)}{live ? " · đang tạo" : ""}
-        </span>
+    <div className="audio-controls">
+      <button
+        type="button"
+        className="audio-play-btn"
+        onClick={togglePlay}
+        disabled={!ready}
+        aria-label={paused ? "Phát" : "Tạm dừng"}
+      >
+        {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+      </button>
+      <div className="audio-seek-wrap">
+        <input
+          className="audio-range"
+          type="range"
+          min={sliderMin}
+          max={sliderMax || 0}
+          step="any"
+          value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
+          style={{
+            "--range-progress": `${seekProgress}%`,
+          }}
+          disabled={!ready || duration <= 0}
+          aria-label="Thanh tua"
+          onPointerDown={(event) => {
+            seekingRef.current = true;
+            setSeekState({
+              value: Number(event.currentTarget.value),
+              min: Number(event.currentTarget.min),
+              max: Number(event.currentTarget.max),
+            });
+          }}
+          onChange={(event) => {
+            const value = Number(event.currentTarget.value);
+            if (seekingRef.current) {
+              setSeekState((state) => state && { ...state, value });
+              return;
+            }
+            setSeekState({ value, min: sliderMin, max: sliderMax });
+            audio.currentTime = value;
+          }}
+          onPointerUp={(event) => finishSeeking(event.currentTarget.value)}
+          onPointerCancel={(event) => finishSeeking(event.currentTarget.value)}
+          onBlur={(event) => finishSeeking(event.currentTarget.value)}
+        />
       </div>
+      <span className="audio-time">
+        {formatTime(displayedTime)} / {formatTime(duration)}{live ? " · đang tạo" : ""}
+      </span>
     </div>
   );
 }

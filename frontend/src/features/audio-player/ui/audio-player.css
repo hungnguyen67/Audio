@@ -6,9 +6,6 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    /* The transport row must react to the card's own width: on wide screens the
-       card sits in a narrow story column, which the viewport never reveals. */
-    container-type: inline-size;
   }
 
   .player-label {
@@ -28,15 +25,12 @@
     line-height: 1.5;
   }
 
-  .audio-controls-wrap {
-    margin-bottom: var(--gap-5);
-  }
-
   .audio-controls {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--gap-3);
+    margin-bottom: var(--gap-5);
   }
 
   .audio-play-btn {
@@ -70,23 +64,17 @@
   }
 
   .audio-seek-wrap {
-    position: relative;
     min-width: 0;
   }
 
   .audio-range {
-    width: 100%;
+    width: calc(100% - 8px);
     min-width: 0;
-    margin: 0;
+    height: 24px;
+    margin: 0 4px;
     appearance: none;
     background: transparent;
     cursor: pointer;
-  }
-
-  .audio-seek-wrap .audio-range {
-    width: calc(100% - 8px);
-    height: 24px;
-    margin-inline: 4px;
     touch-action: pan-y;
   }
 
@@ -151,19 +139,25 @@
     white-space: nowrap;
   }
 
+  /* Wrapping flex instead of a fixed grid: the seek pair simply drops onto its
+     own right-aligned line when the card is too narrow, so no width threshold
+     has to be maintained. Each control gets a basis wide enough for its text. */
   .ctrl-row {
-    display: grid;
-    /* Voice names are long, speeds are short: give each column the share of
-       width its content actually needs, and never less than the voice label
-       itself, so "Hoài My" can never be truncated. */
-    grid-template-columns: minmax(max-content, 1.4fr) minmax(92px, 1fr) auto;
-    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: var(--gap-3);
   }
 
+  /* Voice names are longer than speed labels, so the voice control also grows
+     faster than the speed one when there is spare width. */
   .ctrl-col {
-    flex: 1;
     min-width: 0;
+    flex: 1.4 1 94px;
+  }
+
+  .ctrl-col + .ctrl-col {
+    flex: 1 1 76px;
   }
 
   .ctrl-label {
@@ -191,11 +185,7 @@
     border-color: var(--accent);
   }
 
-  /* The menu keeps the player's denser type scale */
-  .player-card .select-menu {
-    font-size: var(--fs-3);
-  }
-
+  /* The player keeps its own denser option row than the shared menu */
   .player-card .select-option {
     min-height: 32px;
     font-size: var(--fs-3);
@@ -204,17 +194,17 @@
   .audio-seek-controls {
     display: flex;
     flex: 0 0 auto;
+    margin-left: auto;
     gap: var(--gap-1);
   }
 
   .audio-seek-controls button {
     display: inline-flex;
-    min-width: 44px;
     height: var(--control-h-sm);
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 0 6px;
+    padding: 0 4px;
     color: var(--text-muted);
     background: transparent;
     border: 1px solid transparent;
@@ -246,20 +236,6 @@
   @media (max-width: 1100px) {
     .player-card {
       position: static;
-    }
-  }
-
-  /* Card-based, not viewport-based: the same CSS must hold when the player is a
-     narrow side column on a wide desktop screen or a WebView at 125 % zoom. */
-  @container (max-width: 372px) {
-    .ctrl-row {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      row-gap: var(--gap-3);
-    }
-
-    .audio-seek-controls {
-      grid-column: 1 / -1;
-      justify-content: flex-end;
     }
   }
 }
