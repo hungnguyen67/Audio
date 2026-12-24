@@ -242,10 +242,13 @@
       order: -1;
     }
 
-    /* Stacked layout: keep the transport controls at a readable width instead
-       of stretching them across the whole content column. */
+    /* Stacked layout: the player keeps the same 400px measure it has in the
+       two-column layout (instead of stretching across the whole content
+       column) and centres itself, so it never hangs off the left edge. */
     .story-wrap > :last-child .player-card {
-      max-width: 560px;
+      width: 100%;
+      max-width: 400px;
+      margin-inline: auto;
     }
   }
 
