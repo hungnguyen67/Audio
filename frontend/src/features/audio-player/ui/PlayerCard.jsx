@@ -1,5 +1,5 @@
 import { Select } from "../../../shared/ui";
-import { AudioControls, SeekButtons } from "./AudioControls";
+import { AudioControls } from "./AudioControls";
 import { SPEEDS, VOICES } from "../config";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
@@ -34,7 +34,6 @@ export function PlayerCard() {
             onChange={(value) => settings.setSpeed(Number(value))}
           />
         </div>
-        <SeekButtons />
       </div>
     </div>
   );

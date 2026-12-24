@@ -55,7 +55,7 @@ function formatTime(seconds) {
 }
 
 export function AudioControls() {
-  const { audio } = usePlayer();
+  const { audio, seekBy } = usePlayer();
   const { currentTime, duration, minTime, paused, live, ready } = useAudioTime(audio);
   const [seekState, setSeekState] = useState(null);
   const seekingRef = useRef(false);
@@ -86,73 +86,84 @@ export function AudioControls() {
     else audio.pause();
   };
 
+  const canSeek = duration > 0;
+
   return (
-    <div className="audio-controls">
-      <button
-        type="button"
-        className="audio-play-btn"
-        onClick={togglePlay}
-        disabled={!ready}
-        aria-label={paused ? "Phát" : "Tạm dừng"}
-      >
-        {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
-      </button>
-      <div className="audio-seek-wrap">
-        <input
-          className="audio-range"
-          type="range"
-          min={sliderMin}
-          max={sliderMax || 0}
-          step="any"
-          value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
-          style={{
-            "--range-progress": `${seekProgress}%`,
-          }}
-          disabled={!ready || duration <= 0}
-          aria-label="Thanh tua"
-          onPointerDown={(event) => {
-            seekingRef.current = true;
-            setSeekState({
-              value: Number(event.currentTarget.value),
-              min: Number(event.currentTarget.min),
-              max: Number(event.currentTarget.max),
-            });
-          }}
-          onChange={(event) => {
-            const value = Number(event.currentTarget.value);
-            if (seekingRef.current) {
-              setSeekState((state) => state && { ...state, value });
-              return;
-            }
-            setSeekState({ value, min: sliderMin, max: sliderMax });
-            audio.currentTime = value;
-          }}
-          onPointerUp={(event) => finishSeeking(event.currentTarget.value)}
-          onPointerCancel={(event) => finishSeeking(event.currentTarget.value)}
-          onBlur={(event) => finishSeeking(event.currentTarget.value)}
-        />
+    <>
+      {/* Compact transport: the toggle sits dead centre, ±10s balance it */}
+      <div className="audio-transport">
+        <SeekButton step={-10} disabled={!canSeek} onSeek={seekBy} />
+        <button
+          type="button"
+          className="audio-play-btn"
+          onClick={togglePlay}
+          disabled={!ready}
+          aria-label={paused ? "Phát" : "Tạm dừng"}
+        >
+          {paused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+        </button>
+        <SeekButton step={10} disabled={!canSeek} onSeek={seekBy} />
       </div>
-      <span className="audio-time">
-        {formatTime(displayedTime)} / {formatTime(duration)}{live ? " · đang tạo" : ""}
-      </span>
-    </div>
+
+      <div className="audio-progress">
+        <span className="audio-time">{formatTime(displayedTime)}</span>
+        <div className="audio-seek-wrap">
+          <input
+            className="audio-range"
+            type="range"
+            min={sliderMin}
+            max={sliderMax || 0}
+            step="any"
+            value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
+            style={{
+              "--range-progress": `${seekProgress}%`,
+            }}
+            disabled={!ready || duration <= 0}
+            aria-label="Thanh tua"
+            onPointerDown={(event) => {
+              seekingRef.current = true;
+              setSeekState({
+                value: Number(event.currentTarget.value),
+                min: Number(event.currentTarget.min),
+                max: Number(event.currentTarget.max),
+              });
+            }}
+            onChange={(event) => {
+              const value = Number(event.currentTarget.value);
+              if (seekingRef.current) {
+                setSeekState((state) => state && { ...state, value });
+                return;
+              }
+              setSeekState({ value, min: sliderMin, max: sliderMax });
+              audio.currentTime = value;
+            }}
+            onPointerUp={(event) => finishSeeking(event.currentTarget.value)}
+            onPointerCancel={(event) => finishSeeking(event.currentTarget.value)}
+            onBlur={(event) => finishSeeking(event.currentTarget.value)}
+          />
+        </div>
+        <span className="audio-time">
+          {formatTime(duration)}{live ? " · đang tạo" : ""}
+        </span>
+      </div>
+    </>
   );
 }
 
-export function SeekButtons() {
-  const { audio, seekBy } = usePlayer();
-  const { duration } = useAudioTime(audio);
-  const canSeek = duration > 0;
+function SeekButton({ step, disabled, onSeek }) {
+  const back = step < 0;
+  const label = back ? "Lùi 10 giây" : "Tiến 10 giây";
   return (
-    <div className="audio-seek-controls" aria-label="Điều khiển tua audio">
-      <button type="button" onClick={() => seekBy(-10)} disabled={!canSeek} aria-label="Lùi 10 giây" title="Lùi 10 giây">
-        <RotateCcw size={17} aria-hidden="true" />
-        <span>10s</span>
-      </button>
-      <button type="button" onClick={() => seekBy(10)} disabled={!canSeek} aria-label="Tiến 10 giây" title="Tiến 10 giây">
-        <RotateCw size={17} aria-hidden="true" />
-        <span>10s</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="audio-seek-btn"
+      onClick={() => onSeek(step)}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+    >
+      {back ? <RotateCcw size={16} aria-hidden="true" /> : <RotateCw size={16} aria-hidden="true" />}
+      <span>10s</span>
+    </button>
   );
 }
