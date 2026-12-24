@@ -14,8 +14,8 @@
   --primary-container: #d1433a;
   --danger: #d1433a;
   --danger-hover: #b12c26;
-  --danger-fg: #fffdfa;
-  --on-danger: #fffdfa;
+  --danger-fg: #fffdfF;
+  --on-danger: #fffdfF;
   --danger-soft: rgb(209 67 58 / 0.14);
 
   /* Four surface steps, darkest → lightest */

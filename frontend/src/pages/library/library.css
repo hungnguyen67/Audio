@@ -183,6 +183,7 @@
   .card.is-active {
     background: var(--surface-c);
     border-color: rgb(255 180 171 / 0.55);
+    box-shadow: 0 0 0 1px rgb(255 180 171 / 0.18) inset;
   }
 
   /* 4:3 cover, three duotone layers, count pill in the corner */
@@ -265,10 +266,6 @@
     position: absolute;
     inset: 0;
     content: "";
-  }
-
-  .card-title a:hover {
-    color: var(--primary);
   }
 
   .card-meta {

@@ -104,15 +104,18 @@
     border: 0;
     border-radius: var(--r-full);
     cursor: pointer;
-    transition: filter var(--dur-state) var(--ease-state);
+    transition:
+      transform var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
   }
 
+  /* Press feel comes from the scale, exactly like the config */
   .play:hover:not(:disabled) {
-    filter: brightness(1.08);
+    transform: scale(1.04);
   }
 
   .play:active:not(:disabled) {
-    filter: brightness(0.94);
+    transform: scale(0.97);
   }
 
   .play:disabled {

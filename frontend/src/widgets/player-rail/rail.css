@@ -184,10 +184,6 @@
     appearance: none;
   }
 
-  .field select:hover {
-    border-color: var(--line-strong);
-  }
-
   .upnext {
     margin-top: auto;
     padding-top: var(--g-lg);

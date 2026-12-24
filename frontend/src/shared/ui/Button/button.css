@@ -26,7 +26,7 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--line-strong);
+    background: var(--surface-high);
   }
 
   .btn:disabled {
@@ -41,16 +41,15 @@
   /* Primary: the single filled action per surface */
   .btn-primary,
   .btn-dark {
-    color: #fffdfa;
+    color: var(--on-danger);
     background: var(--danger);
-    border-color: var(--danger);
+    border-color: transparent;
     font-weight: 500;
   }
 
   .btn-primary:hover:not(:disabled),
   .btn-dark:hover:not(:disabled) {
     background: var(--danger-hover);
-    border-color: var(--danger-hover);
   }
 
   /* Secondary: raised neutral, never a second red */
@@ -73,6 +72,7 @@
   .btn-ghost:hover:not(:disabled) {
     color: var(--on-surface);
     background: var(--surface-c);
+    border-color: transparent;
   }
 
   .btn-sm {
