@@ -24,6 +24,7 @@
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.14em;
+    line-height: 16px;
     text-transform: uppercase;
   }
 
@@ -31,6 +32,7 @@
     color: var(--outline);
     font-family: var(--font-mono);
     font-size: 11px;
+    line-height: 16px;
     white-space: nowrap;
   }
 
@@ -58,7 +60,7 @@
     max-width: 248px;
     flex: 0 0 auto;
     aspect-ratio: 1;
-    margin: 0 auto;
+    margin: 0;
     overflow: hidden;
     background:
       radial-gradient(110% 80% at 20% 12%, hsl(var(--art-a, 172) 74% 64%), transparent 62%),
@@ -151,30 +153,33 @@
     color: var(--outline);
     font-size: 10px;
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.12em;
+    line-height: 14px;
     text-transform: uppercase;
   }
 
   .field select {
     width: 100%;
     height: var(--control-h);
-    padding: 0 26px 0 10px;
+    padding: 0 22px 0 var(--g-sm);
     overflow: hidden;
     color: var(--on-surface);
     background-color: var(--surface-c);
-    background-image: linear-gradient(45deg, transparent 50%, var(--on-variant) 50%),
-      linear-gradient(135deg, var(--on-variant) 50%, transparent 50%);
+    background-image: linear-gradient(45deg, transparent 50%, var(--outline) 50%),
+      linear-gradient(135deg, var(--outline) 50%, transparent 50%);
     background-position:
-      right 14px center,
+      right 13px center,
       right 9px center;
     background-repeat: no-repeat;
     background-size:
-      5px 5px,
-      5px 5px;
+      4px 4px,
+      4px 4px;
     border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
-    font-family: inherit;
+    border-radius: var(--r);
+    font-family: var(--font-body);
     font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
     text-overflow: ellipsis;
     appearance: none;
   }
@@ -194,17 +199,17 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--g-sm);
-    margin-bottom: var(--g-xs);
+    margin-bottom: var(--g-md);
     color: var(--outline);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.14em;
+    line-height: 16px;
     text-transform: uppercase;
   }
 
   .upnext-head span {
-    font-family: var(--font-mono);
-    letter-spacing: 0;
+    font-weight: 500;
   }
 
   .next-row {
@@ -247,6 +252,7 @@
     overflow: hidden;
     color: var(--on-surface);
     font-size: 13px;
+    font-weight: 500;
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -256,7 +262,7 @@
     overflow: hidden;
     color: var(--outline);
     font-size: 11px;
-    line-height: 14px;
+    line-height: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

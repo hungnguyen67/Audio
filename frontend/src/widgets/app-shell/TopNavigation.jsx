@@ -20,19 +20,19 @@ export function TopNavigation() {
     ? "Manage stories"
     : pathname.startsWith("/story")
       ? routed?.title ?? "Story"
-      : "Library";
+      : "Stories";
 
   return (
     <header className="topbar">
       <nav className="crumbs" aria-label="Breadcrumb">
-        <Link to="/library">Workspace</Link>
+        <Link to="/library">Library</Link>
         <span aria-hidden="true">/</span>
         <b>{tail}</b>
       </nav>
 
       <div className="top-actions">
         <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
-          <Bell size={17} strokeWidth={1.7} aria-hidden="true" />
+          <Bell size={18} strokeWidth={1.7} aria-hidden="true" />
         </button>
 
         <button
@@ -42,14 +42,14 @@ export function TopNavigation() {
           disabled={!ready.length || busy}
           title={story ? `Merge ${ready.length} chapter(s) of ${story.title}` : "Nothing to download"}
         >
-          <Download className="btn-ico" size={15} strokeWidth={1.8} aria-hidden="true" />
+          <Download className="btn-ico" size={17} strokeWidth={1.8} aria-hidden="true" />
           {busy ? "Merging…" : `Download audio (${ready.length})`}
         </button>
 
         {/* On the admin page the hero already offers the same action */}
         {!pathname.startsWith("/admin") && (
           <Link to="/admin" className="btn btn-primary">
-            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+            <Plus size={17} strokeWidth={2} aria-hidden="true" />
             New story
           </Link>
         )}

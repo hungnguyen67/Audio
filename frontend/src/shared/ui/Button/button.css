@@ -11,10 +11,10 @@
     background: var(--surface-c);
     border: 1px solid var(--outline-v);
     border-radius: var(--r);
-    font-family: inherit;
-    font-size: var(--fs-4);
+    font-family: var(--font-body);
+    font-size: 14px;
     font-weight: 500;
-    line-height: 1;
+    line-height: 20px;
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
@@ -67,7 +67,7 @@
   .btn-ghost {
     color: var(--on-variant);
     background: transparent;
-    border-color: var(--outline-v);
+    border-color: transparent;
   }
 
   .btn-ghost:hover:not(:disabled) {
@@ -78,7 +78,8 @@
   .btn-sm {
     height: var(--control-h);
     padding: 0 var(--g-md);
-    font-size: var(--fs-3);
+    font-size: 13px;
+    line-height: 18px;
   }
 
   /* Icon-only square action */

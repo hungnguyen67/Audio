@@ -3,13 +3,19 @@
   .content-head {
     display: flex;
     align-items: flex-end;
-    justify-content: space-between;
     gap: var(--g-lg);
+    flex-wrap: wrap;
     margin-bottom: var(--g-xl);
   }
 
+  .content-head .grow {
+    flex: 1 1 260px;
+  }
+
   .content-head h1 {
+    margin-bottom: var(--g-xs);
     color: var(--on-surface);
+    font-family: var(--font-head);
     font-size: 28px;
     font-weight: 600;
     letter-spacing: -0.4px;
@@ -17,7 +23,6 @@
   }
 
   .lede {
-    margin-top: var(--g-xs);
     color: var(--on-variant);
     font-size: 15px;
     line-height: 24px;
@@ -25,7 +30,7 @@
 
   .search {
     display: flex;
-    width: 264px;
+    width: 240px;
     height: var(--control-h-lg);
     flex: 0 0 auto;
     align-items: center;
@@ -38,7 +43,7 @@
   }
 
   .search:focus-within {
-    border-color: var(--line-strong);
+    border-color: var(--outline);
   }
 
   .search svg {
@@ -52,8 +57,9 @@
     color: var(--on-surface);
     background: none;
     border: 0;
-    font-family: inherit;
-    font-size: 13px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 20px;
     outline: none;
   }
 
@@ -69,7 +75,8 @@
     flex: 0 0 auto;
     padding: 1px 5px;
     color: var(--outline);
-    background: var(--surface-high);
+    background: none;
+    border: 1px solid var(--outline-v);
     border-radius: var(--r-sm);
     font-family: var(--font-mono);
     font-size: 10px;
@@ -81,6 +88,7 @@
     display: flex;
     align-items: center;
     gap: var(--g-sm);
+    flex-wrap: wrap;
     margin-bottom: var(--g-lg);
   }
 
@@ -92,61 +100,50 @@
     display: inline-flex;
     height: var(--control-h-sm);
     align-items: center;
-    gap: 6px;
+    justify-content: center;
     padding: 0 var(--g-md);
     color: var(--on-variant);
-    background: var(--surface-c);
+    background: transparent;
     border: 1px solid var(--outline-v);
     border-radius: var(--r-full);
-    font-family: inherit;
+    font-family: var(--font-body);
     font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
     transition:
       background-color var(--dur-state) var(--ease-state),
-      color var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state);
+      color var(--dur-state) var(--ease-state);
   }
 
   .chip:hover {
     color: var(--on-surface);
-    border-color: var(--line-strong);
+    background: var(--surface-c);
   }
 
   .chip[aria-pressed="true"] {
-    color: #fffdfa;
+    color: var(--on-danger);
     background: var(--primary-container);
-    border-color: var(--primary-container);
-  }
-
-  .chip b {
-    color: inherit;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 400;
-    opacity: 0.75;
+    border-color: transparent;
   }
 
   .sort {
     display: inline-flex;
     height: var(--control-h-sm);
-    align-items: center;
-    gap: 6px;
-    padding: 0 var(--g-sm);
+    align-items: stretch;
     color: var(--on-variant);
-    background: var(--surface-c);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
-  }
-
-  .sort svg {
-    color: var(--outline);
   }
 
   .sort select {
+    height: 100%;
+    padding: 0 var(--g-sm);
     color: inherit;
-    background: none;
-    border: 0;
-    font-family: inherit;
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-sm);
+    font-family: var(--font-body);
     font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
     outline: none;
     cursor: pointer;
   }
@@ -164,10 +161,11 @@
   }
 
   .card {
+    position: relative;
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: var(--g-sm);
+    gap: var(--g-md);
     padding: var(--g-md);
     background: var(--surface-low);
     border: 1px solid var(--outline-v);
@@ -254,7 +252,7 @@
     font-family: var(--font-head);
     font-size: 18px;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.15px;
     line-height: 26px;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
@@ -270,10 +268,6 @@
 
   .card-title a:hover {
     color: var(--primary);
-  }
-
-  .card {
-    position: relative;
   }
 
   .card-meta {
@@ -306,17 +300,15 @@
     position: relative;
     z-index: 1;
     display: grid;
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
     flex: 0 0 auto;
     margin-left: auto;
     place-items: center;
-    color: var(--outline);
+    color: var(--on-variant);
     background: none;
     border: 0;
-    border-radius: var(--r-sm);
-    font-size: 14px;
-    line-height: 1;
+    border-radius: var(--r);
     transition:
       color var(--dur-state) var(--ease-state),
       background-color var(--dur-state) var(--ease-state);
@@ -324,7 +316,7 @@
 
   .card-manage:hover {
     color: var(--on-surface);
-    background: var(--surface-high);
+    background: var(--surface-c);
   }
 
   .new-tile {
@@ -333,11 +325,15 @@
     align-items: center;
     justify-content: center;
     gap: var(--g-sm);
+    padding: var(--g-lg);
     color: var(--outline);
     background: transparent;
     border: 1px dashed #343843;
     border-radius: var(--r-lg);
-    font-size: 13px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
     transition:
       color var(--dur-state) var(--ease-state),
       border-color var(--dur-state) var(--ease-state),
@@ -345,9 +341,40 @@
   }
 
   .new-tile:hover {
+    color: var(--primary);
+    background: rgb(255 180 171 / 0.04);
+    border-color: rgb(255 180 171 / 0.5);
+  }
+
+  /* Empty panel: dashed frame, headline and a hint */
+  .empty {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--g-md);
+    padding: var(--g-sec) var(--g-lg);
+    border: 1px dashed var(--outline-v);
+    border-radius: var(--r-lg);
+    text-align: center;
+  }
+
+  .empty.is-on {
+    display: flex;
+  }
+
+  .empty h2 {
     color: var(--on-surface);
-    background: var(--surface-low);
-    border-color: var(--line-strong);
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.15px;
+    line-height: 26px;
+  }
+
+  .empty p {
+    color: var(--on-variant);
+    font-size: 14px;
+    line-height: 22px;
   }
 
   .lib-note {
@@ -361,6 +388,10 @@
       flex-direction: column;
       align-items: stretch;
       gap: var(--g-md);
+    }
+
+    .content-head .grow {
+      flex: 0 0 auto;
     }
 
     .search {

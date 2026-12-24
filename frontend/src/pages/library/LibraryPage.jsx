@@ -1,20 +1,16 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { Plus, Search } from "lucide-react";
+import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { selectStories, selectStoriesStatus } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./library.css";
 
-const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "ready", label: "With audio" },
-  { id: "draft", label: "Drafts" },
-];
-
-const withAudio = (story) => story.chapters.filter((chapter) => chapter.audioCount).length;
+const chaptersOf = (story) => story.chapters.length;
+const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioCount).length;
+const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
 
 export function LibraryPage() {
   const stories = useSelector(selectStories);
@@ -24,7 +20,7 @@ export function LibraryPage() {
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [order, setOrder] = useState("newest");
+  const [order, setOrder] = useState("recent");
   const searchRef = useRef(null);
 
   const onSearchKeyDown = (event) => {
@@ -38,37 +34,33 @@ export function LibraryPage() {
     const needle = query.trim().toLowerCase();
     return stories
       .filter((story) => {
-        if (filter === "ready" && withAudio(story) === 0) return false;
-        if (filter === "draft" && withAudio(story) > 0) return false;
+        if (filter === "listening" && current?.storyId !== story.id) return false;
+        if (filter === "downloaded" && readyOf(story) === 0) return false;
         if (!needle) return true;
         return `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle);
       })
-      .sort((left, right) =>
-        order === "title" ? left.title.localeCompare(right.title) : 0,
-      );
-  }, [stories, query, filter, order]);
-
-  const readyTotal = stories.reduce((sum, story) => sum + withAudio(story), 0);
-  const chapterTotal = stories.reduce((sum, story) => sum + story.chapters.length, 0);
+      .sort((left, right) => {
+        if (order === "title") return left.title.localeCompare(right.title);
+        if (order === "longest") return isLongest(left, right);
+        return 0;
+      });
+  }, [stories, query, filter, order, current]);
 
   return (
     <div className="library" onKeyDown={onSearchKeyDown}>
       <div className="content-head">
-        <div>
+        <div className="grow">
           <h1>Story library</h1>
-          <p className="lede">
-            {stories.length} {stories.length === 1 ? "story" : "stories"} · {chapterTotal} chapters,{" "}
-            {readyTotal} with audio
-          </p>
+          <p className="lede">Pick a story, then choose a chapter to start listening.</p>
         </div>
 
         <div className="search">
-          <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+          <Search size={18} strokeWidth={1.8} aria-hidden="true" />
           <input
             ref={searchRef}
             type="search"
             value={query}
-            placeholder="Search stories"
+            placeholder="Search stories…"
             aria-label="Search stories"
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -77,55 +69,60 @@ export function LibraryPage() {
       </div>
 
       <div className="toolbar">
-        {FILTERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="chip"
-            aria-pressed={filter === item.id}
-            onClick={() => setFilter(item.id)}
-          >
-            {item.label}
-            {item.id === "all" && <b>{stories.length}</b>}
-          </button>
-        ))}
+        <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+          All · {stories.length}
+        </button>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={filter === "listening"}
+          onClick={() => setFilter("listening")}
+        >
+          Listening
+        </button>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={filter === "downloaded"}
+          onClick={() => setFilter("downloaded")}
+        >
+          Downloaded
+        </button>
 
         <span className="toolbar-spacer" />
 
         <label className="sort">
-          <select
-            value={order}
-            aria-label="Sort stories"
-            onChange={(event) => setOrder(event.target.value)}
-          >
-            <option value="newest">Recently added</option>
+          <select value={order} aria-label="Sort stories" onChange={(event) => setOrder(event.target.value)}>
+            <option value="recent">Recently updated</option>
             <option value="title">Title A–Z</option>
+            <option value="longest">Longest first</option>
           </select>
         </label>
       </div>
 
-      {status === "failed" && <p className="lib-note">Could not load the library. Reload the page.</p>}
-
       <div className="grid">
         {shown.map((story) => {
-          const ready = withAudio(story);
           const listening = current?.storyId === story.id;
+          const chapters = chaptersOf(story);
           return (
             <article key={story.id} className={`card${listening ? " is-live" : ""}`}>
               <div className="cover" style={coverStyle(story.id)}>
                 <span className="cover-tag">
-                  {story.chapters.length} {story.chapters.length === 1 ? "chapter" : "chapters"}
+                  {chapters} {chapters === 1 ? "chapter" : "chapters"}
                 </span>
                 {listening && <span className="cover-state">Listening</span>}
               </div>
 
-              <h3 className="card-title">
-                <Link to={`/story/${story.id}`}>{story.title}</Link>
-              </h3>
-              <p className="card-meta">
-                {story.chapters.length} {story.chapters.length === 1 ? "chapter" : "chapters"} ·{" "}
-                {ready} with audio
-              </p>
+              <div>
+                <h3 className="card-title">
+                  <Link to={`/story/${story.id}`}>{story.title}</Link>
+                </h3>
+                <p className="card-meta">
+                  {`${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${
+                    readyOf(story) === 0 ? "No audio yet" : "Audio ready"
+                  }`}
+                </p>
+              </div>
 
               <div className="card-foot">
                 <span className="slug">{slugOf(story)}</span>
@@ -136,28 +133,33 @@ export function LibraryPage() {
                   aria-label={`Manage ${story.title}`}
                   title="Manage chapters"
                 >
-                  ⋯
+                  <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
                 </button>
               </div>
             </article>
           );
         })}
 
-        <Link to="/admin" className="new-tile">
-          <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
-          <span>New story</span>
-        </Link>
+        {shown.length > 0 && (
+          <Link to="/admin" className="new-tile">
+            <Plus size={22} strokeWidth={1.8} aria-hidden="true" />
+            <span>New story</span>
+          </Link>
+        )}
       </div>
 
-      {status === "succeeded" && shown.length === 0 && (
-        <p className="lib-note">
+      <div className={`empty${status === "succeeded" && shown.length === 0 ? " is-on" : ""}`}>
+        <h2>{query ? "No stories match" : "Nothing here yet"}</h2>
+        <p>
           {stories.length === 0
-            ? "The library is empty. Create your first story to start listening."
+            ? "Create your first story to start listening."
             : query
-              ? "No story matches this search."
-              : "No story in this filter."}
+              ? "Clear the search or switch back to “All”."
+              : "Switch back to “All” to see every story."}
         </p>
-      )}
+      </div>
+
+      {status === "failed" && <p className="lib-note">Could not load the library. Reload the page.</p>}
     </div>
   );
 }

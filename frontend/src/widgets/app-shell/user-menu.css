@@ -7,22 +7,19 @@
     display: flex;
     width: 100%;
     align-items: center;
-    gap: 10px;
-    padding: var(--g-xs);
+    gap: var(--g-md);
+    padding: 0;
     color: inherit;
     background: none;
-    border: 1px solid transparent;
+    border: 0;
     border-radius: var(--r);
     text-align: left;
-    transition:
-      background-color var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state);
+    transition: background-color var(--dur-state) var(--ease-state);
   }
 
   .user-trigger:hover,
   .user-trigger[aria-expanded="true"] {
     background: var(--surface-c);
-    border-color: var(--outline-v);
   }
 
   .user-avatar {
@@ -31,12 +28,13 @@
     width: 28px;
     height: 28px;
     place-items: center;
-    color: var(--on-danger);
-    background: linear-gradient(150deg, #e2705f, var(--danger) 62%, #93221d);
+    color: var(--on-surface);
+    background: var(--surface-high);
     border-radius: var(--r-full);
-    font-family: var(--font-head);
+    font-family: var(--font-body);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
+    letter-spacing: 0.04em;
   }
 
   .user-who {

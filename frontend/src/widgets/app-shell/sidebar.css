@@ -12,8 +12,8 @@
   .sb-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 0 var(--g-xs);
+    gap: var(--g-md);
+    padding: 0 var(--g-sm);
   }
 
   .brand-mark {
@@ -22,11 +22,11 @@
     width: 32px;
     height: 32px;
     place-items: center;
-    color: #3c0700;
+    color: #3b0805;
     background: linear-gradient(150deg, #ffb4ab, #d1433a);
     border-radius: var(--r);
-    font-family: var(--font-mono);
-    font-size: 12px;
+    font-family: var(--font-head);
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.02em;
   }
@@ -35,7 +35,6 @@
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 1px;
   }
 
   .brand-text b {
@@ -43,16 +42,18 @@
     font-family: var(--font-head);
     font-size: 15px;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    letter-spacing: -0.1px;
+    line-height: 20px;
   }
 
   .brand-text span {
     color: var(--outline);
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
     font-size: 10px;
-    letter-spacing: 0.14em;
-    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 12px;
+    text-transform: uppercase;
   }
 
   .sb-nav {
@@ -62,13 +63,13 @@
   }
 
   .nav-label {
-    margin-bottom: var(--g-sm);
-    padding: 0 12px;
+    padding: 0 var(--g-md) var(--g-sm);
     color: var(--outline);
     font-family: var(--font-body);
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.12em;
+    line-height: 16px;
     text-transform: uppercase;
   }
 
@@ -76,22 +77,39 @@
     display: flex;
     height: 36px;
     align-items: center;
-    gap: 10px;
-    padding: 0 12px;
+    gap: var(--g-md);
+    padding: 0 var(--g-md);
     color: var(--on-variant);
+    border: 0;
     border-radius: var(--r);
+    background: transparent;
+    font-family: var(--font-body);
     font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+    white-space: nowrap;
     transition:
       background-color var(--dur-state) var(--ease-state),
       color var(--dur-state) var(--ease-state);
   }
 
-  .nav-item svg {
-    flex: 0 0 auto;
-    color: var(--outline);
+  .nav-item .ico {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
   }
 
-  .nav-item:hover {
+  .nav-item:disabled {
+    cursor: default;
+  }
+
+  .nav-item:not(:disabled):hover {
     color: var(--on-surface);
     background: var(--surface-c);
   }
@@ -99,17 +117,15 @@
   .nav-item[aria-current="page"] {
     color: var(--on-surface);
     background: var(--surface-high);
-    font-weight: 500;
   }
 
-  .nav-item[aria-current="page"] svg {
+  .nav-item[aria-current="page"] .ico {
     color: var(--primary);
   }
 
   .nav-text {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .nav-count {
@@ -117,18 +133,21 @@
     color: var(--outline);
     font-family: var(--font-mono);
     font-size: 12px;
+    line-height: 16px;
   }
 
   .sb-foot {
+    display: flex;
+    align-items: center;
     margin-top: auto;
-    padding-top: var(--g-md);
-    border-top: 1px solid var(--outline-v);
+    padding: var(--g-sm);
   }
 
   /* Icon rail: labels give way to the icons */
   @media (max-width: 900px) {
     .sidebar {
       align-items: center;
+      gap: var(--g-lg);
       padding: var(--g-lg) var(--g-sm);
     }
 
@@ -155,7 +174,7 @@
     }
 
     .sb-foot {
-      width: 100%;
+      padding: 0;
     }
   }
 }

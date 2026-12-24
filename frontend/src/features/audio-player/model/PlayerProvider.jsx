@@ -45,6 +45,7 @@ export function PlayerProvider({ children }) {
   const audio = useMemo(() => new Audio(), []);
   const [current, setCurrent] = useState(null); // { storyId, chapterId }
   const [status, setStatus] = useState(IDLE_STATUS);
+  const [isPlaying, setIsPlaying] = useState(false);
   const settings = usePlaybackSettings(audio);
 
   const story = useSelector(selectStoryById(current?.storyId));
@@ -162,6 +163,17 @@ export function PlayerProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const onPlay = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    return () => {
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+    };
+  }, [audio]);
+
+  useEffect(() => {
     const onEnded = () => {
       const { story: currentStory, current: now } = latest.current;
       if (!currentStory || !now) return;
@@ -195,12 +207,13 @@ export function PlayerProvider({ children }) {
       chapter,
       status,
       settings,
+      isPlaying,
       play,
       stop,
       seekBy,
       changeVoice,
     }),
-    [audio, current, chapter, status, settings, play, stop, seekBy, changeVoice],
+    [audio, current, chapter, status, settings, isPlaying, play, stop, seekBy, changeVoice],
   );
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

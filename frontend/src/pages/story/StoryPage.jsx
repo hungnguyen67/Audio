@@ -27,6 +27,7 @@ export function StoryPage() {
   const chapters = story?.chapters ?? [];
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioCount), [chapters]);
   const chosen = ready.filter((chapter) => picked.includes(chapter.id));
+  const target = chosen.length ? chosen : ready;
   const allPicked = ready.length > 0 && chosen.length === ready.length;
 
   if (!story) {
@@ -70,12 +71,11 @@ export function StoryPage() {
   return (
     <div className="story">
       <div className="content-head">
-        <div>
+        <div className="grow">
           <p className="crumb-slug">{slugOf(story)}</p>
           <h1>{story.title}</h1>
           <p className="lede">
-            {chapters.length} {chapters.length === 1 ? "chapter" : "chapters"} · {ready.length} with
-            audio
+            {`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} · ${ready.length} with audio`}
           </p>
         </div>
 
@@ -83,15 +83,15 @@ export function StoryPage() {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => download(chosen, (error) => toast.error("Download failed", error.message))}
-            disabled={!chosen.length || busy}
-            title="Merge the selected chapters into one MP3"
+            onClick={() => download(target, (error) => toast.error("Download failed", error.message))}
+            disabled={!target.length || busy}
+            title="Merge these chapters into one MP3"
           >
-            <Download size={15} strokeWidth={1.8} aria-hidden="true" />
-            {busy ? "Merging…" : `Download (${chosen.length})`}
+            <Download size={17} strokeWidth={1.8} aria-hidden="true" />
+            {busy ? "Merging…" : `Download (${target.length})`}
           </button>
           <button type="button" className="btn btn-primary" onClick={() => editor.actions.openStory(story)}>
-            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+            <Plus size={17} strokeWidth={2} aria-hidden="true" />
             Add chapter
           </button>
         </div>
