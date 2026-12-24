@@ -30,10 +30,10 @@ export function splitTextIntoEpisodes(
   firstChapterNumber = 1,
 ) {
   if (!Number.isSafeInteger(charactersPerEpisode) || charactersPerEpisode < 1) {
-    throw new RangeError("Số ký tự mỗi tập phải là số nguyên lớn hơn 0.");
+    throw new RangeError("Characters per episode must be an integer greater than 0.");
   }
   if (!Number.isSafeInteger(firstChapterNumber) || firstChapterNumber < 1) {
-    throw new RangeError("Số chương đầu tiên phải là số nguyên dương.");
+    throw new RangeError("The first chapter number must be a positive integer.");
   }
 
   let remaining = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
@@ -56,7 +56,7 @@ export function splitTextIntoEpisodes(
 
     const episode = remaining.slice(0, boundary).trim();
     if (!episode) {
-      throw new Error("Không thể chia nội dung TXT thành các tập.");
+      throw new Error("Could not split the TXT content into episodes.");
     }
     episodes.push(episode);
     remaining = remaining.slice(boundary).trim();
@@ -64,7 +64,7 @@ export function splitTextIntoEpisodes(
 
   return episodes.map((content, index) => ({
     chapterNumber: firstChapterNumber + index,
-    title: `Tập ${firstChapterNumber + index}`,
+    title: `Episode ${firstChapterNumber + index}`,
     content,
   }));
 }

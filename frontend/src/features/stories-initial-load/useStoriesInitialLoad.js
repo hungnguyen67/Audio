@@ -10,7 +10,7 @@ export function useStoriesInitialLoad() {
     dispatch(fetchStories())
       .then((action) => {
         if (fetchStories.rejected.match(action) && !action.meta.condition) {
-          toast.error("Không thể tải thư viện", action.error.message, 5000);
+          toast.error("Could not load the library", action.error.message, 5000);
         }
       });
   }, [dispatch]);

@@ -7,7 +7,7 @@ import { editorReducer, initialEditorState } from "./editorReducer";
 export function useChapterEditor() {
   const [state, dispatch] = useReducer(editorReducer, initialEditorState);
   const story = useSelector(selectStoryById(state.storyId));
-  const openToken = useRef(0); // bỏ kết quả tải nội dung chương cũ nếu đã mở/đóng cái khác
+  const openToken = useRef(0); // drops a stale chapter load when something else opened or closed
 
   const actions = useMemo(
     () => ({

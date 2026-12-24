@@ -4,20 +4,20 @@ import { SPEEDS, VOICES } from "../config";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
-/** Bản đầy đủ, hiển thị trong trang truyện. Mọi state lấy từ context. */
+/** Full card shown on the story page. All state comes from the context. */
 export function PlayerCard() {
   const { status, settings, changeVoice } = usePlayer();
 
   return (
     <div className="player-card">
-      <div className="player-label">Đang phát</div>
+      <div className="player-label">Now playing</div>
 
       <div className="player-status">{status}</div>
       <AudioControls />
 
       <div className="ctrl-row">
         <div className="ctrl-col">
-          <label className="ctrl-label">Giọng đọc</label>
+          <label className="ctrl-label">Voice</label>
           <Select
             className="player-select"
             value={settings.voice}
@@ -26,7 +26,7 @@ export function PlayerCard() {
           />
         </div>
         <div className="ctrl-col">
-          <label className="ctrl-label">Tốc độ</label>
+          <label className="ctrl-label">Speed</label>
           <Select
             className="player-select"
             value={settings.speed}

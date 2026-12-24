@@ -106,7 +106,7 @@ fn update<F: FnOnce(&mut Job)>(state: &AppState, job_id: &str, change: F) {
 pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<String>) -> Result<Response, ApiError> {
     let _guard = state.start_lock.lock().await;
     let voice = normalize_voice(voice.as_deref())
-        .ok_or_else(|| ApiError::bad_request("Giọng đọc không hợp lệ. Chỉ hỗ trợ Hoài My."))?;
+        .ok_or_else(|| ApiError::bad_request("Unsupported voice. Only Hoai My is available."))?;
 
     let mut transaction = state.pool.begin().await?;
     let chapter: Option<(i64, String, String)> = sqlx::query_as(
@@ -116,7 +116,7 @@ pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<Strin
     .fetch_optional(&mut *transaction)
     .await?;
     let Some((chapter_number, chapter_title, content)) = chapter else {
-        return Err(ApiError::not_found("Không tìm thấy tập."));
+        return Err(ApiError::not_found("Chapter not found."));
     };
 
     let chapter_hash = text::chapter_content_hash(&content);
@@ -269,7 +269,7 @@ async fn run(
     update(&state, &job_id, |job| job.total_chunks = chunks.len());
     let label = chapter_title.split_whitespace().collect::<Vec<_>>().join(" ");
     log_line!(
-        "[audio {}] Bắt đầu Tập {} \"{}\" ({}): {} ký tự, chia thành {} đoạn.",
+        "[audio {}] Starting chapter {} \"{}\" ({}): {} characters split into {} chunks.",
         job_id,
         chapter_number,
         label,
@@ -288,7 +288,7 @@ async fn run(
             let seconds = started.elapsed().as_secs_f64();
             let characters = content.chars().count();
             log_line!(
-                "[audio {}] HOÀN TẤT Tập {} \"{}\" ({}).\n  Kết quả: {} ký tự; {} byte ({:.2} MiB) audio.\n  Hiệu suất: {:.2}s tổng; {:.1} ký tự/s.",
+                "[audio {}] FINISHED chapter {} \"{}\" ({}).\n  Result: {} characters; {} bytes ({:.2} MiB) of audio.\n  Throughput: {:.2}s total; {:.1} characters/s.",
                 job_id,
                 chapter_number,
                 label,
@@ -307,7 +307,7 @@ async fn run(
             });
         }
         Err(error) => {
-            log_line!("[audio {}] THẤT BẠI Tập {} \"{}\" ({}): {}", job_id, chapter_number, label, chapter_id, error);
+            log_line!("[audio {}] FAILED chapter {} \"{}\" ({}): {}", job_id, chapter_number, label, chapter_id, error);
             fail(&state, &job_id, &cache_id, &error).await;
         }
     }
@@ -484,7 +484,7 @@ async fn synthesize_one(
             Ok(audio) => {
                 clear_active(&state, &job_id, index as i64);
                 log_line!(
-                    "[audio {}] Đã tạo đoạn {}/{} ({} byte, {:.2}s, {} lần thử lại).",
+                    "[audio {}] Chunk {}/{} created ({} bytes, {:.2}s, {} retries).",
                     job_id,
                     index + 1,
                     total,
@@ -510,7 +510,7 @@ async fn synthesize_one(
                     Some(short),
                 );
                 log_line!(
-                    "[audio {}] Lỗi đoạn {}/{} (lần {}/{}, {:.2}s): {}. {}",
+                    "[audio {}] Chunk {}/{} failed (attempt {}/{}, {:.2}s): {}. {}",
                     job_id,
                     index + 1,
                     total,
@@ -518,12 +518,12 @@ async fn synthesize_one(
                     TTS_MAX_ATTEMPTS,
                     started.elapsed().as_secs_f64(),
                     message,
-                    if final_attempt { "Đã hết lượt thử." } else { "Thử lại." }
+                    if final_attempt { "Out of attempts." } else { "Retrying." }
                 );
                 if final_attempt {
                     clear_active(&state, &job_id, index as i64);
                     let detail: String = format!(
-                        "Đoạn {}/{} (lần thử {}/{}), lỗi: {}",
+                        "Chunk {}/{} (attempt {}/{}), error: {}",
                         index + 1,
                         total,
                         attempt,
@@ -773,7 +773,7 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
             job["finalUrl"] = json!(audio_url(&audio_id));
         }
     } else if mapped == "failed" {
-        job["message"] = json!("Tạo audio thất bại. Xem log backend để biết chi tiết.");
+        job["message"] = json!("Audio generation failed. Check the backend log for details.");
     }
     Ok(Some(job))
 }
@@ -795,9 +795,9 @@ pub async fn auto_audio_loop(state: Arc<AppState>) {
             Ok(Some((chapter_id, number, title, story_title))) => {
                 match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string())).await {
                     Ok(_) => log_line!(
-                        "[auto audio] Đã xếp hàng chương {number} \"{title}\" của truyện \"{story_title}\" (ID: {chapter_id})."
+                        "[auto audio] Queued chapter {number} \"{title}\" of story \"{story_title}\" (ID: {chapter_id})."
                     ),
-                    Err(error) => log_line!("[auto audio] Không xếp hàng được chương {chapter_id}: {}", error.message),
+                    Err(error) => log_line!("[auto audio] Could not queue chapter {chapter_id}: {}", error.message),
                 }
             }
             Ok(None) => {}

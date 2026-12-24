@@ -15,12 +15,12 @@ export function ChapterFields() {
           className="form-label form-label--subdued"
           htmlFor="chapter-story-title"
         >
-          Tên truyện
+          Story title
         </label>
         <input
           id="chapter-story-title"
           className="form-input form-input--subdued"
-          placeholder="Nhập hoặc sửa tên truyện..."
+          placeholder="Type or edit the story title..."
           {...bind("story")}
         />
       </div>
@@ -29,12 +29,12 @@ export function ChapterFields() {
           className="form-label form-label--subdued"
           htmlFor="chapter-content"
         >
-          Nội dung chương
+          Chapter content
         </label>
         <textarea
           id="chapter-content"
           className="form-textarea form-textarea--subdued chapter-editor-modal__content"
-          placeholder="Dán nội dung chương vào đây..."
+          placeholder="Paste the chapter content here..."
           {...bind("content")}
         />
       </div>

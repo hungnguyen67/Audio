@@ -63,7 +63,7 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         sqlx::query(&format!("ALTER TABLE audio_chunks ADD COLUMN {name} {definition}"))
             .execute(pool)
             .await?;
-        log_line!("[db] Đã thêm cột audio_chunks.{name}.");
+        log_line!("[db] Added the audio_chunks.{name} column.");
     }
     Ok(())
 }
@@ -97,7 +97,7 @@ pub async fn recover_interrupted_jobs(pool: &MySqlPool) -> Result<(), sqlx::Erro
         .rows_affected();
     if affected > 0 {
         log_line!(
-            "[auto audio] Phục hồi {} job bị gián đoạn; sẽ tự xếp hàng lại và dùng các đoạn audio đã lưu.",
+            "[auto audio] Recovered {} interrupted job(s); they will be queued again and reuse the audio chunks already stored.",
             affected
         );
     }

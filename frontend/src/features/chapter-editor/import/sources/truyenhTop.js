@@ -11,7 +11,7 @@ export const truyenhTop = {
   },
   explainError(message) {
     if (message.includes("HTTP 403")) {
-      return "Truyenh.top đang chặn yêu cầu từ máy chủ (HTTP 403). Hãy mở chương trên trình duyệt rồi dán nội dung vào form.";
+      return "Truyenh.top is blocking requests from the server (HTTP 403). Open the chapter in a browser and paste the content into the form.";
     }
     return message;
   },

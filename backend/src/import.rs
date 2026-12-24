@@ -44,7 +44,7 @@ impl From<ImportError> for crate::api::ApiError {
 }
 
 fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("biểu thức hợp lệ")
+    Regex::new(pattern).expect("valid expression")
 }
 
 fn whitespace() -> &'static Regex {
@@ -62,7 +62,7 @@ fn collapse(text: &str) -> String {
 }
 
 pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| ImportError::Invalid("Link chương không hợp lệ.".into()))?;
+    let parsed = reqwest::Url::parse(url).map_err(|_| ImportError::Invalid("Invalid chapter link.".into()))?;
     let host = parsed.host_str().unwrap_or_default().to_string();
     if parsed.scheme() != "https"
         || !matches!(parsed.port(), None | Some(443))
@@ -70,7 +70,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         || parsed.password().is_some()
     {
         return Err(ImportError::Invalid(
-            "Link chương phải dùng HTTPS và không được chứa thông tin đăng nhập.".into(),
+            "The chapter link must use HTTPS and must not embed credentials.".into(),
         ));
     }
 
@@ -80,7 +80,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     if METRUYENCHU_HOSTS.contains(&host.as_str()) {
         let Some(captured) = regex(CHAPTER_URL_PATTERN).captures(path) else {
             return Err(ImportError::Invalid(
-                "Link không hợp lệ. Hãy dùng https://metruyenchu.co/truyen/ten-truyen/chuong-1".into(),
+                "Invalid link. Use https://metruyenchu.co/truyen/ten-truyen/chuong-1".into(),
             ));
         };
         chapter_number = captured[1].parse().unwrap_or(0);
@@ -88,7 +88,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     } else if TRUYEN_H_HOSTS.contains(&host.as_str()) {
         if path != "/reader" {
             return Err(ImportError::Invalid(
-                "Link Truyện H phải có dạng https://truyen-h.com/reader?story=...&chapter=1".into(),
+                "A Truyen H link must look like https://truyen-h.com/reader?story=...&chapter=1".into(),
             ));
         }
         let query: Vec<(String, String)> = parsed
@@ -103,7 +103,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
             || !chapters[0].chars().all(|ch| ch.is_ascii_digit())
         {
             return Err(ImportError::Invalid(
-                "Link Truyện H cần có mã truyện story và số chương chapter hợp lệ.".into(),
+                "A Truyen H link needs a valid story id and chapter number.".into(),
             ));
         }
         chapter_number = chapters[0].parse().unwrap_or(0);
@@ -111,7 +111,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     } else if TRUYENH_TOP_HOSTS.contains(&host.as_str()) {
         let Some(captured) = regex(TRUYENH_TOP_CHAPTER_PATH).captures(path) else {
             return Err(ImportError::Invalid(
-                "Link Truyenh.top phải có dạng https://truyenh.top/ten-truyen/chuong-1-ten-chuong.html".into(),
+                "A Truyenh.top link must look like https://truyenh.top/ten-truyen/chuong-1-ten-chuong.html".into(),
             ));
         };
         chapter_number = captured[1].parse().unwrap_or(0);
@@ -119,18 +119,18 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     } else if METRUYENCHUVN_HOSTS.contains(&host.as_str()) {
         let Some(captured) = regex(METRUYENCHUVN_CHAPTER_PATH).captures(path) else {
             return Err(ImportError::Invalid(
-                "Link Metruyenchu.com.vn phải có dạng https://metruyenchu.com.vn/ten-truyen/chuong-1-ten-chuong".into(),
+                "A Metruyenchu.com.vn link must look like https://metruyenchu.com.vn/ten-truyen/chuong-1-ten-chuong".into(),
             ));
         };
         chapter_number = captured[1].parse().unwrap_or(0);
         allowed_hosts = METRUYENCHUVN_HOSTS;
     } else {
         return Err(ImportError::Invalid(
-            "Chỉ hỗ trợ link HTTPS từ metruyenchu.co, metruyenchu.com.vn, truyen-h.com hoặc truyenh.top.".into(),
+            "Only HTTPS links from metruyenchu.co, metruyenchu.com.vn, truyen-h.com or truyenh.top are supported.".into(),
         ));
     }
     if chapter_number < 1 {
-        return Err(ImportError::Invalid("Số chương trong link phải lớn hơn 0.".into()));
+        return Err(ImportError::Invalid("The chapter number in the link must be greater than 0.".into()));
     }
 
     let allowed: Vec<String> = allowed_hosts.iter().map(|value| value.to_string()).collect();
@@ -145,7 +145,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
             }
         }))
         .build()
-        .map_err(|error| ImportError::Upstream(format!("Không kết nối được trang nguồn: {error}.")))?;
+        .map_err(|error| ImportError::Upstream(format!("Could not reach the source page: {error}.")))?;
 
     let response = client
         .get(url)
@@ -155,18 +155,18 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         .timeout(std::time::Duration::from_secs(20))
         .send()
         .await
-        .map_err(|error| ImportError::Upstream(format!("Không kết nối được trang nguồn: {error}.")))?;
+        .map_err(|error| ImportError::Upstream(format!("Could not reach the source page: {error}.")))?;
 
     let status = response.status();
     if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
-        return Err(ImportError::NotFound(format!("Đã hết chương tại chương {chapter_number}.")));
+        return Err(ImportError::NotFound(format!("Reached the end at chapter {chapter_number}.")));
     }
     if status != reqwest::StatusCode::OK {
-        return Err(ImportError::Upstream(format!("Trang nguồn trả về HTTP {}.", status.as_u16())));
+        return Err(ImportError::Upstream(format!("The source page returned HTTP {}.", status.as_u16())));
     }
     let content_type = response.headers().get("content-type").and_then(|value| value.to_str().ok()).unwrap_or("");
     if !content_type.to_ascii_lowercase().starts_with("text/html") {
-        return Err(ImportError::Upstream("Link không trả về trang HTML.".into()));
+        return Err(ImportError::Upstream("The link did not return an HTML page.".into()));
     }
     let charset = content_type
         .split(';')
@@ -177,9 +177,9 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     let body = response
         .bytes()
         .await
-        .map_err(|error| ImportError::Upstream(format!("Không tải được trang nguồn: {error}.")))?;
+        .map_err(|error| ImportError::Upstream(format!("Could not download the source page: {error}.")))?;
     if body.len() > MAX_CHAPTER_PAGE_BYTES {
-        return Err(ImportError::Upstream("Trang chương quá lớn, không thể nhập an toàn.".into()));
+        return Err(ImportError::Upstream("The chapter page is too large to import safely.".into()));
     }
 
     let encoding = charset
@@ -191,15 +191,15 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     if TRUYEN_H_HOSTS.contains(&host.as_str()) {
         let reader = extract_reader_data(&html_text)?;
         let source_number = reader.get("chapterNum").and_then(Value::as_i64).ok_or_else(|| {
-            ImportError::Upstream("Số chương trong dữ liệu trang Truyện H không khớp với link.".into())
+            ImportError::Upstream("The chapter number in the Truyen H data does not match the link.".into())
         })?;
         if source_number != chapter_number {
-            return Err(ImportError::Upstream("Số chương trong dữ liệu trang Truyện H không khớp với link.".into()));
+            return Err(ImportError::Upstream("The chapter number in the Truyen H data does not match the link.".into()));
         }
         let content = reader
             .get("chapterContent")
             .and_then(Value::as_str)
-            .ok_or_else(|| ImportError::Upstream("Không tìm thấy nội dung chương trên trang Truyện H.".into()))?;
+            .ok_or_else(|| ImportError::Upstream("Chapter content was not found on the Truyen H page.".into()))?;
         let unified = content.replace("\r\n", "\n").replace('\r', "\n");
         let content = regex(r"[ \t]+\n").replace_all(&unified, "\n").to_string();
         let content = regex(r"\n{3,}").replace_all(&content, "\n\n").trim().to_string();
@@ -213,13 +213,13 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         html::parse(&html_text, &mut parser);
         let content = parser.content();
         let chapter_title = if parser.chapter_title.trim().is_empty() {
-            format!("Chương {chapter_number}")
+            format!("Chapter {chapter_number}")
         } else {
             parser.chapter_title
         };
         if content.is_empty() && !parser.page_title.is_empty() {
             return Err(ImportError::Upstream(
-                "Không tìm thấy nội dung chương trên Metruyenchu.com.vn. Trang có thể đã đổi cấu trúc hoặc yêu cầu đăng nhập.".into(),
+                "Chapter content was not found on Metruyenchu.com.vn. The site may have changed its markup or now requires a login.".into(),
             ));
         }
         return finish(chapter_number, chapter_title, parser.story_title, content, url);
@@ -234,17 +234,17 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         }
         if paragraphs.is_empty() {
             return Err(ImportError::Upstream(
-                "Không tìm thấy nội dung chương trên Truyenh.top. Trang có thể đang chặn truy cập tự động hoặc đã đổi cấu trúc; hãy mở trang rồi dán nội dung vào form.".into(),
+                "Chapter content was not found on Truyenh.top. The site may be blocking automated access or changed its markup; open the page and paste the content into the form.".into(),
             ));
         }
     }
     let content = paragraphs.join("\n\n");
-    let title_match = regex(r"[-|–—]\s*(Chương\s+\d+.*)$");
+    let title_match = regex(r"[-|–—]\s*(Chapter\s+\d+.*)$");
     let chapter_title = title_match
         .captures(&parser.page_title)
         .and_then(|captured| captured.get(1))
         .map(|value| value.as_str().trim().to_string())
-        .unwrap_or_else(|| format!("Chương {chapter_number}"));
+        .unwrap_or_else(|| format!("Chapter {chapter_number}"));
     finish(chapter_number, chapter_title, parser.heading, content, url)
 }
 
@@ -255,10 +255,10 @@ fn finish(
     content: String,
     url: &str,
 ) -> Result<Value, ImportError> {
-    let title = if chapter_title.trim().is_empty() { format!("Chương {chapter_number}") } else { chapter_title };
+    let title = if chapter_title.trim().is_empty() { format!("Chapter {chapter_number}") } else { chapter_title };
     if content.trim().chars().count() < 100 {
         return Err(ImportError::Upstream(
-            "Không tìm thấy nội dung chương. Trang có thể đã đổi cấu trúc hoặc yêu cầu đăng nhập.".into(),
+            "Chapter content was not found. The site may have changed its markup or now requires a login.".into(),
         ));
     }
     Ok(json!({
@@ -274,22 +274,22 @@ fn extract_reader_data(page: &str) -> Result<Value, ImportError> {
     let marker = "window.SSR_READER";
     let at = page.find(marker).ok_or_else(|| {
         ImportError::Upstream(
-            "Truyện H không gửi nội dung chương trong phản hồi; nguồn yêu cầu xác minh chống bot hoặc đăng nhập. Hãy dán nội dung chương vào form nếu importer không truy cập được.".into(),
+            "Truyen H did not return any chapter content; the source asks for bot verification or a login. Paste the chapter content into the form if the importer cannot reach it.".into(),
         )
     })?;
     let rest = page[at + marker.len()..].trim_start();
     let rest = rest
         .strip_prefix('=')
-        .ok_or_else(|| ImportError::Upstream("Dữ liệu chương trên trang Truyện H không hợp lệ.".into()))?
+        .ok_or_else(|| ImportError::Upstream("The chapter data on the Truyen H page is invalid.".into()))?
         .trim_start();
     let value = serde_json::Deserializer::from_str(rest)
         .into_iter::<Value>()
         .next()
         .transpose()
-        .map_err(|_| ImportError::Upstream("Không thể đọc dữ liệu chương trên trang Truyện H.".into()))?
-        .ok_or_else(|| ImportError::Upstream("Không thể đọc dữ liệu chương trên trang Truyện H.".into()))?;
+        .map_err(|_| ImportError::Upstream("Could not read the chapter data on the Truyen H page.".into()))?
+        .ok_or_else(|| ImportError::Upstream("Could not read the chapter data on the Truyen H page.".into()))?;
     if !value.is_object() {
-        return Err(ImportError::Upstream("Dữ liệu chương trên trang Truyện H không hợp lệ.".into()));
+        return Err(ImportError::Upstream("The chapter data on the Truyen H page is invalid.".into()));
     }
     Ok(value)
 }
@@ -427,23 +427,23 @@ impl Sink for MetruyenchuVnParser {
 
 pub fn import_epub(data: &[u8]) -> Result<Value, String> {
     if data.is_empty() {
-        return Err("Tệp EPUB đang trống.".into());
+        return Err("The EPUB file is empty.".into());
     }
     let mut archive = zip::ZipArchive::new(Cursor::new(data))
-        .map_err(|_| "Tệp tải lên không phải EPUB/ZIP hợp lệ.".to_string())?;
+        .map_err(|_| "The uploaded file is not a valid EPUB/ZIP.".to_string())?;
     let (entry_count, total_bytes) = {
         let mut total = 0u64;
         for index in 0..archive.len() {
-            let entry = archive.by_index(index).map_err(|_| "Không đọc được tệp nén EPUB.".to_string())?;
+            let entry = archive.by_index(index).map_err(|_| "Could not read the EPUB archive.".to_string())?;
             total += entry.size();
         }
         (archive.len(), total)
     };
     if entry_count > MAX_EPUB_ENTRIES {
-        return Err("EPUB có quá nhiều mục trong tệp nén.".into());
+        return Err("The EPUB holds too many archive entries.".into());
     }
     if total_bytes > MAX_EPUB_UNCOMPRESSED_BYTES {
-        return Err("Dung lượng giải nén EPUB vượt quá giới hạn 100 MB.".into());
+        return Err("The unzipped EPUB exceeds the 100 MB limit.".into());
     }
 
     let container = read_entry(&mut archive, "META-INF/container.xml", "container.xml")?;
@@ -451,9 +451,9 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
     let container_tree = html::parse_xml(&container);
     let rootfile = container_tree
         .find(container_tree.root(), "rootfile")
-        .ok_or_else(|| "EPUB không khai báo tệp nội dung OPF.".to_string())?;
+        .ok_or_else(|| "The EPUB does not declare an OPF package file.".to_string())?;
     let package_path = resolve_href("", container_tree.attr(rootfile, "full-path").unwrap_or(""))?;
-    let package_data = read_entry(&mut archive, &package_path, "tệp OPF")?;
+    let package_data = read_entry(&mut archive, &package_path, "the OPF file")?;
     let package = html::parse_xml(&String::from_utf8_lossy(&package_data));
     let package_dir = posix_dirname(&package_path);
 
@@ -469,7 +469,7 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
     }
     let spine = package
         .find(package.root(), "spine")
-        .ok_or_else(|| "EPUB không có danh sách thứ tự đọc (spine).".to_string())?;
+        .ok_or_else(|| "The EPUB has no reading order (spine).".to_string())?;
 
     let title = package
         .find_all(package.root(), "title")
@@ -488,7 +488,7 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
             continue;
         }
         let path = resolve_href(&package_dir, href)?;
-        let data = read_entry(&mut archive, &path, &format!("tệp chương {path}"))?;
+        let data = read_entry(&mut archive, &path, &format!("chapter file {path}"))?;
         let mut parser = DocumentParser::default();
         html::parse(&String::from_utf8_lossy(&data), &mut parser);
         let content = regex(r"[ \t]+\n").replace_all(&parser.parts, "\n").to_string();
@@ -503,7 +503,7 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
             .map(|(_, value)| value.clone())
             .filter(|value| !value.trim().is_empty())
             .or(Some(heading).filter(|value| !value.is_empty()))
-            .unwrap_or_else(|| format!("Chương {}", chapters.len() + 1));
+            .unwrap_or_else(|| format!("Chapter {}", chapters.len() + 1));
         chapters.push(json!({
             "chapterNumber": chapters.len() + 1,
             "title": chapter_title,
@@ -512,7 +512,7 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
     }
 
     if chapters.is_empty() {
-        return Err("Không tìm thấy nội dung chương trong EPUB.".into());
+        return Err("No chapter content was found in the EPUB.".into());
     }
     Ok(json!({ "storyTitle": title, "chapters": chapters }))
 }
@@ -536,7 +536,7 @@ fn extract_toc(
             continue;
         }
         let path = resolve_href(package_dir, href)?;
-        let data = read_entry(archive, &path, "mục lục")?;
+        let data = read_entry(archive, &path, "table of contents")?;
         let mut parser = TocParser::default();
         html::parse(&String::from_utf8_lossy(&data), &mut parser);
         for (anchor, title) in parser.entries {
@@ -556,7 +556,7 @@ fn extract_toc(
         });
     if let Some((_, href, _, _)) = toc_item {
         let path = resolve_href(package_dir, &href)?;
-        let data = read_entry(archive, &path, "mục lục NCX")?;
+        let data = read_entry(archive, &path, "NCX table of contents")?;
         let ncx = html::parse_xml(&String::from_utf8_lossy(&data));
         for nav_point in ncx.find_all(ncx.root(), "navpoint") {
             let Some(label) = ncx.find(nav_point, "text") else { continue };
@@ -670,11 +670,11 @@ impl Sink for TocParser {
 fn read_entry(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, path: &str, description: &str) -> Result<Vec<u8>, String> {
     let mut entry = archive
         .by_name(path)
-        .map_err(|_| format!("Không thể đọc {description} trong EPUB."))?;
+        .map_err(|_| format!("Could not read {description} in the EPUB."))?;
     let mut buffer = Vec::new();
     entry
         .read_to_end(&mut buffer)
-        .map_err(|_| format!("Không thể đọc {description} trong EPUB."))?;
+        .map_err(|_| format!("Could not read {description} in the EPUB."))?;
     Ok(buffer)
 }
 
@@ -692,7 +692,7 @@ fn resolve_href(base: &str, href: &str) -> Result<String, String> {
         return Ok(String::new());
     }
     if path.starts_with('/') {
-        return Err("Liên kết nội bộ trong EPUB không hợp lệ.".into());
+        return Err("An internal EPUB link is invalid.".into());
     }
     let combined = if base.is_empty() { path } else { format!("{base}/{path}") };
     let mut parts: Vec<&str> = Vec::new();
@@ -701,14 +701,14 @@ fn resolve_href(base: &str, href: &str) -> Result<String, String> {
             "" | "." => {}
             ".." => {
                 if parts.pop().is_none() {
-                    return Err("Liên kết nội bộ trong EPUB không hợp lệ.".into());
+                    return Err("An internal EPUB link is invalid.".into());
                 }
             }
             other => parts.push(other),
         }
     }
     if parts.is_empty() {
-        return Err("Liên kết nội bộ trong EPUB không hợp lệ.".into());
+        return Err("An internal EPUB link is invalid.".into());
     }
     Ok(parts.join("/"))
 }
@@ -728,14 +728,14 @@ mod tests {
 
     #[test]
     fn extracts_article_paragraphs_and_titles() {
-        let page = r#"<html><head><title>Truyện A - Chương 12: Bắt đầu</title></head>
-            <body><h1>Truyện A</h1><article><p>Đoạn một.</p><p>Đoạn hai<br/>nối tiếp.</p></article>
-            <p>Ngoài bài.</p></body></html>"#;
+        let page = r#"<html><head><title>Story A - Chapter 12: The start</title></head>
+            <body><h1>Story A</h1><article><p>First paragraph.</p><p>Second paragraph<br/>continues.</p></article>
+            <p>Outside the article.</p></body></html>"#;
         let mut parser = ChapterPageParser::default();
         html::parse(page, &mut parser);
-        assert_eq!(parser.paragraphs, vec!["Đoạn một.", "Đoạn hai nối tiếp."]);
+        assert_eq!(parser.paragraphs, vec!["First paragraph.", "Second paragraph continues."]);
         assert_eq!(parser.all_paragraphs.len(), 3);
-        assert_eq!(parser.heading, "Truyện A");
-        assert!(parser.page_title.starts_with("Truyện A - Chương 12"));
+        assert_eq!(parser.heading, "Story A");
+        assert!(parser.page_title.starts_with("Story A - Chapter 12"));
     }
 }

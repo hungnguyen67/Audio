@@ -8,7 +8,7 @@ export const STORAGE_KEYS = {
   darkMode: "audio-dark-mode",
 };
 
-// Giữ nguyên định dạng cũ trong localStorage (chuỗi thô) để không mất cài đặt của người dùng.
+// Keeps the legacy localStorage format (raw strings) so no saved setting is lost.
 const codecs = {
   string: (raw) => raw,
   number: (raw) => {
@@ -29,7 +29,7 @@ function read(key, fallback) {
   }
 }
 
-/** Kiểu dữ liệu suy ra từ giá trị mặc định (string | number | boolean). Chỉ nhận giá trị, không nhận updater. */
+/** Type inferred from the default value (string | number | boolean). Accepts a value, never an updater. */
 export function usePersistentState(key, fallback) {
   const [value, setValue] = useState(() => read(key, fallback));
   const set = useCallback(
@@ -38,7 +38,7 @@ export function usePersistentState(key, fallback) {
       try {
         localStorage.setItem(key, String(next));
       } catch {
-        /* bỏ qua: private mode / hết dung lượng */
+        /* ignore: private mode / quota exceeded */
       }
     },
     [key],

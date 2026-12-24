@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { progressApi } from "../../entities/playback";
 
-/** Số chương đã nghe gần nhất của truyện (lấy từ server một lần khi vào trang). */
+/** Latest listened chapter of the story (fetched from the server once per visit). */
 export function useStoryProgress(storyId) {
   const [chapterNumber, setChapterNumber] = useState(null);
   useEffect(() => {

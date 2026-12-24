@@ -22,7 +22,7 @@ impl Chunk {
 }
 
 fn cached<'a>(cell: &'a OnceLock<Regex>, pattern: &str) -> &'a Regex {
-    cell.get_or_init(|| Regex::new(pattern).expect("hợp lệ"))
+    cell.get_or_init(|| Regex::new(pattern).expect("valid"))
 }
 
 fn word_space() -> &'static Regex {
@@ -107,7 +107,7 @@ fn split_regular(content: &str, max_words: usize, spans: &[(usize, usize)]) -> V
 
 pub fn split_tts_content(content: &str, max_words: usize, max_bytes: Option<usize>) -> Result<Vec<Chunk>, String> {
     if max_words < 1 {
-        return Err("max_words phải là số nguyên lớn hơn 0.".into());
+        return Err("max_words must be an integer greater than 0.".into());
     }
     let normalized = normalize_tts_text(content);
     let spans: Vec<(usize, usize)> = words().find_iter(&normalized).map(|found| (found.start(), found.end())).collect();
@@ -115,7 +115,7 @@ pub fn split_tts_content(content: &str, max_words: usize, max_bytes: Option<usiz
 
     if let Some(limit) = max_bytes {
         if limit < 1 {
-            return Err("max_bytes phải lớn hơn 0.".into());
+            return Err("max_bytes must be greater than 0.".into());
         }
         let fits = |candidate: &[String]| candidate.iter().all(|chunk| chunk.len() <= limit);
         if chunks.is_empty() {
@@ -128,7 +128,7 @@ pub fn split_tts_content(content: &str, max_words: usize, max_bytes: Option<usiz
             chunks = split_regular(&normalized, lower, &spans);
         }
         if !fits(&chunks) {
-            return Err("Một từ trong nội dung vượt quá giới hạn byte của đoạn TTS.".into());
+            return Err("A word in the content exceeds the byte limit of a TTS chunk.".into());
         }
 
         let mut upper = lower.max(spans.len());
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn splits_on_sentence_boundaries_near_target() {
-        let content = "Một hai ba bốn năm sáu bảy tám chín mười. Mười một mười hai mười ba mười bốn. ".repeat(4);
+        let content = "One two three four five six seven eight nine ten. Eleven twelve thirteen fourteen. ".repeat(4);
         let chunks = split_tts_content(&content, 30, Some(3000)).unwrap();
         assert!(!chunks.is_empty());
         assert!(chunks.iter().all(|chunk| chunk.text.len() <= 3000 && !chunk.text.is_empty()));
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn respects_byte_limit_by_lowering_word_budget() {
-        let content = "từ ".repeat(200);
+        let content = "word ".repeat(200);
         let chunks = split_tts_content(&content, 30, Some(80)).unwrap();
         assert!(chunks.iter().all(|chunk| chunk.text.len() <= 80));
     }

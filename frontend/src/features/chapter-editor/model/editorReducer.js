@@ -10,11 +10,11 @@ const emptyPending = {
 export const initialEditorState = {
   open: false,
   storyId: null,
-  editing: null, // chương đang sửa
+  editing: null, // chapter being edited
   form: emptyForm,
   status: "",
-  checkedIds: [], // chương được tick để xoá hàng loạt
-  pending: emptyPending, // các tập đã import, chờ lưu
+  checkedIds: [], // chapters ticked for bulk deletion
+  pending: emptyPending, // imported episodes waiting to be saved
   importing: false,
   importStatus: "",
   saving: false,

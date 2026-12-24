@@ -3,10 +3,10 @@ import { ModalFooter } from "../../../shared/ui";
 
 function getSaveLabel({ saving, pending, creating }) {
   const count = pending.chapters.length;
-  if (saving) return "Đang lưu...";
-  if (pending.fromTxt || pending.fromEpub || pending.fromUrl) return `Lưu ${count} tập`;
-  if (pending.mergedFrom) return count === 1 ? "Lưu 1 tập đã gộp" : `Lưu ${count} tập đã gộp`;
-  return count ? `Lưu ${count} chương` : creating ? "Lưu truyện" : "Lưu";
+  if (saving) return "Saving...";
+  if (pending.fromTxt || pending.fromEpub || pending.fromUrl) return `Save ${count} episodes`;
+  if (pending.mergedFrom) return count === 1 ? "Save 1 merged episode" : `Save ${count} merged episodes`;
+  return count ? `Save ${count} chapters` : creating ? "Save story" : "Save";
 }
 
 export function EditorFooter({ onSubmit }) {
@@ -15,7 +15,7 @@ export function EditorFooter({ onSubmit }) {
 
   return (
     <ModalFooter
-      secondaryLabel={editing ? "Hủy" : "Đóng"}
+      secondaryLabel={editing ? "Cancel" : "Close"}
       onSecondary={editing ? () => actions.cancelEdit(story) : actions.close}
       secondaryDisabled={busy}
       primaryLabel={getSaveLabel({ saving, pending, creating: !state.storyId && !editing })}

@@ -88,7 +88,7 @@ export function AudioControls() {
           className="audio-play-btn"
           onClick={togglePlay}
           disabled={!clock.ready}
-          aria-label={clock.paused ? "Phát" : "Tạm dừng"}
+          aria-label={clock.paused ? "Play" : "Pause"}
         >
           {clock.paused ? (
             <Play size={13} fill="currentColor" strokeWidth={0} />
@@ -116,12 +116,12 @@ export function AudioControls() {
           value={position}
           onChange={scrub}
           disabled={!clock.ready || span <= 0}
-          aria-label="Thanh tua"
+          aria-label="Seek bar"
           aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
         />
         <span className="audio-time">
           {formatTime(span)}
-          {clock.live ? " · đang tạo" : ""}
+          {clock.live ? " · generating" : ""}
         </span>
       </div>
     </>
@@ -130,7 +130,7 @@ export function AudioControls() {
 
 function SeekButton({ step, disabled, onSeek }) {
   const back = step < 0;
-  const label = back ? "Lùi 10 giây" : "Tiến 10 giây";
+  const label = back ? "Back 10 seconds" : "Forward 10 seconds";
   return (
     <button
       type="button"

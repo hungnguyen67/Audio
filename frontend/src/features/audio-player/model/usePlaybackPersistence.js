@@ -5,11 +5,11 @@ const SAVE_INTERVAL_MS = 5000;
 const SETTINGS_DEBOUNCE_MS = 500;
 
 /**
- * Lưu vị trí nghe + cài đặt lên server:
- * - throttle 5s khi đang phát, ngay lập tức khi pause/seek,
- * - debounce khi đổi voice/speed/volume,
- * - keepalive khi rời trang.
- * Chỉ lưu khi <audio> thật sự đã nạp chương hiện tại (loadedChapterIdRef).
+ * Persists the listening position + settings to the server:
+ * - throttled every 5s while playing, immediate on pause/seek,
+ * - debounced when the voice/speed/volume changes,
+ * - keepalive when leaving the page.
+ * Only saves once <audio> really holds the current chapter (loadedChapterIdRef).
  */
 export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) {
   const settingsRef = useRef(settings);
@@ -29,7 +29,7 @@ export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) 
             voice,
             playbackRate: speed,
             volume,
-            chunkIndex: 0, // backend còn nhận field này; audio hiện là một tệp liền
+            chunkIndex: 0, // the backend still accepts this field; audio is a single file now
             positionSeconds: audio.currentTime || 0,
           },
           { keepalive },

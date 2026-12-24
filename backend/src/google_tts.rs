@@ -1,13 +1,15 @@
-//! Phương án dự phòng cho Edge TTS.
+//! Fallback for Edge TTS.
 //!
-//! Máy chủ Edge TTS (endpoint `readaloud` miễn phí) đôi khi ngừng trả tiếng cho một
-//! số giọng — ví dụ cả `vi-VN-HoaiMyNeural` lẫn `vi-VN-NamMinhNeural` đều bị ngắt
-//! kết nối ngay sau `Path:response` và không gửi byte audio nào. Khi đó module này
-//! đọc văn bản bằng Google Dịch (endpoint `translate_tts`, không cần API key) để
-//! chương truyện vẫn có audio thay vì thất bại hoàn toàn.
+//! The Edge TTS server (the free `readaloud` endpoint) sometimes stops returning
+//! audio for some voices — for example both `vi-VN-HoaiMyNeural` and
+//! `vi-VN-NamMinhNeural` are disconnected right after `Path:response` and never
+//! send a single audio byte. This module then reads the text through Google
+//! Translate (the `translate_tts` endpoint, no API key needed) so a chapter
+//! still gets audio instead of failing outright.
 //!
-//! Endpoint của Google giới hạn khoảng 200 ký tự mỗi yêu cầu (dài hơn trả HTTP 400),
-//! nên văn bản được cắt theo câu/từ rồi ghép lại thành một luồng MP3 liền mạch.
+//! Google's endpoint caps a request at about 200 characters (longer returns HTTP
+//! 400), so the text is split at sentences/words and joined back into a single
+//! seamless MP3 stream.
 
 use futures_util::future::join_all;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -26,7 +28,7 @@ pub struct GoogleTts {
 }
 
 impl GoogleTts {
-    /// `Ok(None)` khi bị tắt bằng `TTS_FALLBACK=off`.
+    /// `Ok(None)` when disabled with `TTS_FALLBACK=off`.
     pub fn from_env() -> Option<Self> {
         if std::env::var("TTS_FALLBACK").is_ok_and(|value| value.eq_ignore_ascii_case("off")) {
             return None;
@@ -50,7 +52,7 @@ impl GoogleTts {
     pub async fn synthesize(&self, text: &str) -> Result<Vec<u8>, String> {
         let pieces = split_text(text, self.max_chars);
         if pieces.is_empty() {
-            return Err("Văn bản rỗng, không thể đọc bằng Google TTS.".into());
+            return Err("The text is empty, nothing to read with Google TTS.".into());
         }
         let mut blobs = Vec::with_capacity(pieces.len());
         for batch in pieces.chunks(TTS_FALLBACK_BATCH) {
@@ -78,18 +80,18 @@ impl GoogleTts {
             .header("Referer", "https://translate.google.com/")
             .send()
             .await
-            .map_err(|error| format!("Không gọi được Google TTS: {error}"))?;
+            .map_err(|error| format!("Google TTS request failed: {error}"))?;
         let status = response.status();
         let body = response
             .bytes()
             .await
-            .map_err(|error| format!("Không đọc được dữ liệu Google TTS: {error}"))?;
+            .map_err(|error| format!("Could not read the Google TTS response: {error}"))?;
         if !status.is_success() {
-            return Err(format!("Google TTS trả về HTTP {status} cho {} ký tự.", piece.chars().count()));
+            return Err(format!("Google TTS returned HTTP {status} for {} characters.", piece.chars().count()));
         }
         if body.len() < MIN_PIECE_BYTES || !is_mp3(&body) {
             return Err(format!(
-                "Google TTS trả về dữ liệu không phải MP3 ({} byte).",
+                "Google TTS returned data that is not MP3 ({} bytes).",
                 body.len()
             ));
         }
@@ -101,23 +103,23 @@ fn is_mp3(body: &[u8]) -> bool {
     body.len() > 2 && body[0] == 0xFF && (body[1] & 0xE0) == 0xE0
 }
 
-/// Khoảng lặng chèn thêm giữa hai mảnh, tính bằng giây.
+/// Extra silence inserted between two pieces, in seconds.
 ///
-/// Mỗi mảnh vẫn giữ `LEAD_SILENCE_SECS` ở đầu và `TAIL_SILENCE_SECS` ở cuối, nên
-/// tổng khoảng nghỉ khi ghép là:
-/// - cuối câu: 0.04 + 0.36 + 0.05 = 0.45 s (≈ 0.22 s khi nghe 2x) — nhịp đọc chậm
-///   rãi, có khoảng thở, không hẫng như 0.86 s mặc định của Google;
-/// - sau dấu phẩy/chấm phẩy/hai chấm: 0.04 + 0.06 + 0.05 = 0.15 s (≈ 75 ms ở 2x),
-///   đủ để hai vế không dính vào nhau;
-/// - cắt giữa mệnh đề (chỉ xảy ra với mệnh đề dài hơn giới hạn ký tự): 0 s, để từ
-///   nối liền mạch thay vì tạo một khoảng ngắt giả.
+/// Every piece still keeps `LEAD_SILENCE_SECS` at the head and `TAIL_SILENCE_SECS`
+/// at the tail, so the total pause after joining is:
+/// - end of sentence: 0.04 + 0.36 + 0.05 = 0.45 s (≈ 0.22 s at 2x) — an unhurried
+///   reading with room to breathe, not the abrupt 0.86 s Google defaults to;
+/// - after a comma/semicolon/colon: 0.04 + 0.06 + 0.05 = 0.15 s (≈ 75 ms at 2x),
+///   enough to keep the two halves apart;
+/// - a cut inside a clause (only for clauses longer than the character limit):
+///   0 s, so the words run on instead of producing a fake break.
 const SENTENCE_GAP_SECS: f64 = 0.36;
 const CLAUSE_GAP_SECS: f64 = 0.06;
 const LEAD_SILENCE_SECS: f64 = 0.05;
 const TAIL_SILENCE_SECS: f64 = 0.04;
 const FADE_IN_SECS: f64 = 0.008;
 
-/// Khoảng lặng cần chèn sau một mảnh, dựa trên dấu câu cuối mảnh.
+/// Silence to insert after a piece, decided by its trailing punctuation.
 fn join_gap_secs(piece: &str) -> f64 {
     let last = piece
         .trim_end()
@@ -131,26 +133,27 @@ fn join_gap_secs(piece: &str) -> f64 {
     }
 }
 
-/// Ghép các mảnh bằng FFmpeg thay vì dán khung MP3 lại với nhau.
+/// Joins the pieces with FFmpeg instead of gluing MP3 frames together.
 ///
-/// Hai lý do:
-/// 1. mỗi phản hồi của Google mở đầu bằng ~90 ms lặng và kết thúc bằng phần đệm
-///    của encoder, nên dán byte tạo ra một khoảng hụt ở *mọi* mối nối;
-/// 2. khoảng lặng cuối câu của Google dài ngắn thất thường (0.3–0.9 s), nên nhịp
-///    đọc bị so le. Ở đây mỗi mảnh được cắt sạch hai đầu rồi **chèn khoảng lặng
-///    theo đúng dấu câu** (`join_gap_secs`), cho nhịp ổn định ở mọi tốc độ phát.
+/// Two reasons:
+/// 1. every Google response opens with ~90 ms of silence and ends with encoder
+///    padding, so joining raw bytes drops a gap at *every* seam;
+/// 2. Google's end-of-sentence silence is erratic (0.3-0.9 s), so the reading
+///    drifts. Here each piece is trimmed at both ends and then given **silence
+///    that follows the punctuation** (`join_gap_secs`), which keeps the rhythm
+///    steady at any playback speed.
 async fn join_pieces(pieces: &[String], blobs: Vec<Vec<u8>>) -> Result<Vec<u8>, String> {
     let Some(ffmpeg) = crate::audio::ffmpeg_path() else {
         return Ok(blobs.concat());
     };
     let directory = crate::audio::TempDir::new("google-tts-")
-        .map_err(|error| format!("Không tạo được thư mục tạm cho Google TTS: {error}"))?;
+        .map_err(|error| format!("Could not create a temporary directory for Google TTS: {error}"))?;
     let mut inputs = Vec::with_capacity(blobs.len());
     for (index, blob) in blobs.iter().enumerate() {
         let path = directory.path().join(format!("piece-{index:03}.mp3"));
         tokio::fs::write(&path, blob)
             .await
-            .map_err(|error| format!("Không ghi được mảnh Google TTS: {error}"))?;
+            .map_err(|error| format!("Could not write the Google TTS piece: {error}"))?;
         inputs.push(path);
     }
 
@@ -164,8 +167,9 @@ async fn join_pieces(pieces: &[String], blobs: Vec<Vec<u8>>) -> Result<Vec<u8>, 
     let mut filter = String::new();
     let last_index = inputs.len() - 1;
     for index in 0..inputs.len() {
-        // Cắt lặng hai đầu mỗi mảnh: bỏ 90 ms lặng đầu và phần đệm cuối, chỉ giữ
-        // lại một mép rất ngắn để không mất phụ âm đầu và không bị "cụt" cuối từ.
+        // Trim the silence at both ends of each piece: drop the 90 ms lead and the
+        // encoder padding, keeping only a very short edge so no initial consonant
+        // is lost and no word gets cut off at the end.
         filter.push_str(&format!(
             "[{index}:a]silenceremove=start_periods=1:start_duration=0.02:start_threshold=-50dB:\
 start_silence={lead:.3},areverse,asetpts=PTS-STARTPTS,\
@@ -208,24 +212,24 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
     args.push(output.to_string_lossy().into_owned());
     crate::audio::run_ffmpeg(ffmpeg, &args)
         .await
-        .map_err(|error| format!("Không ghép được các mảnh Google TTS: {error}"))?;
+        .map_err(|error| format!("Could not join the Google TTS pieces: {error}"))?;
     tokio::fs::read(&output)
         .await
-        .map_err(|error| format!("Không đọc được audio Google TTS đã ghép: {error}"))
+        .map_err(|error| format!("Could not read the joined Google TTS audio: {error}"))
 }
 
-/// Cắt văn bản thành các mảnh không quá `max_chars` cho endpoint của Google.
+/// Splits the text into pieces no longer than `max_chars` for Google's endpoint.
 ///
-/// Thứ tự ưu tiên ranh giới cắt:
-/// 1. xuống dòng (`\n`) — hết đoạn;
-/// 2. dấu kết câu (`.` `!` `?` `…`, gồm cả cụm `...`, `?!`);
-/// 3. dấu ngắt mệnh đề (`,` `;` `:`);
-/// 4. chỉ khi bản thân mệnh đề vẫn dài hơn giới hạn mới cắt ở khoảng trắng gần nhất.
+/// Boundary priority:
+/// 1. newline (`\n`) — end of a paragraph;
+/// 2. sentence terminator (`.` `!` `?` `…`, including the clusters `...`, `?!`);
+/// 3. clause punctuation (`,` `;` `:`);
+/// 4. only when the clause itself is still too long, the nearest space.
 ///
-/// Nhờ vậy không bao giờ cắt giữa một cụm từ ("gột" | "rửa") hay giữa một từ. Mọi
-/// mảnh đều được `trim()` và gộp khoảng trắng, nên không có `\n`, tab hay hai dấu
-/// cách lọt vào `q=` của Google — chính những ký tự đó trước đây tạo ra khoảng ngắt
-/// lạ khi ghép audio.
+/// No piece therefore ever ends mid-phrase ("washed" | "clean") or mid-word.
+/// Every piece is `trim()`-ed and whitespace-collapsed, so no `\n`, tab or double
+/// space reaches Google's `q=` — those are exactly the characters that used to
+/// insert phantom breaks when the audio was joined.
 pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     let mut units: Vec<(String, bool)> = Vec::new();
     for block in text.split('\n') {
@@ -252,9 +256,10 @@ pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     merge_units(units, max_chars)
 }
 
-/// Gộp các đơn vị nhỏ lại thành mảnh gần giới hạn, để ít mối nối hơn và ngữ cảnh
-/// cho Google đọc tự nhiên hơn. Đơn vị đánh dấu `hard` (mở đầu một đoạn văn, tức
-/// sau `\n`) luôn bắt đầu mảnh mới, nên ranh giới đoạn không bao giờ bị gộp mất.
+/// Merges the small units back into pieces close to the limit, which means fewer
+/// seams and more context for Google to read naturally. A unit flagged `hard`
+/// (the start of a paragraph, i.e. right after `\n`) always opens a new piece, so
+/// a paragraph boundary is never merged away.
 fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<String> {
     let mut pieces: Vec<String> = Vec::new();
     let mut current = String::new();
@@ -286,7 +291,7 @@ fn push_trimmed(units: &mut Vec<String>, current: &mut String) {
     current.clear();
 }
 
-/// Cắt sau mỗi dấu kết câu, nhưng giữ nguyên các cụm như `...`, `?!`, `3.5`.
+/// Splits after every sentence terminator while keeping `...`, `?!` and `3.5` whole.
 fn split_at_sentence_ends(block: &str) -> Vec<String> {
     let normalized = block.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut units = Vec::new();
@@ -308,7 +313,7 @@ fn split_at_sentence_ends(block: &str) -> Vec<String> {
     units
 }
 
-/// Cắt sau dấu ngắt mệnh đề, bỏ qua các trường hợp như `12:30`.
+/// Splits after clause punctuation, skipping cases such as `12:30`.
 fn split_at_clause_marks(sentence: &str) -> Vec<String> {
     let mut units = Vec::new();
     let mut current = String::new();
@@ -327,7 +332,7 @@ fn split_at_clause_marks(sentence: &str) -> Vec<String> {
     units
 }
 
-/// Cắt ở khoảng trắng gần nhất; chỉ từ đơn dài hơn giới hạn mới bị cắt theo ký tự.
+/// Splits at the nearest space; only a single word longer than the limit is cut by character.
 fn split_at_whitespace(clause: &str, max_chars: usize) -> Vec<String> {
     let mut pieces = Vec::new();
     let mut current = String::new();
@@ -362,8 +367,8 @@ mod tests {
 
     #[test]
     fn keeps_pieces_under_the_limit() {
-        let text = "Mèo Mun thức dậy khi nắng đã lên. Nó vươn vai! Rồi bước ra hiên nhà? \
-                    Buổi sáng ở làng quê thật yên tĩnh, chỉ có tiếng gà gáy xa xa.";
+        let text = "The black cat wakes once the sun is up. It stretches! Then it walks out? \
+                    Morning in the village is quiet, with only a distant rooster.";
         let pieces = split_text(text, 40);
         assert!(pieces.len() > 1);
         assert!(pieces.iter().all(|piece| piece.chars().count() <= 40));
@@ -381,34 +386,34 @@ mod tests {
 
     #[test]
     fn cuts_long_sentences_at_punctuation_not_inside_a_phrase() {
-        let text = "Đất trời như được gột rửa sau những ngày oi bức, và trong bếp mùi khói bếp \
-                    quyện với mùi lá chuối tươi khiến nó thấy ấm áp lạ thường.";
+        let text = "The air looks washed clean after those muggy days, and in the kitchen the \
+                    smell of woodsmoke mingles with fresh banana leaves, warm and strange.";
         let pieces = split_text(text, 45);
         assert!(pieces.iter().all(|piece| piece.chars().count() <= 45));
         assert!(
-            pieces.iter().all(|piece| !piece.starts_with("rửa") && !piece.ends_with("gột")),
-            "cụm từ bị cắt đôi: {pieces:?}"
+            pieces.iter().all(|piece| !piece.starts_with("clean") && !piece.ends_with("washed")),
+            "a phrase was cut in half: {pieces:?}"
         );
         assert!(
             pieces.iter().any(|piece| piece.ends_with(',')),
-            "phải cắt ở dấu phẩy chứ không băm theo từ: {pieces:?}"
+            "must cut at the comma instead of chopping words: {pieces:?}"
         );
     }
 
     #[test]
     fn never_inserts_newlines_or_double_spaces() {
-        let text = "Dòng một có câu dài, và có cả dấu hai chấm: ví dụ thế.\nDòng hai\tcó tab.\n\n\
-                    Dòng ba   nhiều   khoảng trắng.";
+        let text = "Line one has a long sentence, and a colon too: like this.\nLine two\twith a tab.\n\n\
+                    Line three   many   spaces.";
         for piece in split_text(text, 190) {
             assert_eq!(piece, piece.trim());
             assert!(!piece.contains('\n') && !piece.contains('\t') && !piece.contains('\r'));
-            assert!(!piece.contains("  "), "còn khoảng trắng kép: {piece:?}");
+            assert!(!piece.contains("  "), "a double space survived: {piece:?}");
         }
     }
 
     #[test]
     fn keeps_number_and_interrobang_together() {
-        let pieces = split_text("Giá là 3.5 triệu, còn đúng không?! Vâng.", 190);
+        let pieces = split_text("The price is 3.5 million, is that right?! Yes.", 190);
         assert_eq!(pieces.len(), 1, "{pieces:?}");
         assert!(pieces[0].contains("3.5"));
         assert!(pieces[0].contains("?!"));
@@ -416,8 +421,8 @@ mod tests {
 
     #[test]
     fn newline_is_a_hard_break() {
-        let pieces = split_text("Câu một ngắn.\nCâu hai cũng ngắn.", 190);
-        assert_eq!(pieces, vec!["Câu một ngắn.".to_string(), "Câu hai cũng ngắn.".to_string()]);
+        let pieces = split_text("One short sentence.\nAnother short sentence.", 190);
+        assert_eq!(pieces, vec!["One short sentence.".to_string(), "Another short sentence.".to_string()]);
     }
 
     #[test]
@@ -444,10 +449,10 @@ mod tests {
 
     #[test]
     fn gap_follows_the_trailing_punctuation() {
-        assert_eq!(join_gap_secs("Mèo Mun ngồi trên hiên nhà."), SENTENCE_GAP_SECS);
-        assert_eq!(join_gap_secs("Nó vươn vai!\""), SENTENCE_GAP_SECS);
-        assert_eq!(join_gap_secs("trong bếp,"), CLAUSE_GAP_SECS);
-        assert_eq!(join_gap_secs("Bà bảo rằng:"), CLAUSE_GAP_SECS);
-        assert_eq!(join_gap_secs("như được gột"), 0.0);
+        assert_eq!(join_gap_secs("The cat sits on the porch."), SENTENCE_GAP_SECS);
+        assert_eq!(join_gap_secs("It stretches!\""), SENTENCE_GAP_SECS);
+        assert_eq!(join_gap_secs("in the kitchen,"), CLAUSE_GAP_SECS);
+        assert_eq!(join_gap_secs("She said:"), CLAUSE_GAP_SECS);
+        assert_eq!(join_gap_secs("as if washed"), 0.0);
     }
 }

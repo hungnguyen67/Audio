@@ -16,8 +16,8 @@ export function StoriesTable({
     <div className="section-card">
       <div className="section-head section-toolbar">
         <div>
-          <div className="section-title">Danh sách truyện</div>
-          <div className="section-sub">{stories.length} đầu truyện</div>
+          <div className="section-title">Story list</div>
+          <div className="section-sub">{stories.length} {stories.length === 1 ? "story" : "stories"}</div>
         </div>
       </div>
 
@@ -25,15 +25,15 @@ export function StoriesTable({
         {stories.length > 0 && (
           <div className="dt-head">
             <span>#</span>
-            <span>Tên truyện</span>
-            <span>Số chương</span>
-            <span className="story-actions-heading">Thao tác</span>
+            <span>Story title</span>
+            <span>Chapters</span>
+            <span className="story-actions-heading">Actions</span>
           </div>
         )}
 
         {stories.length === 0 ? (
           <div className="empty-state admin-stories-empty">
-            <p>Chưa có truyện nào.</p>
+            <p>No stories yet.</p>
           </div>
         ) : (
           rows.map((story, index) => (
@@ -55,13 +55,13 @@ export function StoriesTable({
             >
               <span className="row-num">{String((page - 1) * pageSize + index + 1).padStart(2, "0")}</span>
               <span className="row-title">{story.title}</span>
-              <span className="row-meta">{story.chapters.length} chương</span>
+              <span className="row-meta">{story.chapters.length} {story.chapters.length === 1 ? "chapter" : "chapters"}</span>
               <span className="row-action">
                 <button
                   type="button"
                   className="story-delete-button"
-                  aria-label={`Xóa truyện ${story.title}`}
-                  title="Xóa truyện"
+                  aria-label={`Delete the story ${story.title}`}
+                  title="Delete story"
                   onClick={(event) => {
                     event.stopPropagation();
                     onDeleteStory(story);

@@ -47,7 +47,7 @@ export function Select({
   className = "",
   ariaLabel,
   disabled = false,
-  placeholder = "Chọn...",
+  placeholder = "Select...",
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);

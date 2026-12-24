@@ -15,20 +15,20 @@ pub const AUTO_AUDIO_LEASE_MINUTES: i64 = 30;
 pub const CHUNK_JOB_RETENTION_SECS: u64 = 3600;
 
 pub const TTS_MIN_REQUEST_INTERVAL_SECS: f64 = 0.5;
-/// Khoảng lặng tối đa giữa hai frame của Edge TTS; quá mức này coi như máy chủ treo.
+/// Longest silence between two Edge TTS frames; anything longer counts as a hung server.
 pub const TTS_RECEIVE_TIMEOUT_SECS: u64 = 20;
 pub const TTS_TOTAL_TIMEOUT_SECS: u64 = 180;
 pub const TTS_MAX_ATTEMPTS: u32 = 3;
 pub const TTS_MIN_AUDIO_BYTES: usize = 2048;
 pub const TTS_MIN_BYTES_PER_CHAR: usize = 2;
 
-/// Số ký tự tối đa cho mỗi yêu cầu Google TTS (endpoint trả HTTP 400 khi quá ~200).
+/// Character limit per Google TTS request (the endpoint returns HTTP 400 above ~200).
 pub const TTS_FALLBACK_MAX_CHARS: usize = 190;
-/// Số yêu cầu dự phòng chạy song song trong một lô.
+/// How many fallback requests run in parallel per batch.
 pub const TTS_FALLBACK_BATCH: usize = 4;
-/// Số lần Edge TTS trả về "không có audio" liên tiếp trước khi tạm ngưng nó.
+/// Consecutive "no audio" answers from Edge TTS before it is suspended.
 pub const EDGE_FAILURE_THRESHOLD: u32 = 2;
-/// Thời gian tạm ngưng Edge TTS sau khi bị ngắt liên tiếp (giây).
+/// How long Edge TTS stays suspended after consecutive failures (seconds).
 pub const EDGE_COOLDOWN_SECS: u64 = 600;
 
 #[derive(Clone)]

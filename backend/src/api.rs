@@ -88,7 +88,7 @@ impl IntoResponse for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
-        ApiError::internal(format!("Lỗi MySQL: {error}"))
+        ApiError::internal(format!("MySQL error: {error}"))
     }
 }
 
@@ -231,11 +231,11 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
 }
 
 async fn create_story(State(state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 64 * 1024, "Dữ liệu yêu cầu không hợp lệ.").await?;
+    let payload = read_json(body, 64 * 1024, "Invalid request data.").await?;
     let title = text_field(&payload, "title");
     let description = text_field(&payload, "description");
     if title.is_empty() {
-        return Err(ApiError::bad_request("Tên truyện không được để trống."));
+        return Err(ApiError::bad_request("The story title cannot be empty."));
     }
     let story_id = uuid::Uuid::new_v4().simple().to_string();
     sqlx::query("INSERT INTO stories (id, title, description) VALUES (?, ?, ?)")
@@ -248,17 +248,17 @@ async fn create_story(State(state): State<Arc<AppState>>, body: Body) -> Result<
 }
 
 async fn update_story(State(state): State<Arc<AppState>>, Path(story_id): Path<String>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 4096, "Tên truyện không hợp lệ.").await?;
+    let payload = read_json(body, 4096, "Invalid story title.").await?;
     let title = text_field(&payload, "title");
     if title.is_empty() {
-        return Err(ApiError::bad_request("Tên truyện không được để trống."));
+        return Err(ApiError::bad_request("The story title cannot be empty."));
     }
     let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM stories WHERE id = ?")
         .bind(&story_id)
         .fetch_optional(&state.pool)
         .await?;
     if exists.is_none() {
-        return Err(ApiError::not_found("Không tìm thấy truyện."));
+        return Err(ApiError::not_found("Story not found."));
     }
     sqlx::query("UPDATE stories SET title = ? WHERE id = ?")
         .bind(&title)
@@ -275,9 +275,9 @@ async fn delete_story(State(state): State<Arc<AppState>>, Path(story_id): Path<S
         .await?;
     let deleted = sqlx::query("DELETE FROM stories WHERE id = ?").bind(&story_id).execute(&state.pool).await?;
     if deleted.rows_affected() == 0 {
-        return Err(ApiError::not_found("Không tìm thấy truyện."));
+        return Err(ApiError::not_found("Story not found."));
     }
-    Ok(Json(json!({ "message": "Đã xóa truyện và các tập audio liên quan." })).into_response())
+    Ok(Json(json!({ "message": "Story and its audio chapters have been deleted." })).into_response())
 }
 
 async fn download_story_audio(State(state): State<Arc<AppState>>, Path(story_id): Path<String>) -> Result<Response, ApiError> {
@@ -289,20 +289,20 @@ async fn download_story_selection(
     Path(story_id): Path<String>,
     body: Body,
 ) -> Result<Response, ApiError> {
-    let payload = read_json(body, 65536, "Danh sách tập cần gộp không hợp lệ.").await?;
+    let payload = read_json(body, 65536, "Invalid chapter list to merge.").await?;
     let Some(values) = payload.get("chapter_ids").and_then(Value::as_array) else {
-        return Err(ApiError::bad_request("Hãy chọn từ 1 đến 1000 tập hợp lệ để gộp."));
+        return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
     };
     if values.is_empty() || values.len() > 1000 {
-        return Err(ApiError::bad_request("Hãy chọn từ 1 đến 1000 tập hợp lệ để gộp."));
+        return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
     }
     let mut chapter_ids: Vec<String> = Vec::new();
     for value in values {
         let Some(text) = value.as_str() else {
-            return Err(ApiError::bad_request("Hãy chọn từ 1 đến 1000 tập hợp lệ để gộp."));
+            return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
         };
         if !chapter_id_valid(text) {
-            return Err(ApiError::bad_request("Hãy chọn từ 1 đến 1000 tập hợp lệ để gộp."));
+            return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
         }
         if !chapter_ids.iter().any(|existing| existing == text) {
             chapter_ids.push(text.to_string());
@@ -360,14 +360,14 @@ async fn story_audio(state: Arc<AppState>, story_id: String, chapter_ids: Option
     drop(rows);
 
     if files.is_empty() {
-        return Err(ApiError::not_found("Truyện chưa có tập audio nào tạo thành công để tải."));
+        return Err(ApiError::not_found("This story has no successfully generated audio to download."));
     }
 
     let merged = directory.path().join("audio-gop-2x.mp3");
     audio::merge_chapter_files(&ffmpeg, directory.path(), &files, &merged)
         .await
         .map_err(|error| {
-            log_line!("[audio download] Không thể ghép audio truyện {story_id}: {}", error.0);
+            log_line!("[audio download] Could not merge the audio of story {story_id}: {}", error.0);
             ApiError::message_only(StatusCode::SERVICE_UNAVAILABLE, error.0)
         })?;
 
@@ -377,7 +377,7 @@ async fn story_audio(state: Arc<AppState>, story_id: String, chapter_ids: Option
         _ => "0".to_string(),
     };
     let size = tokio::fs::metadata(&merged).await?.len();
-    let encoded = utf8_percent_encode(&format!("Chương {range}.mp3"), QUOTE_SET).to_string();
+    let encoded = utf8_percent_encode(&format!("Chapter {range}.mp3"), QUOTE_SET).to_string();
     let file = tokio::fs::File::open(&merged).await?;
     let stream = ReaderStream::new(file).map(move |chunk| {
         let _keep_alive = &directory;
@@ -415,7 +415,7 @@ async fn get_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Path<
             .fetch_optional(&state.pool)
             .await?;
     let Some((id, story_id, chapter_number, title, content)) = chapter else {
-        return Err(ApiError::not_found("Không tìm thấy tập."));
+        return Err(ApiError::not_found("Chapter not found."));
     };
     Ok(Json(json!({
         "id": id,
@@ -428,13 +428,13 @@ async fn get_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Path<
 }
 
 async fn save_chapter(State(state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 10 * 1024 * 1024, "Dữ liệu yêu cầu không hợp lệ.").await?;
+    let payload = read_json(body, 10 * 1024 * 1024, "Invalid request data.").await?;
     let story_id = text_field(&payload, "storyId");
     let title = text_field(&payload, "title");
     let content = text_field(&payload, "content");
     let chapter_number = int_field(&payload, "chapterNumber", 0);
     if story_id.is_empty() || title.is_empty() || content.is_empty() || chapter_number < 1 {
-        return Err(ApiError::bad_request("Tên tập, nội dung và số tập là bắt buộc."));
+        return Err(ApiError::bad_request("Chapter title, content and number are required."));
     }
     let chapter_id = uuid::Uuid::new_v4().simple().to_string();
     sqlx::query("INSERT INTO chapters (id, story_id, chapter_number, title, content) VALUES (?, ?, ?, ?, ?)")
@@ -456,16 +456,16 @@ async fn save_chapter(State(state): State<Arc<AppState>>, body: Body) -> Result<
 }
 
 async fn save_chapters_bulk(State(state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 10 * 1024 * 1024, "Danh sách tập không hợp lệ hoặc quá lớn.").await?;
+    let payload = read_json(body, 10 * 1024 * 1024, "The chapter list is invalid or too large.").await?;
     let story_id = text_field(&payload, "storyId");
     if !chapter_id_valid(&story_id) {
-        return Err(ApiError::bad_request("Danh sách tập không hợp lệ: Mã truyện không hợp lệ."));
+        return Err(ApiError::bad_request("Invalid chapter list: the story id is invalid."));
     }
     let Some(chapters) = payload.get("chapters").and_then(Value::as_array) else {
-        return Err(ApiError::bad_request("Danh sách tập không hợp lệ: Mỗi lần lưu cần từ 1 đến 100 tập."));
+        return Err(ApiError::bad_request("Invalid chapter list: every save must hold 1 to 100 chapters."));
     };
     if chapters.is_empty() || chapters.len() > 100 {
-        return Err(ApiError::bad_request("Danh sách tập không hợp lệ: Mỗi lần lưu cần từ 1 đến 100 tập."));
+        return Err(ApiError::bad_request("Invalid chapter list: every save must hold 1 to 100 chapters."));
     }
 
     let mut rows: Vec<(String, i64, String, String)> = Vec::new();
@@ -476,7 +476,7 @@ async fn save_chapters_bulk(State(state): State<Arc<AppState>>, body: Body) -> R
         let content = text_field(chapter, "content");
         if number < 1 || seen.contains(&number) || title.is_empty() || title.chars().count() > 160 || content.is_empty() {
             return Err(ApiError::bad_request(
-                "Danh sách tập không hợp lệ: Số tập, tên tập hoặc nội dung không hợp lệ.",
+                "Invalid chapter list: chapter number, title or content is invalid.",
             ));
         }
         seen.push(number);
@@ -488,7 +488,7 @@ async fn save_chapters_bulk(State(state): State<Arc<AppState>>, body: Body) -> R
         .fetch_optional(&state.pool)
         .await?;
     if exists.is_none() {
-        return Err(ApiError::not_found("Không tìm thấy truyện."));
+        return Err(ApiError::not_found("Story not found."));
     }
 
     let placeholders = vec!["(?, ?, ?, ?, ?)"; rows.len()].join(",");
@@ -505,19 +505,19 @@ async fn save_chapters_bulk(State(state): State<Arc<AppState>>, body: Body) -> R
 }
 
 async fn update_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 10 * 1024 * 1024, "Dữ liệu gửi lên phải ở định dạng UTF-8.").await?;
+    let payload = read_json(body, 10 * 1024 * 1024, "The request body must be UTF-8.").await?;
     let chapter_number = int_field(&payload, "chapterNumber", 0);
     let title = text_field(&payload, "title");
     let content = text_field(&payload, "content");
     if chapter_number < 1 || title.is_empty() || content.is_empty() {
-        return Err(ApiError::bad_request("Số tập, tên tập và nội dung là bắt buộc."));
+        return Err(ApiError::bad_request("Chapter number, title and content are required."));
     }
     let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM chapters WHERE id = ?")
         .bind(&chapter_id)
         .fetch_optional(&state.pool)
         .await?;
     if exists.is_none() {
-        return Err(ApiError::not_found("Không tìm thấy tập."));
+        return Err(ApiError::not_found("Chapter not found."));
     }
     sqlx::query("UPDATE chapters SET chapter_number = ?, title = ?, content = ? WHERE id = ?")
         .bind(chapter_number)
@@ -529,7 +529,7 @@ async fn update_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Pa
     state.wake.notify_one();
     Ok(Json(json!({
         "id": chapter_id,
-        "message": "Đã cập nhật tập. Audio sẽ tạo lại theo nội dung mới.",
+        "message": "Chapter updated. Its audio will be regenerated from the new content.",
     }))
     .into_response())
 }
@@ -557,9 +557,9 @@ async fn delete_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Pa
     }
     let deleted = sqlx::query("DELETE FROM chapters WHERE id = ?").bind(&chapter_id).execute(&state.pool).await?;
     if deleted.rows_affected() == 0 {
-        return Err(ApiError::not_found("Không tìm thấy tập."));
+        return Err(ApiError::not_found("Chapter not found."));
     }
-    Ok(Json(json!({ "message": "Đã xóa tập." })).into_response())
+    Ok(Json(json!({ "message": "Chapter deleted." })).into_response())
 }
 
 // --------------------------------------------------------------- playback ---
@@ -579,7 +579,7 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
                 .bind(EDGE_VOICE)
                 .execute(&state.pool)
                 .await?;
-            log_line!("[playback] Giọng đã lưu không còn được hỗ trợ; đã chuyển về Hoài My.");
+            log_line!("[playback] The saved voice is no longer supported; switched back to Hoai My.");
             EDGE_VOICE.to_string()
         }
     };
@@ -601,9 +601,9 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
 }
 
 async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 64 * 1024, "Dữ liệu gửi lên phải ở định dạng UTF-8.").await?;
+    let payload = read_json(body, 64 * 1024, "The request body must be UTF-8.").await?;
     let voice = normalize_voice(payload.get("voice").and_then(Value::as_str))
-        .ok_or_else(|| ApiError::bad_request("Thiết lập nghe không hợp lệ: Giọng đọc không hợp lệ. Chỉ hỗ trợ Hoài My."))?;
+        .ok_or_else(|| ApiError::bad_request("Invalid playback settings: unsupported voice. Only Hoai My is available."))?;
     let playback_rate = number_field(&payload, "playbackRate", 1.0).clamp(0.75, 3.0);
     let volume = number_field(&payload, "volume", 1.0).clamp(0.0, 1.0);
     let chunk_index = int_field(&payload, "chunkIndex", 0).max(0);
@@ -614,7 +614,7 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
         .fetch_optional(&state.pool)
         .await?;
     if exists.is_none() {
-        return Err(ApiError::not_found("Không tìm thấy chương để lưu tiến độ."));
+        return Err(ApiError::not_found("Chapter not found, the progress was not saved."));
     }
     sqlx::query(
         "INSERT INTO playback_settings (id, voice, playback_rate, volume) VALUES (1, ?, ?, ?) \
@@ -634,7 +634,7 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     .bind(position_seconds)
     .execute(&state.pool)
     .await?;
-    Ok(Json(json!({ "message": "Đã lưu tiến độ nghe." })).into_response())
+    Ok(Json(json!({ "message": "Playback progress saved." })).into_response())
 }
 
 async fn get_story_progress(State(state): State<Arc<AppState>>, Path(story_id): Path<String>) -> Result<Response, ApiError> {
@@ -648,11 +648,11 @@ async fn get_story_progress(State(state): State<Arc<AppState>>, Path(story_id): 
 }
 
 async fn save_story_progress(State(state): State<Arc<AppState>>, Path(story_id): Path<String>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 64 * 1024, "Dữ liệu gửi lên phải ở định dạng UTF-8.").await?;
+    let payload = read_json(body, 64 * 1024, "The request body must be UTF-8.").await?;
     let chapter_id = text_field(&payload, "chapterId");
     let chapter_number = int_field(&payload, "chapterNumber", 0);
     if chapter_id.is_empty() || chapter_number < 1 {
-        return Err(ApiError::bad_request("Chương nghe không hợp lệ."));
+        return Err(ApiError::bad_request("Invalid chapter to play."));
     }
     let exists: Option<(i64,)> =
         sqlx::query_as("SELECT 1 FROM chapters WHERE id = ? AND story_id = ? AND chapter_number = ?")
@@ -662,7 +662,7 @@ async fn save_story_progress(State(state): State<Arc<AppState>>, Path(story_id):
             .fetch_optional(&state.pool)
             .await?;
     if exists.is_none() {
-        return Err(ApiError::not_found("Không tìm thấy chương trong truyện."));
+        return Err(ApiError::not_found("Chapter not found in this story."));
     }
     sqlx::query(
         "INSERT INTO story_progress (story_id, chapter_id, chapter_number) VALUES (?, ?, ?) \
@@ -673,7 +673,7 @@ async fn save_story_progress(State(state): State<Arc<AppState>>, Path(story_id):
     .bind(chapter_number)
     .execute(&state.pool)
     .await?;
-    Ok(Json(json!({ "message": "Đã lưu tập đang nghe." })).into_response())
+    Ok(Json(json!({ "message": "Currently playing chapter saved." })).into_response())
 }
 
 // ------------------------------------------------------------------ audio ---
@@ -707,7 +707,7 @@ async fn stream_chunk(State(state): State<Arc<AppState>>, Path(chunk_id): Path<S
         .fetch_optional(&state.pool)
         .await?;
     let Some((audio,)) = row else {
-        return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Không tìm thấy đoạn audio."));
+        return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio chunk not found."));
     };
     Response::builder()
         .status(StatusCode::OK)
@@ -731,7 +731,7 @@ async fn stream_audio(
     .fetch_optional(&state.pool)
     .await?;
     let Some((audio, chapter_number, chapter_title)) = row else {
-        return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Không tìm thấy audio."));
+        return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
     };
     let download = uri.query().map(|query| query.split('&').any(|pair| pair == "download=1")).unwrap_or(false);
 
@@ -756,7 +756,7 @@ async fn stream_audio(
             if start > end || start >= total {
                 return Err(ApiError::message_only(
                     StatusCode::RANGE_NOT_SATISFIABLE,
-                    "Khoảng byte yêu cầu không hợp lệ.",
+                    "The requested byte range is invalid.",
                 ));
             }
         }
@@ -804,9 +804,9 @@ async fn stream_audio(
 // --------------------------------------------------------------- importers ---
 
 async fn import_chapter(State(_state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 4096, "Link chương không hợp lệ.").await?;
+    let payload = read_json(body, 4096, "Invalid chapter link.").await?;
     if !payload.is_object() {
-        return Err(ApiError::bad_request("Dữ liệu yêu cầu không hợp lệ."));
+        return Err(ApiError::bad_request("Invalid request data."));
     }
     let url = text_field(&payload, "url");
     match import::fetch_chapter(&url).await {
@@ -820,7 +820,7 @@ async fn import_epub(State(_state): State<Arc<AppState>>, mut multipart: Multipa
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|_| ApiError::bad_request("Yêu cầu tải EPUB không hợp lệ."))?
+        .map_err(|_| ApiError::bad_request("Invalid EPUB upload request."))?
     {
         if field.name() != Some("file") {
             continue;
@@ -829,22 +829,22 @@ async fn import_epub(State(_state): State<Arc<AppState>>, mut multipart: Multipa
         let data = field
             .bytes()
             .await
-            .map_err(|_| ApiError::bad_request("Không đọc được dữ liệu tải lên EPUB."))?;
+            .map_err(|_| ApiError::bad_request("Could not read the uploaded EPUB data."))?;
         upload = Some((file_name, data.to_vec()));
         break;
     }
 
     let Some((file_name, data)) = upload else {
-        return Err(ApiError::bad_request("Vui lòng chọn một tệp EPUB."));
+        return Err(ApiError::bad_request("Please choose an EPUB file."));
     };
     if file_name.is_empty() {
-        return Err(ApiError::bad_request("Vui lòng chọn một tệp EPUB."));
+        return Err(ApiError::bad_request("Please choose an EPUB file."));
     }
     if !file_name.to_ascii_lowercase().ends_with(".epub") {
-        return Err(ApiError::bad_request("Chỉ hỗ trợ tệp có đuôi .epub."));
+        return Err(ApiError::bad_request("Only files with the .epub extension are supported."));
     }
     if data.is_empty() || data.len() > MAX_EPUB_UPLOAD_BYTES {
-        return Err(ApiError::bad_request("Tệp EPUB trống hoặc vượt quá giới hạn 50 MB."));
+        return Err(ApiError::bad_request("The EPUB file is empty or larger than the 50 MB limit."));
     }
     match import::import_epub(&data) {
         Ok(result) => Ok(Json(result).into_response()),

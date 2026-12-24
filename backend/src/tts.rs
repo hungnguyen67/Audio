@@ -40,7 +40,7 @@ impl fmt::Display for TtsError {
             TtsError::NoAudio(message) => write!(formatter, "{message}"),
             TtsError::Timeout => write!(
                 formatter,
-                "Edge TTS không hoàn tất trong {TTS_TOTAL_TIMEOUT_SECS} giây."
+                "Edge TTS did not finish within {TTS_TOTAL_TIMEOUT_SECS} seconds."
             ),
             TtsError::Failure(message) => write!(formatter, "{message}"),
         }
@@ -98,7 +98,7 @@ impl Tts {
         }
     }
 
-    /// Edge TTS có bị tạm ngưng sau nhiều lần liên tiếp không trả audio hay không.
+    /// Whether Edge TTS is suspended after several consecutive answers without audio.
     fn edge_blocked(&self) -> bool {
         self.edge_blocked_until
             .lock()
@@ -128,12 +128,12 @@ impl Tts {
             return;
         }
         crate::log_line!(
-            "[edge-tts] {} lần liên tiếp không nhận được audio: tạm ngưng Edge TTS {} phút và chuyển sang {}.",
+            "[edge-tts] {} answers in a row without audio: suspending Edge TTS for {} minutes and falling back to {}.",
             failures,
             EDGE_COOLDOWN_SECS / 60,
             match self.fallback {
                 Some(_) => "Google TTS",
-                None => "chế độ chờ (TTS_FALLBACK=off)",
+                None => "standby mode (TTS_FALLBACK=off)",
             }
         );
     }
@@ -180,15 +180,15 @@ impl Tts {
                         *CLOCK_SYNCED_AT.lock().expect("clock") = Some(Instant::now());
                         if skew.abs() > 1000 {
                             crate::log_line!(
-                                "[edge-tts] Đã đồng bộ độ lệch đồng hồ: {:+.2}s (đảm bảo token Sec-MS-GEC khớp chuẩn với máy chủ Microsoft).",
+                                "[edge-tts] Clock skew synced: {:+.2}s (keeps the Sec-MS-GEC token aligned with Microsoft's servers).",
                                 skew as f64 / 1000.0
                             );
                         }
                     }
-                    None => crate::log_line!("[edge-tts] Máy chủ Bing không trả về header Date."),
+                    None => crate::log_line!("[edge-tts] The Bing server returned no Date header."),
                 }
             }
-            Err(error) => crate::log_line!("[edge-tts] Không thể đồng bộ giờ với Bing: {error}"),
+            Err(error) => crate::log_line!("[edge-tts] Could not sync the clock with Bing: {error}"),
         }
     }
 
@@ -206,8 +206,8 @@ impl Tts {
         }
     }
 
-    /// Đọc văn bản thành MP3: ưu tiên Edge TTS, tự chuyển sang Google TTS khi Edge
-    /// không trả audio (lỗi 10054/NoAudio liên tiếp).
+    /// Reads text into MP3: Edge TTS first, switching to Google TTS when Edge
+    /// returns no audio (consecutive 10054/NoAudio).
     pub async fn synthesize(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
         if !self.edge_blocked() {
             match self.synthesize_edge(text, progress).await {
@@ -222,7 +222,7 @@ impl Tts {
                     if self.fallback.is_none() {
                         return Err(error);
                     }
-                    crate::log_line!("[edge-tts] chuyển sang Google TTS: {error}");
+                    crate::log_line!("[edge-tts] falling back to Google TTS: {error}");
                 }
             }
         }
@@ -232,7 +232,7 @@ impl Tts {
     async fn synthesize_fallback(&self, text: &str) -> Result<Vec<u8>, TtsError> {
         let Some(fallback) = &self.fallback else {
             return Err(TtsError::NoAudio(
-                "Edge TTS đang tạm ngưng và phương án dự phòng đã bị tắt (TTS_FALLBACK=off).".into(),
+                "Edge TTS is suspended and the fallback is disabled (TTS_FALLBACK=off).".into(),
             ));
         };
         let started = Instant::now();
@@ -241,13 +241,13 @@ impl Tts {
                 let minimum = minimum_audio_bytes(text);
                 if audio.len() < minimum {
                     crate::log_line!(
-                        "[google-tts] failed chars={} bytes={} (dưới mức tối thiểu {} byte)",
+                        "[google-tts] failed chars={} bytes={} (below the {} byte minimum)",
                         text.chars().count(),
                         audio.len(),
                         minimum
                     );
                     return Err(TtsError::NoAudio(format!(
-                        "Google TTS trả về quá ít dữ liệu ({} byte).",
+                        "Google TTS returned too little data ({} bytes).",
                         audio.len()
                     )));
                 }
@@ -267,14 +267,14 @@ impl Tts {
                     started.elapsed().as_secs_f64(),
                     message
                 );
-                Err(TtsError::Failure(format!("Google TTS dự phòng lỗi: {message}")))
+                Err(TtsError::Failure(format!("Google TTS fallback failed: {message}")))
             }
         }
     }
 
     async fn synthesize_edge(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
         let queued_at = Instant::now();
-        let _permit = self.slots.acquire().await.map_err(|_| TtsError::Failure("TTS đã dừng.".into()))?;
+        let _permit = self.slots.acquire().await.map_err(|_| TtsError::Failure("TTS has stopped.".into()))?;
         self.wait_for_turn().await;
         let queue_seconds = queued_at.elapsed().as_secs_f64();
         let stream_started = Instant::now();
@@ -384,7 +384,7 @@ impl Tts {
     ) -> Result<(Vec<u8>, usize), TtsError> {
         if self.edge_blocked() {
             return Err(TtsError::NoAudio(
-                "Edge TTS đang tạm ngưng, bỏ qua lượt gọi mạng.".into(),
+                "Edge TTS is suspended, skipping this network call.".into(),
             ));
         }
         let url = format!(
@@ -408,7 +408,7 @@ impl Tts {
 
         let (mut socket, _) = tokio_tungstenite::connect_async(request)
             .await
-            .map_err(|error| TtsError::Failure(format!("Không kết nối được Edge TTS: {error}")))?;
+            .map_err(|error| TtsError::Failure(format!("Could not connect to Edge TTS: {error}")))?;
 
         let timestamp = date_string();
         let config_message = format!(
@@ -440,12 +440,12 @@ impl Tts {
             // drop it right away instead of sitting on the 20 s receive timeout.
             if self.edge_blocked() {
                 return Err(TtsError::NoAudio(
-                    "Edge TTS bị tạm ngưng trong lúc chờ audio.".into(),
+                    "Edge TTS was suspended while waiting for audio.".into(),
                 ));
             }
             let next = tokio::time::timeout(Duration::from_secs(TTS_RECEIVE_TIMEOUT_SECS), socket.next())
                 .await
-                .map_err(|_| TtsError::Failure("Edge TTS ngừng gửi dữ liệu quá lâu.".into()))?;
+                .map_err(|_| TtsError::Failure("Edge TTS stopped sending data for too long.".into()))?;
             match next {
                 None => break,
                 Some(Err(error)) => {
@@ -454,10 +454,10 @@ impl Tts {
                     // the caller retries with the slower NoAudio backoff.
                     if audio.is_empty() {
                         return Err(TtsError::NoAudio(format!(
-                            "Edge TTS ngắt kết nối trước khi gửi audio: {error}"
+                            "Edge TTS disconnected before sending audio: {error}"
                         )));
                     }
-                    return Err(TtsError::Failure(format!("Kết nối Edge TTS bị lỗi: {error}")));
+                    return Err(TtsError::Failure(format!("The Edge TTS connection failed: {error}")));
                 }
                 Some(Ok(Message::Binary(data))) => {
                     // Binary frames are prefixed with a two byte big-endian header length;
@@ -550,7 +550,7 @@ mod tests {
     #[ignore]
     async fn live_synthesize_short_text() {
         let tts = super::Tts::new(1);
-        let text = std::env::var("PROBE_TEXT").unwrap_or_else(|_| "Mèo Mun thức dậy khi nắng đã lên.".into());
+        let text = std::env::var("PROBE_TEXT").unwrap_or_else(|_| "The black cat wakes once the sun is up.".into());
         match tts.synthesize(&text, None).await {
             Ok(audio) => eprintln!("[probe] OK bytes={}", audio.len()),
             Err(error) => eprintln!("[probe] ERR {error}"),

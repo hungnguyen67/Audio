@@ -1,4 +1,4 @@
-const MISSING_DATA = "Không tìm thấy dữ liệu chương trên trang Truyện H.";
+const MISSING_DATA = "No chapter data was found on the Truyen H page.";
 
 export const truyenH = {
   id: "truyen-h",
@@ -14,7 +14,7 @@ export const truyenH = {
   },
   explainError(message) {
     return message === MISSING_DATA
-      ? "Truyện H không gửi nội dung chương; nguồn đang yêu cầu xác minh chống bot hoặc đăng nhập. Hãy mở chương trên trang nguồn rồi dán nội dung vào form."
+      ? "Truyen H returned no chapter content; the source is asking for bot verification or a login. Open the chapter on the source site and paste the content into the form."
       : message;
   },
 };

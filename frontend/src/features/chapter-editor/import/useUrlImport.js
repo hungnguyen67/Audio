@@ -9,7 +9,7 @@ import {
 import { parseSourceUrl } from "./sources";
 
 const MAX_URL_IMPORT_CHAPTERS = 1000;
-const END_OF_STORY_MESSAGE = /^Đã hết chương tại chương \d+\.$/;
+const END_OF_STORY_MESSAGE = /^Reached the end at chapter \d+\.$/;
 
 export function useUrlImport() {
   const { state, dispatch, story } = useEditorContext();
@@ -25,7 +25,7 @@ export function useUrlImport() {
     const hasWork = state.form.content.trim() || state.pending.chapters.length;
     if (
       hasWork &&
-      !window.confirm("Lấy chương mới sẽ thay thế nội dung hoặc danh sách chương đang chờ. Tiếp tục?")
+      !window.confirm("Fetching new chapters replaces the content or chapter list in progress. Continue?")
     ) {
       return undefined;
     }
@@ -43,7 +43,7 @@ export function useUrlImport() {
         const chapterNumber = parsed.chapterNumber + offset;
         dispatch({
           type: "IMPORT_MESSAGE",
-          message: `Đang lấy chương ${chapterNumber}... (đã lấy ${fetched.length})`,
+          message: `Fetching chapter ${chapterNumber}... (${fetched.length} fetched)`,
         });
         try {
           fetched.push(
@@ -74,11 +74,11 @@ export function useUrlImport() {
     }
 
     if (!fetched.length) {
-      if (controller.signal.aborted) return fail("Đã dừng nhập chương.");
+      if (controller.signal.aborted) return fail("Chapter import stopped.");
       const message = failure
         ? parsed.source.explainError?.(failure.message) ?? failure.message
-        : "Không tìm thấy chương nào tại link này.";
-      return fail(`Không thể lấy chương ${parsed.chapterNumber}: ${message}`);
+        : "No chapters were found at this link.";
+      return fail(`Could not fetch chapter ${parsed.chapterNumber}: ${message}`);
     }
 
     let text;
@@ -89,19 +89,19 @@ export function useUrlImport() {
         Math.max(0, ...(story?.chapters || []).map((chapter) => chapter.number)) + 1;
       episodes = splitTextIntoEpisodes(text, undefined, nextChapterNumber);
     } catch (error) {
-      return fail(`Không thể chia nội dung chương thành tập: ${error.message}`);
+      return fail(`Could not split the chapter content into episodes: ${error.message}`);
     }
     const characterCount = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().length;
     const stopMessage = controller.signal.aborted
-      ? " Đã dừng nhập theo yêu cầu."
+      ? " Import stopped on request."
       : failure
-      ? ` Dừng tại chương ${parsed.chapterNumber + fetched.length}: ${
+      ? ` Stopped at chapter ${parsed.chapterNumber + fetched.length}: ${
           parsed.source.explainError?.(failure.message) ?? failure.message
         }`
       : reachedLimit
-        ? ` Đã đạt giới hạn an toàn ${MAX_URL_IMPORT_CHAPTERS} chương.`
+        ? ` Reached the safe limit of ${MAX_URL_IMPORT_CHAPTERS} chapters.`
         : parsed.source.maxChapters && fetched.length === parsed.source.maxChapters
-          ? " Nguồn này chỉ nhập chương theo link; không tự đoán link các chương tiếp theo."
+          ? " This source only imports the linked chapter; the next links are not guessed."
         : "";
 
     dispatch({
@@ -113,7 +113,7 @@ export function useUrlImport() {
           : {}),
         content: "",
       },
-      message: `Đã lấy ${fetched.length} chương (${characterCount.toLocaleString("vi-VN")} ký tự) và chia thành ${episodes.length} tập, khoảng ${EPISODE_TARGET_MINUTES} phút/tập (ước tính ${ESTIMATED_CHARACTERS_PER_MINUTE} ký tự/phút).${stopMessage} Kiểm tra rồi bấm Lưu.`,
+      message: `Fetched ${fetched.length} chapters (${characterCount.toLocaleString("en-US")} characters) and split them into ${episodes.length} episodes of about ${EPISODE_TARGET_MINUTES} minutes each (about ${ESTIMATED_CHARACTERS_PER_MINUTE} characters per minute).${stopMessage} Review, then press Save.`,
     });
     return undefined;
   };

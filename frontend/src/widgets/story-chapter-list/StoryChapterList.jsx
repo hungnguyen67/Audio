@@ -40,12 +40,12 @@ export function StoryChapterList({
     <div className="section-card">
       <div className="section-head">
         <div>
-          <div className="section-title">Danh sách chương</div>
-          <div className="section-sub">{totalChapters} chương</div>
+          <div className="section-title">Chapter list</div>
+          <div className="section-sub">{totalChapters} {totalChapters === 1 ? "chapter" : "chapters"}</div>
         </div>
         <div className="chapter-selection-actions">
           <span className="chapter-selection-count">
-            {selectedReadyChapterCount}/{readyChapterCount} audio đã chọn
+            {selectedReadyChapterCount}/{readyChapterCount} audio selected
           </span>
           <button
             type="button"
@@ -60,7 +60,7 @@ export function StoryChapterList({
             >
               {allReadySelected && <Check size={11} />}
             </span>
-            {allReadySelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+            {allReadySelected ? "Clear selection" : "Select all"}
           </button>
         </div>
       </div>
@@ -111,11 +111,11 @@ export function StoryChapterList({
             <input
               type="checkbox"
               className="chapter-selection-checkbox"
-              aria-label={`Chọn tập ${chapter.number} để gộp`}
+              aria-label={`Select chapter ${chapter.number} to merge`}
               title={
                 chapter.audioUrl
-                  ? `Chọn tập ${chapter.number} để gộp`
-                  : "Chỉ chọn được tập đã tạo audio thành công"
+                  ? `Select chapter ${chapter.number} to merge`
+                  : "Only chapters with generated audio can be selected"
               }
               checked={selectedChapterIds.has(chapter.id)}
               disabled={!chapter.audioUrl}

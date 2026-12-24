@@ -14,7 +14,7 @@ export function ModalHeader({ title, titleId, onClose, closeDisabled = false }) 
       <button
         type="button"
         className="form-panel-close"
-        aria-label="Đóng cửa sổ"
+        aria-label="Close dialog"
         onClick={onClose}
         disabled={closeDisabled}
       >

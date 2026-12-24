@@ -10,7 +10,7 @@ export function ExistingChapters() {
     dispatch: editorDispatch,
     actions,
   } = useEditorContext();
-  const dragSelection = useRef(null); // true/false khi đang kéo chọn, null khi không kéo
+  const dragSelection = useRef(null); // true/false while drag-selecting, null when idle
   const suppressRowClick = useRef(false);
   const modifierKeyDown = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -71,7 +71,7 @@ export function ExistingChapters() {
       <div
         className="mb-2 flex items-center justify-between gap-3 pb-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600"
       >
-        <span>Các chương hiện có</span>
+        <span>Existing chapters</span>
         <button
           type="button"
           className="existing-chapters-delete h-7 shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-600 [font-family:inherit] transition-colors hover:not-disabled:border-slate-300 hover:not-disabled:bg-slate-50 hover:not-disabled:text-slate-900 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
@@ -79,8 +79,8 @@ export function ExistingChapters() {
           disabled={deleting || !state.checkedIds.length}
         >
           {deleting
-            ? "Đang xóa..."
-            : `Xóa đã chọn (${state.checkedIds.length})`}
+            ? "Deleting..."
+            : `Delete selected (${state.checkedIds.length})`}
         </button>
       </div>
       <div
@@ -135,7 +135,7 @@ export function ExistingChapters() {
             >
               <input
                 type="checkbox"
-                aria-label={`Chọn chương ${chapter.number}: ${chapter.title}`}
+                aria-label={`Select chapter ${chapter.number}: ${chapter.title}`}
                 checked={checked.has(chapter.id)}
                 disabled={deleting}
                 className="absolute left-2 top-1/2 size-3 -translate-y-1/2 cursor-pointer rounded border border-slate-300 accent-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-55"
@@ -187,8 +187,8 @@ export function ExistingChapters() {
 
       {confirmOpen && (
         <ConfirmDialog
-          title={`Xóa ${state.checkedIds.length} chương?`}
-          description={`Các chương đã chọn trong truyện "${story.title}" sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`}
+          title={`Delete ${state.checkedIds.length} chapters?`}
+          description={`The selected chapters of "${story.title}" will be deleted permanently. This cannot be undone.`}
           busy={deleting}
           onConfirm={deleteSelected}
           onCancel={() => {

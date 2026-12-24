@@ -31,7 +31,7 @@
     text-align: left;
   }
 
-  /* The value never wraps: a two-line "Hoài My" makes the control jump height */
+  /* The value never wraps: a two-line voice name would make the control jump height */
   .select-value {
     min-width: 0;
     overflow: hidden;

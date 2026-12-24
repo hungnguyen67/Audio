@@ -26,11 +26,11 @@ export function AdminStoriesPage() {
       await dispatch(deleteStory(storyToDelete.id)).unwrap();
       await dispatch(fetchStories()).unwrap();
       toast.success(
-        `Đã xóa truyện "${storyToDelete.title}"`,
-        `${storyToDelete.chapters.length} chương liên quan đã được xóa.`,
+        `Deleted the story "${storyToDelete.title}"`,
+        `${storyToDelete.chapters.length} related chapters were removed.`,
       );
     } catch (error) {
-      toast.error("Không thể xóa truyện", error.message);
+      toast.error("Could not delete the story", error.message);
     } finally {
       setDeleting(false);
       setStoryToDelete(null);
@@ -41,15 +41,15 @@ export function AdminStoriesPage() {
     <>
       <div className="admin-stories-page">
         <PageHero
-          title="Kho truyện audio"
-          description={`Đang có ${stories.length} truyện. Mở truyện để quản lý các tập hoặc tạo truyện mới.`}
+          title="Audio library"
+          description={`${stories.length} ${stories.length === 1 ? "story" : "stories"} in the library. Open one to manage its chapters, or create a new story.`}
           actions={
             <button
               type="button"
               className="btn btn-outline"
               onClick={editor.actions.openNew}
             >
-              Tạo truyện
+              New story
             </button>
           }
         />
@@ -68,8 +68,8 @@ export function AdminStoriesPage() {
 
       {storyToDelete && (
         <ConfirmDialog
-          title="Xóa truyện?"
-          description={`Truyện "${storyToDelete.title}" cùng toàn bộ chương liên quan sẽ bị xóa vĩnh viễn. Bạn không thể hoàn tác thao tác này.`}
+          title="Delete this story?"
+          description={`"${storyToDelete.title}" and all of its chapters will be deleted permanently. This cannot be undone.`}
           busy={deleting}
           onConfirm={confirmDelete}
           onCancel={() => {

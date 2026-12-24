@@ -22,7 +22,7 @@ export function FileImportPanel() {
     } else {
       dispatch({
         type: "IMPORT_FINISH",
-        message: "Định dạng chưa hỗ trợ. Hãy chọn tệp .epub hoặc .txt.",
+        message: "Unsupported format. Choose an .epub or .txt file.",
       });
     }
   };
@@ -48,8 +48,8 @@ export function FileImportPanel() {
           <FileUp size={18} />
         </span>
         <span className="chapter-import-file-copy">
-          <strong>{state.importing ? "Đang đọc tệp..." : "Chọn tệp"}</strong>
-          <small>Hỗ trợ .epub và .txt · tự nhận dạng định dạng</small>
+          <strong>{state.importing ? "Reading the file..." : "Choose a file"}</strong>
+          <small>Supports .epub and .txt · format detected automatically</small>
         </span>
       </button>
     </div>

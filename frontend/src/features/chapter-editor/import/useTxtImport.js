@@ -13,13 +13,13 @@ export function useTxtImport() {
     const hasWork = state.form.content.trim() || state.pending.chapters.length;
     if (
       hasWork &&
-      !window.confirm("Nhập tệp TXT sẽ thay thế nội dung hoặc danh sách chương đang chờ. Tiếp tục?")
+      !window.confirm("Importing a TXT file replaces the content or chapter list in progress. Continue?")
     ) {
       return undefined;
     }
 
     dispatch({ type: "IMPORT_START" });
-    dispatch({ type: "IMPORT_MESSAGE", message: `Đang đọc ${file.name}...` });
+    dispatch({ type: "IMPORT_MESSAGE", message: `Reading ${file.name}...` });
     try {
       const text = await file.text();
       const nextChapterNumber =
@@ -30,7 +30,7 @@ export function useTxtImport() {
         nextChapterNumber,
       );
       const characterCount = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().length;
-      if (!episodes.length) return fail("Tệp TXT không có nội dung.");
+      if (!episodes.length) return fail("The TXT file has no content.");
 
       dispatch({
         type: "IMPORT_FINISH",
@@ -39,10 +39,10 @@ export function useTxtImport() {
           story: state.form.story.trim() ? state.form.story : file.name.replace(/\.txt$/i, ""),
           content: "",
         },
-        message: `Đã đọc ${characterCount.toLocaleString("vi-VN")} ký tự và chia thành ${episodes.length} tập, khoảng ${EPISODE_TARGET_MINUTES} phút/tập (ước tính ${ESTIMATED_CHARACTERS_PER_MINUTE} ký tự/phút). Kiểm tra rồi bấm Lưu.`,
+        message: `Read ${characterCount.toLocaleString("en-US")} characters and split them into ${episodes.length} episodes of about ${EPISODE_TARGET_MINUTES} minutes each (about ${ESTIMATED_CHARACTERS_PER_MINUTE} characters per minute). Review, then press Save.`,
       });
     } catch (error) {
-      fail(`Không thể đọc tệp TXT: ${error.message}`);
+      fail(`Could not read the TXT file: ${error.message}`);
     }
     return undefined;
   };

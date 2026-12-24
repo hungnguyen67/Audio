@@ -5,7 +5,7 @@ const CHAPTER_ID_PATTERN = /^[a-f0-9]{32}$/;
 export const audioApi = {
   createJob: (chapterId, voice) => {
     if (typeof chapterId !== "string" || !CHAPTER_ID_PATTERN.test(chapterId)) {
-      throw new Error("Mã chương không hợp lệ. Hãy tải lại danh sách chương.");
+      throw new Error("Invalid chapter id. Reload the chapter list.");
     }
     return requestJson(
       `/api/chapters/${chapterId}/audio-jobs?voice=${encodeURIComponent(voice)}`,

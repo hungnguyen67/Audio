@@ -14,16 +14,16 @@ export function UrlImportPanel() {
           id="chapter-source-url"
           className="form-input"
           type="url"
-          aria-label="Link chương"
+          aria-label="Chapter link"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="Dán link chương tại đây"
+          placeholder="Paste the chapter link here"
           disabled={busy}
         />
       </div>
       {state.importing ? (
         <button type="button" className="btn btn-outline" onClick={cancel}>
-          Dừng
+          Stop
         </button>
       ) : (
         <button
@@ -32,7 +32,7 @@ export function UrlImportPanel() {
           onClick={() => importFromUrl({ url })}
           disabled={busy}
         >
-          Lấy chương
+          Fetch chapter
         </button>
       )}
     </div>

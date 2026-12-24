@@ -15,23 +15,23 @@ export function ImportSourcePanel() {
     state.pending.chapters.length > 0;
 
   return (
-    <section className="chapter-import-panel" aria-label="Nhập chương">
+    <section className="chapter-import-panel" aria-label="Import chapters">
       <div className="chapter-import-heading">
         <div>
-          <h2>Nhập chương</h2>
-          <p>Chọn cách bạn muốn thêm nội dung</p>
+          <h2>Import chapters</h2>
+          <p>Choose how you want to add content</p>
         </div>
         <div className="chapter-import-heading-actions">
           {imported && (
             <span className="chapter-import-count" role="status">
               {state.pending.chapters.length}{" "}
               {state.pending.fromEpub || state.pending.fromTxt || state.pending.fromUrl
-                ? "tập"
-                : "chương"}{" "}
-              đã đọc
+                ? "episode"
+                : "chapter"}{" "}
+              read
             </span>
           )}
-          <div className="chapter-import-tabs" role="tablist" aria-label="Nguồn nhập">
+          <div className="chapter-import-tabs" role="tablist" aria-label="Import source">
             <button
               type="button"
               role="tab"
@@ -43,7 +43,7 @@ export function ImportSourcePanel() {
               disabled={busy}
             >
               <FileText size={15} />
-              Tệp
+              File
             </button>
             <button
               type="button"

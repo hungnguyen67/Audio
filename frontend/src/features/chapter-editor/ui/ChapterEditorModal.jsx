@@ -7,13 +7,13 @@ import { ExistingChapters } from "./ExistingChapters";
 import { useSaveChapters } from "../model/useSaveChapters";
 import "./chapter-editor.css";
 
-/** `editor` là giá trị trả về của useChapterEditor(); các panel con tự đọc từ context. */
+/** `editor` is what useChapterEditor() returns; child panels read it from the context. */
 export function ChapterEditorModal({ editor }) {
   const { state, story, actions, busy } = editor;
   const submit = useSaveChapters(editor);
   if (!state.open) return null;
 
-  const title = state.editing ? "Sửa chương" : state.storyId ? "Thêm chương" : "Tạo truyện mới";
+  const title = state.editing ? "Edit chapter" : state.storyId ? "Add chapter" : "New story";
   const single = story ? "" : " modal--sm";
   const editing = state.editing ? " modal--editing" : "";
   const compact = !state.editing ? " modal--compact" : "";

@@ -13,7 +13,7 @@ export function usePlaybackSettings(audio) {
   }, [setVoice, voice]);
 
   useEffect(() => {
-    // defaultPlaybackRate: đổi `src` sẽ reset playbackRate về giá trị này.
+    // defaultPlaybackRate: swapping `src` resets playbackRate to this value.
     audio.defaultPlaybackRate = speed;
     audio.playbackRate = speed;
   }, [audio, speed]);
@@ -22,7 +22,7 @@ export function usePlaybackSettings(audio) {
     audio.volume = volume;
   }, [audio, volume]);
 
-  /** Áp trạng thái đã lưu trên server của một chương. */
+  /** Applies the server-side saved state of one chapter. */
   const apply = useCallback(
     (saved) => {
       if (Number.isFinite(saved.playbackRate)) setSpeed(saved.playbackRate);

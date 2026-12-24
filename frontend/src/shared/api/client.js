@@ -11,17 +11,17 @@ export async function requestJson(url, options) {
     if (!response.ok) {
       const isHtml = response.headers.get("content-type")?.includes("text/html");
       const details = isHtml
-        ? " Máy chủ trả về trang lỗi thay vì JSON; hãy kiểm tra log backend."
+        ? " The server returned an error page instead of JSON; check the backend log."
         : body.trim()
           ? ` ${body.trim().slice(0, 300)}`
           : "";
-      throw new Error(`API trả lỗi HTTP ${response.status}.${details}`);
+      throw new Error(`The API returned HTTP ${response.status}.${details}`);
     }
-    throw new Error(`API trả dữ liệu không phải JSON (HTTP ${response.status}).`);
+    throw new Error(`The API returned data that is not JSON (HTTP ${response.status}).`);
   }
 
   if (!response.ok) {
-    const error = new Error(result.message || "Yêu cầu thất bại.");
+    const error = new Error(result.message || "The request failed.");
     error.status = response.status;
     throw error;
   }

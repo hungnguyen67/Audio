@@ -29,7 +29,7 @@ export function Toast({
       <button
         type="button"
         className="toast-close"
-        aria-label="Đóng thông báo"
+        aria-label="Close notification"
         onClick={() => id && hotToast.dismiss(id)}
       >
         <X size={15} strokeWidth={2} />

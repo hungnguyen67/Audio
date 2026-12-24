@@ -38,15 +38,15 @@ export function LibraryPage() {
     <section className="library-page">
       <PageHero
         className="library-page-hero"
-        title="Khám phá truyện"
-        description="Tìm câu chuyện bạn yêu thích và bắt đầu lắng nghe."
+        title="Explore stories"
+        description="Find a story you love and start listening."
       />
 
-      <section className="library-catalog" aria-label="Thư viện truyện audio">
+      <section className="library-catalog" aria-label="Audio story library">
         <div className="library-catalog-head section-toolbar">
           <div className="library-catalog-heading">
-            <div className="section-title">Thư viện truyện</div>
-            <div className="section-sub">{stories.length} truyện audio</div>
+            <div className="section-title">Story library</div>
+            <div className="section-sub">{stories.length} {stories.length === 1 ? "audio story" : "audio stories"}</div>
           </div>
         </div>
 
@@ -66,16 +66,16 @@ export function LibraryPage() {
                   </div>
                   <div className="library-story-info">
                     <span className="library-story-label">
-                      {isCurrentStory ? "NGHE GẦN ĐÂY" : "TRUYỆN AUDIO"}
+                      {isCurrentStory ? "RECENTLY PLAYED" : "AUDIO STORY"}
                     </span>
                     <h2>{story.title}</h2>
                     <span className="library-story-chapters">
                       <BookOpen size={14} aria-hidden="true" />
-                      {story.chapters.length} chương
+                      {story.chapters.length} {story.chapters.length === 1 ? "chapter" : "chapters"}
                     </span>
                   </div>
                   <span className="library-story-open">
-                    {isCurrentStory ? "Nghe tiếp" : "Mở truyện"}
+                    {isCurrentStory ? "Continue" : "Open story"}
                     <ArrowRight size={15} aria-hidden="true" />
                   </span>
                 </Link>
@@ -90,9 +90,9 @@ export function LibraryPage() {
             {error ? (
               error
             ) : status === "loading" || status === "idle" ? (
-              "Đang tải thư viện truyện..."
+              "Loading the story library..."
             ) : (
-              "Chưa có truyện nào."
+              "No stories yet."
             )}
           </div>
         )}

@@ -105,11 +105,15 @@ pub async fn run_ffmpeg(ffmpeg: &str, args: &[String]) -> Result<(), AudioError>
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
+        // A download that is discarded (page left, story reset) drops this
+        // future; without kill-on-drop FFmpeg would keep merging in the
+        // background and hold the temp files.
+        .kill_on_drop(true)
         .output();
     let output = tokio::time::timeout(std::time::Duration::from_secs(FFMPEG_TIMEOUT_SECS), output)
         .await
-        .map_err(|_| AudioError("Quá thời gian chờ khi ghép audio.".into()))?
-        .map_err(|error| AudioError(format!("Không thể chạy FFmpeg: {error}")))?;
+        .map_err(|_| AudioError("Timed out while merging the audio.".into()))?
+        .map_err(|error| AudioError(format!("Could not run FFmpeg: {error}")))?;
     if output.status.success() {
         return Ok(());
     }
@@ -117,7 +121,7 @@ pub async fn run_ffmpeg(ffmpeg: &str, args: &[String]) -> Result<(), AudioError>
     let stderr = stderr.trim();
     let details: String = stderr.chars().skip(stderr.chars().count().saturating_sub(1000)).collect();
     Err(AudioError(if details.is_empty() {
-        "FFmpeg không thể ghép các tập audio.".into()
+        "FFmpeg could not merge the audio chapters.".into()
     } else {
         details
     }))
@@ -139,7 +143,7 @@ async fn trim_chunk(ffmpeg: &str, source: &Path, target: &Path) -> Result<(), Au
     args.push(target.to_string_lossy().into_owned());
     run_ffmpeg(ffmpeg, &args).await?;
     if std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0) == 0 {
-        return Err(AudioError("FFmpeg không tạo được đoạn audio đã xử lý.".into()));
+        return Err(AudioError("FFmpeg did not produce the processed audio chunk.".into()));
     }
     Ok(())
 }
@@ -163,7 +167,7 @@ pub async fn write_chunk(directory: &Path, index: usize, audio: &[u8]) -> Result
 /// Trims the silence around every chunk, then joins the results without re-encoding.
 pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>) -> Result<Vec<u8>, AudioError> {
     if sources.is_empty() {
-        return Err(AudioError("Không có đoạn audio để nối.".into()));
+        return Err(AudioError("There are no audio chunks to join.".into()));
     }
 
     let trim_started = std::time::Instant::now();
@@ -198,10 +202,10 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
     run_ffmpeg(ffmpeg, &args).await?;
     let audio = tokio::fs::read(&output).await?;
     if audio.is_empty() {
-        return Err(AudioError("FFmpeg không tạo được audio đã nối.".into()));
+        return Err(AudioError("FFmpeg did not produce the joined audio.".into()));
     }
     log_line!(
-        "[audio] Xử lý {} đoạn: cắt khoảng lặng {:.2}s, nối (stream copy) {:.2}s.",
+        "[audio] Processed {} chunks: silence trim {:.2}s, join (stream copy) {:.2}s.",
         trimmed.len(),
         trim_seconds,
         join_started.elapsed().as_secs_f64()
@@ -213,7 +217,7 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
 /// instead of one process per chapter.
 pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[PathBuf], output: &Path) -> Result<(), AudioError> {
     if chapters.is_empty() {
-        return Err(AudioError("Truyện chưa có tập audio nào tạo thành công để tải.".into()));
+        return Err(AudioError("This story has no successfully generated audio to download.".into()));
     }
     let playlist = directory.join("chapters-2x.txt");
     write_playlist(&playlist, chapters).await?;
@@ -223,7 +227,7 @@ pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[Pat
     args.push(output.to_string_lossy().into_owned());
     run_ffmpeg(ffmpeg, &args).await?;
     if std::fs::metadata(output).map(|meta| meta.len()).unwrap_or(0) == 0 {
-        return Err(AudioError("FFmpeg không tạo được file audio gộp.".into()));
+        return Err(AudioError("FFmpeg did not produce the merged audio file.".into()));
     }
     Ok(())
 }
@@ -247,9 +251,9 @@ pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
             Ok(path)
         }
         None => {
-            log_line!("[audio] Không tìm thấy FFmpeg trong PATH; cần cài FFmpeg hoặc đặt FFMPEG_PATH.");
+            log_line!("[audio] FFmpeg was not found on PATH; install FFmpeg or set FFMPEG_PATH.");
             Err(AudioError(
-                "Không tìm thấy FFmpeg để nối các đoạn audio. Hãy cài FFmpeg hoặc cấu hình FFMPEG_PATH.".into(),
+                "FFmpeg is required to join the audio chunks. Install FFmpeg or configure FFMPEG_PATH.".into(),
             ))
         }
     }

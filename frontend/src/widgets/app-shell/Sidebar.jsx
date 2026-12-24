@@ -19,7 +19,7 @@ export function Sidebar() {
       </Link>
 
       <div className="admin-sidebar-label">WORKSPACE</div>
-      <nav className="admin-sidebar-nav" aria-label="Điều hướng chính">
+      <nav className="admin-sidebar-nav" aria-label="Main navigation">
         <NavLink className={navClass} to="/admin">
           <svg
             width="18"
@@ -34,11 +34,11 @@ export function Sidebar() {
           >
             <path d="M5 19v-5M12 19V5M19 19V9" />
           </svg>
-          <span>Kho truyện audio</span>
+          <span>Audio library</span>
         </NavLink>
         <NavLink className={navClass} to="/library">
           <AudioLines size={16} />
-          <span>Khám phá truyện</span>
+          <span>Explore stories</span>
         </NavLink>
       </nav>
     </aside>

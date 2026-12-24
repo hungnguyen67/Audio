@@ -36,19 +36,19 @@ export function useDeleteChapters({ state, story, editorDispatch }) {
       if (failures.length) {
         const [first] = failures;
         toast.error(
-          `Đã xóa ${deletedIds.length}/${targets.length} chương`,
-          `Không xóa được chương ${first.chapter.number}: ${first.error.message}`,
+          `Deleted ${deletedIds.length}/${targets.length} chapters`,
+          `Could not delete chapter ${first.chapter.number}: ${first.error.message}`,
         );
       } else {
         toast.success(
-          "Đã xóa hàng loạt",
-          `${deletedIds.length} chương đã được xóa khỏi truyện "${story.title}".`,
+          "Bulk delete finished",
+          `${deletedIds.length} chapters were removed from "${story.title}".`,
         );
       }
     } catch (error) {
       toast.error(
-        `Đã xóa ${deletedIds.length}/${targets.length} chương`,
-        `Không thể làm mới danh sách chương: ${error.message}`,
+        `Deleted ${deletedIds.length}/${targets.length} chapters`,
+        `Could not refresh the chapter list: ${error.message}`,
       );
     } finally {
       setDeleting(false);

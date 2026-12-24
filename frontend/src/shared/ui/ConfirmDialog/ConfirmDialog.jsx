@@ -6,10 +6,10 @@ import "./confirm-dialog.css";
 export function ConfirmDialog({
   title,
   description,
-  confirmLabel = 'Xóa',
-  cancelLabel = 'Hủy',
+  confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
   busy = false,
-  busyLabel = 'Đang xóa...',
+  busyLabel = 'Deleting...',
   confirmClassName = 'confirm-dialog-delete',
   onConfirm,
   onCancel,

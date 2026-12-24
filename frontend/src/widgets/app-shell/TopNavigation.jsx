@@ -16,7 +16,7 @@ export function TopNavigation({
             type="button"
             className="admin-sidebar-toggle"
             aria-label={
-              collapsed ? "Mở menu bên trái" : "Thu gọn menu bên trái"
+              collapsed ? "Open the left menu" : "Collapse the left menu"
             }
             aria-controls="admin-sidebar"
             aria-expanded={!collapsed}

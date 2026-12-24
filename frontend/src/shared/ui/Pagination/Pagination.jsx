@@ -30,12 +30,12 @@ export function Pagination({
       {summaryOnLeft && (
         <span className="page-summary">Page {page} of {pageCount}</span>
       )}
-      <div className="page-navigation" aria-label="Phân trang">
+      <div className="page-navigation" aria-label="Pagination">
         {!summaryOnLeft && (
           <span className="page-summary">Page {page} of {pageCount}</span>
         )}
-        <button type="button" aria-label="Trang đầu" disabled={!canPrevious} onClick={() => goTo(1)}>«</button>
-        <button type="button" aria-label="Trang trước" disabled={!canPrevious} onClick={() => goTo(page - 1)}>‹</button>
+        <button type="button" aria-label="First page" disabled={!canPrevious} onClick={() => goTo(1)}>«</button>
+        <button type="button" aria-label="Previous page" disabled={!canPrevious} onClick={() => goTo(page - 1)}>‹</button>
         {getPageItems(page, pageCount).map((item) => item.startsWith?.('ellipsis')
           ? <span className="page-ellipsis" key={item}>...</span>
           : <button
@@ -48,8 +48,8 @@ export function Pagination({
               {item}
             </button>
         )}
-        <button type="button" aria-label="Trang sau" disabled={!canNext} onClick={() => goTo(page + 1)}>›</button>
-        <button type="button" aria-label="Trang cuối" disabled={!canNext} onClick={() => goTo(pageCount)}>»</button>
+        <button type="button" aria-label="Next page" disabled={!canNext} onClick={() => goTo(page + 1)}>›</button>
+        <button type="button" aria-label="Last page" disabled={!canNext} onClick={() => goTo(pageCount)}>»</button>
       </div>
     </div>
   );

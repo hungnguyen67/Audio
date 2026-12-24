@@ -113,7 +113,7 @@ To keep chapters readable, `google_tts.rs` reads the text through Google Transla
 - text is cut only on natural boundaries, in this order: newline (`\n`, a hard break) → sentence end
   (`. ! ? …`, keeping runs like `...` and `?!`) → clause mark (`,` `;` `:`) → and only when a single
   clause is still longer than the limit, at the nearest space. A piece is never cut inside a word or
-  a compound (`"gột" | "rửa"` used to happen), and numbers like `3.5` or `12:30` stay intact. Pieces
+  a compound (`"washed" | "clean"` used to happen), and numbers like `3.5` or `12:30` stay intact. Pieces
   are `trim()`-ed, all whitespace is collapsed, so no `\n`/tab/double space ever reaches the `q=`
   parameter. Adjacent pieces are merged back up to `TTS_FALLBACK_MAX_CHARS` (190, the endpoint
   answers HTTP 400 above ~200) to keep the number of splices low, but a newline boundary never
@@ -146,7 +146,7 @@ longer hold a job.
 Each chunk is trimmed (`silenceremove` at both ends via `areverse`), its pauses are shaped, and it
 is encoded straight to MP3 24 kHz/mono/64 kbps without Xing or ID3 headers, then the chapter is
 joined with a **stream copy** (`-c copy`), so the text only goes through one decode/encode cycle.
-`[audio] Xử lý N đoạn: …` logs the two phases.
+`[audio] Processed N chunks: …` logs the two phases.
 
 Pause shaping matters for smoothness: both engines leave ~0.9 s of silence at every sentence end,
 which made a chapter 26 % silence and sounded halting. For the Google path the joins already set

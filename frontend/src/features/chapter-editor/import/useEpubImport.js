@@ -14,17 +14,17 @@ export function useEpubImport() {
     const hasWork = state.form.content.trim() || state.pending.chapters.length;
     if (
       hasWork &&
-      !window.confirm("Nhập tệp EPUB sẽ thay thế nội dung hoặc danh sách chương đang chờ. Tiếp tục?")
+      !window.confirm("Importing an EPUB replaces the content or chapter list in progress. Continue?")
     ) {
       return undefined;
     }
 
     dispatch({ type: "IMPORT_START" });
-    dispatch({ type: "IMPORT_MESSAGE", message: `Đang đọc ${file.name}...` });
+    dispatch({ type: "IMPORT_MESSAGE", message: `Reading ${file.name}...` });
     try {
       const result = await chaptersApi.importEpub(file);
       if (!Array.isArray(result.chapters) || !result.chapters.length) {
-        throw new Error("EPUB không có chương để nhập.");
+        throw new Error("The EPUB has no chapters to import.");
       }
       const sourceChapters = result.chapters.map((chapter) => chapter.content).filter(Boolean);
       const text = sourceChapters.join("\n\n");
@@ -35,7 +35,7 @@ export function useEpubImport() {
         undefined,
         nextChapterNumber,
       );
-      if (!episodes.length) throw new Error("EPUB không có nội dung để chia tập.");
+      if (!episodes.length) throw new Error("The EPUB has no content to split into episodes.");
       const characterCount = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().length;
       dispatch({
         type: "IMPORT_FINISH",
@@ -47,10 +47,10 @@ export function useEpubImport() {
               : state.form.story,
           content: "",
         },
-        message: `Đã đọc ${sourceChapters.length} chương từ EPUB (${characterCount.toLocaleString("vi-VN")} ký tự) và chia thành ${episodes.length} tập, khoảng ${EPISODE_TARGET_MINUTES} phút/tập (ước tính ${ESTIMATED_CHARACTERS_PER_MINUTE} ký tự/phút). Kiểm tra rồi bấm Lưu.`,
+        message: `Read ${sourceChapters.length} chapters from the EPUB (${characterCount.toLocaleString("en-US")} characters) and split them into ${episodes.length} episodes of about ${EPISODE_TARGET_MINUTES} minutes each (about ${ESTIMATED_CHARACTERS_PER_MINUTE} characters per minute). Review, then press Save.`,
       });
     } catch (error) {
-      fail(`Không thể đọc tệp EPUB: ${error.message}`);
+      fail(`Could not read the EPUB file: ${error.message}`);
     }
     return undefined;
   };

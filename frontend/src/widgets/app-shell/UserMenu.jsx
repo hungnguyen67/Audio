@@ -39,7 +39,7 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
 
   function showUnavailableMessage(feature) {
     setUserMenuOpen(false);
-    toast.info(feature, "Tính năng này chưa được triển khai.");
+    toast.info(feature, "This feature is not available yet.");
   }
 
   return (
@@ -47,7 +47,7 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
       <button
         type="button"
         className="admin-user-trigger"
-        aria-label="Mở menu tài khoản Nguyễn Hưng"
+        aria-label="Open the account menu"
         aria-expanded={userMenuOpen}
         aria-haspopup="true"
         aria-controls="admin-user-dropdown"
@@ -57,7 +57,7 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
           HN
         </span>
         <span className="admin-user-details">
-          <span className="admin-user-name">Nguyễn Hưng</span>
+          <span className="admin-user-name">Hung Nguyen</span>
           <span className="admin-user-role">Admin</span>
         </span>
         <ChevronDown
@@ -70,7 +70,7 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
         <div
           className="admin-user-dropdown"
           id="admin-user-dropdown"
-          aria-label="Menu tài khoản"
+          aria-label="Account menu"
         >
           <div className="admin-user-dropdown-header">
             <span className="admin-user-dropdown-avatar" aria-hidden="true">
@@ -78,7 +78,7 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
             </span>
             <span className="admin-user-dropdown-identity">
               <span className="admin-user-dropdown-name-row">
-                <strong>Hưng Nguyễn</strong>
+                <strong>Hung Nguyen</strong>
               </span>
               <span className="admin-user-email">hung.audio@gmail.com</span>
             </span>
@@ -87,22 +87,22 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
             <button
               type="button"
               className="admin-user-dropdown-item"
-              onClick={() => showUnavailableMessage("Hồ sơ cá nhân")}
+              onClick={() => showUnavailableMessage("Profile")}
             >
               <span className="admin-user-dropdown-icon">
                 <UserRound size={13} aria-hidden="true" />
               </span>
-              <span>Hồ sơ cá nhân &amp; Tài khoản</span>
+              <span>Profile &amp; account</span>
             </button>
             <button
               type="button"
               className="admin-user-dropdown-item"
-              onClick={() => showUnavailableMessage("Cài đặt Studio")}
+              onClick={() => showUnavailableMessage("Studio settings")}
             >
               <span className="admin-user-dropdown-icon">
                 <Settings size={13} aria-hidden="true" />
               </span>
-              <span>Cài đặt Studio</span>
+              <span>Studio settings</span>
             </button>
             <button
               type="button"
@@ -120,9 +120,9 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
                   )}
                 </span>
                 <span className="admin-theme-copy">
-                  <span>Chế độ tối (Dark Mode)</span>
+                  <span>Dark mode</span>
                   <span className="admin-theme-status">
-                    {darkMode ? "Đang bật" : "Đang tắt"}
+                    {darkMode ? "On" : "Off"}
                   </span>
                 </span>
               </span>
@@ -138,12 +138,12 @@ export function UserMenu({ darkMode, onToggleDarkMode }) {
             <button
               type="button"
               className="admin-user-dropdown-item is-logout"
-              onClick={() => showUnavailableMessage("Đăng xuất")}
+              onClick={() => showUnavailableMessage("Sign out")}
             >
               <span className="admin-user-dropdown-icon is-logout">
                 <LogOut size={13} aria-hidden="true" />
               </span>
-              <span>Đăng xuất</span>
+              <span>Sign out</span>
             </button>
           </div>
         </div>

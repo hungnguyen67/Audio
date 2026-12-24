@@ -32,7 +32,7 @@ async function loadAndPlay(audio, url, startAt, signal) {
 }
 
 export function PlayerProvider({ children }) {
-  // Một <audio> duy nhất cho cả app, không gắn vào DOM → không bị unmount khi đổi route.
+  // One <audio> for the whole app, kept outside the DOM so a route change never unmounts it.
   const audio = useMemo(() => new Audio(), []);
   const [current, setCurrent] = useState(null); // { storyId, chapterId }
   const [status, setStatus] = useState(IDLE_STATUS);
@@ -57,11 +57,11 @@ export function PlayerProvider({ children }) {
   const play = useCallback(
     async (storyId, target, options = {}) => {
       if (!/^[a-f0-9]{32}$/.test(target?.id ?? "")) {
-        setStatus("Mã chương không hợp lệ. Hãy tải lại danh sách chương.");
+        setStatus("Invalid chapter id. Reload the chapter list.");
         return false;
       }
 
-      persistence.flush(); // lưu vị trí chương đang nghe trước khi chuyển
+      persistence.flush(); // save the current position before switching
       cancelPending();
       const controller = new AbortController();
       requestRef.current = controller;
@@ -71,7 +71,7 @@ export function PlayerProvider({ children }) {
       loadedChapterIdRef.current = null;
       setCurrent({ storyId, chapterId: target.id });
       progressApi.saveStoryProgress(storyId, target).catch(() => {});
-      setStatus("Đang kiểm tra audio...");
+      setStatus("Checking the audio...");
 
       try {
         const saved = await progressApi.getPlaybackState(target.id);
@@ -85,21 +85,21 @@ export function PlayerProvider({ children }) {
           ? Math.max(0, requestedPosition)
           : saved.positionSeconds || 0;
         if (source.jobId) {
-          setStatus("Đang tạo audio, chờ hoàn tất mới phát...");
+          setStatus("Generating audio, playback starts as soon as it is ready...");
           const url = await waitForAudioUrl(source.jobId, {
             signal,
             onProgress: (progress) => {
-              setStatus(`Chương ${target.number} · ${progress}`);
+              setStatus(`Chapter ${target.number} · ${progress}`);
             },
             onJobNotFound: () => audioApi.createJob(target.id, saved.voice),
           });
           signal.throwIfAborted();
-          setStatus("Đã tạo xong audio. Đang phát...");
+          setStatus("Audio ready. Playing...");
           const started = await loadAndPlay(audio, url, startAt, signal);
           if (started) loadedChapterIdRef.current = target.id;
           return started;
         } else {
-          setStatus("Đang phát toàn bộ tập...");
+          setStatus("Playing the whole book...");
           const started = await loadAndPlay(audio, source.url, startAt, signal);
           if (started) loadedChapterIdRef.current = target.id;
           return started;
@@ -142,7 +142,7 @@ export function PlayerProvider({ children }) {
 
   const changeVoice = useCallback((value) => {
     latest.current.settings.setVoice(value);
-    if (latest.current.current) setStatus("Giọng thay đổi. Nhấn vào chương để nghe lại.");
+    if (latest.current.current) setStatus("Voice changed. Tap a chapter to listen again.");
   }, []);
 
   useEffect(() => {
@@ -152,16 +152,16 @@ export function PlayerProvider({ children }) {
       const index = currentStory.chapters.findIndex((item) => item.id === now.chapterId);
       const next = index >= 0 ? currentStory.chapters[index + 1] : null;
       if (!next) {
-        setStatus("Đã nghe hết truyện");
+        setStatus("Finished the whole book");
         return;
       }
-      setStatus("Đã xong, đang chuyển chương tiếp...");
+      setStatus("Done, moving on to the next chapter...");
       clearTimeout(nextTimerRef.current);
       nextTimerRef.current = setTimeout(() => play(now.storyId, next), AUTO_NEXT_DELAY_MS);
     };
     const onError = () => {
       if (audio.getAttribute("src")) {
-        setStatus("Không thể phát audio. Hãy tải lại trang và chọn lại chương.");
+        setStatus("Could not play the audio. Reload the page and pick the chapter again.");
       }
     };
     audio.addEventListener("ended", onEnded);

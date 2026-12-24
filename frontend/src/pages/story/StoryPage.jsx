@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { Download } from "lucide-react";
@@ -19,6 +19,7 @@ export function StoryPage() {
   const savedChapterNumber = useStoryProgress(storyId);
   const [page, setPage] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
+  const downloadAbort = useRef(null);
   const [selectedChapterIds, setSelectedChapterIds] = useState(() => new Set());
   const pageSize = 5;
   const activeStoryId = player.current?.storyId;
@@ -26,6 +27,18 @@ export function StoryPage() {
   const playingHere =
     player.current?.storyId === storyId ? player.chapter : null;
   const lastListened = playingHere?.number ?? savedChapterNumber;
+
+  // A download belongs to one story only. Leaving the page, switching story or
+  // the story disappearing (library reset) discards the pending merge instead of
+  // leaving a stuck "Merging audio..." state behind.
+  useEffect(() => {
+    downloadAbort.current?.abort();
+    return () => downloadAbort.current?.abort();
+  }, [storyId]);
+
+  useEffect(() => {
+    if (!story) downloadAbort.current?.abort();
+  }, [story]);
 
   useEffect(() => {
     setPage(1);
@@ -36,7 +49,7 @@ export function StoryPage() {
     if (activeStoryId && activeStoryId !== storyId) stop();
   }, [activeStoryId, stop, storyId]);
 
-  // Nhảy tới trang chứa chương đang nghe / đã nghe gần nhất.
+  // Jumps to the page holding the chapter being heard or heard most recently.
   useEffect(() => {
     if (!story || !lastListened) return;
     const index = story.chapters.findIndex(
@@ -54,12 +67,12 @@ export function StoryPage() {
         aria-live="polite"
       >
         {isLoading ? (
-          "Đang tải truyện..."
+          "Loading the story..."
         ) : storiesStatus === "failed" ? (
-          "Không tải được truyện. Vui lòng tải lại trang."
+          "Could not load the story. Please reload the page."
         ) : (
           <>
-            Không tìm thấy truyện. <Link to="/library">Quay lại thư viện</Link>
+            Story not found. <Link to="/library">Back to the library</Link>
           </>
         )}
       </div>
@@ -78,6 +91,8 @@ export function StoryPage() {
 
   const downloadMergedAudio = async () => {
     if (!selectedAudioCount || isDownloading) return;
+    const controller = new AbortController();
+    downloadAbort.current = controller;
     setIsDownloading(true);
     try {
       const response = await fetch(`/api/stories/${storyId}/audio-download`, {
@@ -86,23 +101,25 @@ export function StoryPage() {
         body: JSON.stringify({
           chapter_ids: selectedReadyChapters.map((chapter) => chapter.id),
         }),
+        signal: controller.signal,
       });
       const contentType = response.headers.get("content-type") || "";
       if (!response.ok || !contentType.toLowerCase().includes("audio/mpeg")) {
         const body = await response.text();
-        let message = `Máy chủ chưa trả về file MP3 (HTTP ${response.status}).`;
+        let message = `The server did not return an MP3 file (HTTP ${response.status}).`;
         try {
           const error = JSON.parse(body);
           if (error.message) message = error.message;
         } catch {
           if (contentType.toLowerCase().includes("text/html")) {
-            message = "Backend chưa được khởi động lại sau cập nhật. Hãy khởi động lại backend rồi thử lại.";
+            message = "The backend was not restarted after the update. Restart it and try again.";
           }
         }
         throw new Error(message);
       }
 
       const audioFile = await response.blob();
+      if (controller.signal.aborted) return;
       const url = URL.createObjectURL(audioFile);
       const link = document.createElement("a");
       link.href = url;
@@ -115,14 +132,18 @@ export function StoryPage() {
         firstChapter === lastChapter
           ? `${firstChapter}`
           : `${firstChapter}-${lastChapter}`;
-      link.download = `Chương ${chapterRange}.mp3`;
+      link.download = `Chapter ${chapterRange}.mp3`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      toast.error("Không thể tải audio", error.message || "Vui lòng thử lại.", 6000);
+      // Aborted on purpose (page left / story gone): nothing to report.
+      if (error.name !== "AbortError") {
+        toast.error("Could not download the audio", error.message || "Please try again.", 6000);
+      }
     } finally {
+      if (downloadAbort.current === controller) downloadAbort.current = null;
       setIsDownloading(false);
     }
   };
@@ -131,9 +152,9 @@ export function StoryPage() {
     <section className="story-page">
       <PageHero
         className="story-page-hero"
-        title="Chạm để lắng nghe"
+        title="Tap to listen"
         description={
-          lastListened ? `Đã nghe đến tập ${lastListened}` : "Chưa nghe tập nào"
+          lastListened ? `Listened up to episode ${lastListened}` : "Nothing listened yet"
         }
         actions={
           <button
@@ -143,14 +164,14 @@ export function StoryPage() {
             disabled={!selectedAudioCount || isDownloading}
             title={
               !selectedAudioCount
-                ? "Hãy chọn ít nhất một tập audio đã tạo thành công"
-                : `Gộp ${selectedAudioCount} tập đã chọn thành một file MP3 tốc độ 2×`
+                ? "Select at least one chapter that already has audio"
+                : `Merge ${selectedAudioCount} selected chapters into one 2× MP3`
             }
           >
             <Download size={12} aria-hidden="true" />
             {isDownloading
-              ? "Đang ghép audio..."
-              : `Tải audio (${selectedAudioCount})`}
+              ? "Merging audio..."
+              : `Download audio (${selectedAudioCount})`}
           </button>
         }
       />

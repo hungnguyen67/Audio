@@ -30,7 +30,7 @@ async fn main() -> ExitCode {
         Ok(pool) => pool,
         Err(error) => {
             log_line!(
-                "Không kết nối được MySQL {}:{} (db {}): {}",
+                "Could not connect to MySQL {}:{} (db {}): {}",
                 config.db_host,
                 config.db_port,
                 config.db_name,
@@ -40,23 +40,23 @@ async fn main() -> ExitCode {
         }
     };
     if let Err(error) = db::ensure_schema(&pool).await {
-        log_line!("Không chuẩn bị được bảng dữ liệu: {error}");
+        log_line!("Could not prepare the database tables: {error}");
         return ExitCode::FAILURE;
     }
     if let Err(error) = db::recover_interrupted_jobs(&pool).await {
-        log_line!("Không phục hồi được job bị gián đoạn: {error}");
+        log_line!("Could not recover the interrupted jobs: {error}");
     }
 
     let state = Arc::new(AppState::new(config.clone(), pool));
     state.tts.sync_clock_skew().await;
     if let Err(error) = audio::resolve_ffmpeg(config.ffmpeg.as_deref()) {
-        log_line!("Cảnh báo: {}", error.0);
+        log_line!("Warning: {}", error.0);
     }
 
     let listener = match bind(&config).await {
         Ok(listener) => listener,
         Err(error) => {
-            log_line!("Không mở được cổng {}:{}: {error}", config.host, config.port);
+            log_line!("Could not bind {}:{}: {error}", config.host, config.port);
             return ExitCode::FAILURE;
         }
     };
@@ -69,7 +69,7 @@ async fn main() -> ExitCode {
     );
 
     if let Err(error) = axum::serve(listener, api::router(state)).await {
-        log_line!("Máy chủ dừng: {error}");
+        log_line!("Server stopped: {error}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
