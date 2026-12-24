@@ -1,49 +1,54 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
-function useAudioTime(audio) {
-  const [time, setTime] = useState({ currentTime: 0, duration: 0, minTime: 0, paused: true, live: false, ready: false });
+/**
+ * Media state the player bar needs. Progressive (blob:) sources have no real
+ * duration, so their playable window comes from `buffered` instead.
+ */
+function readClock(audio) {
+  const progressive = audio.src.startsWith("blob:");
+  const ranges = progressive ? audio.buffered : audio.seekable;
+  const start = ranges.length ? ranges.start(0) : 0;
+  const rawEnd = progressive
+    ? ranges.length
+      ? ranges.end(ranges.length - 1)
+      : 0
+    : audio.duration;
+  const end = Number.isFinite(rawEnd) && rawEnd > 0 ? rawEnd : 0;
+  const buffered = audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0;
+  return {
+    time: audio.currentTime || 0,
+    start,
+    end,
+    buffered: Math.min(buffered, end),
+    paused: audio.paused,
+    ready: audio.readyState >= 2,
+    live: progressive && audio.duration === Infinity && end > start,
+  };
+}
+
+const CLOCK_EVENTS = [
+  "timeupdate",
+  "durationchange",
+  "loadedmetadata",
+  "progress",
+  "play",
+  "pause",
+  "emptied",
+  "seeked",
+];
+
+function useAudioClock(audio) {
+  const [clock, setClock] = useState(() => readClock(audio));
   useEffect(() => {
-    const sync = () => {
-      const progressive = audio.src.startsWith("blob:");
-      const live = progressive && audio.duration === Infinity;
-      let duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
-      const ranges = progressive ? audio.buffered : audio.seekable;
-      let minTime = 0;
-      if (progressive && ranges.length) {
-        minTime = ranges.start(0);
-        duration = ranges.end(ranges.length - 1);
-      }
-      setTime({
-        currentTime: audio.currentTime || 0,
-        duration,
-        minTime,
-        paused: audio.paused,
-        live: live && duration > 0,
-        ready: audio.readyState >= 2,
-      });
-    };
-    const events = [
-      "timeupdate",
-      "durationchange",
-      "progress",
-      "loadedmetadata",
-      "loadeddata",
-      "canplay",
-      "playing",
-      "waiting",
-      "play",
-      "pause",
-      "emptied",
-      "seeked",
-    ];
-    events.forEach((name) => audio.addEventListener(name, sync));
+    const sync = () => setClock(readClock(audio));
+    CLOCK_EVENTS.forEach((name) => audio.addEventListener(name, sync));
     sync();
-    return () => events.forEach((name) => audio.removeEventListener(name, sync));
+    return () => CLOCK_EVENTS.forEach((name) => audio.removeEventListener(name, sync));
   }, [audio]);
-  return time;
+  return [clock, setClock];
 }
 
 function formatTime(seconds) {
@@ -56,94 +61,67 @@ function formatTime(seconds) {
 
 export function AudioControls() {
   const { audio, seekBy } = usePlayer();
-  const { currentTime, duration, minTime, paused, live, ready } = useAudioTime(audio);
-  const [seekState, setSeekState] = useState(null);
-  const seekingRef = useRef(false);
-  const sliderMin = seekState?.min ?? minTime;
-  const sliderMax = seekState?.max ?? duration;
-  const seekRange = Math.max(0, sliderMax - sliderMin);
-  const displayedTime = seekState?.value ?? currentTime;
-  const seekProgress = seekRange
-    ? ((Math.min(displayedTime, sliderMax) - sliderMin) / seekRange) * 100
-    : 0;
-
-  useEffect(() => {
-    const onSeeked = () => setSeekState(null);
-    audio.addEventListener("seeked", onSeeked);
-    return () => audio.removeEventListener("seeked", onSeeked);
-  }, [audio]);
-
-  const finishSeeking = (value) => {
-    if (!seekingRef.current) return;
-    seekingRef.current = false;
-    const target = Math.min(sliderMax, Math.max(sliderMin, Number(value)));
-    audio.currentTime = target;
-    setSeekState((state) => state && { ...state, value: target });
-  };
+  const [clock, setClock] = useAudioClock(audio);
+  const span = Math.max(0, clock.end - clock.start);
+  const position = Math.min(Math.max(clock.time, clock.start), clock.start + span);
+  const percent = (value) => (span ? ((Math.min(Math.max(value, clock.start), clock.start + span) - clock.start) / span) * 100 : 0);
 
   const togglePlay = () => {
     if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   };
 
-  const canSeek = duration > 0;
+  const scrub = (event) => {
+    const value = Number(event.currentTarget.value);
+    audio.currentTime = value;
+    // Paint the new position immediately; timeupdate follows on the next frame.
+    setClock((current) => ({ ...current, time: value }));
+  };
 
   return (
     <>
-      {/* Compact transport: the toggle sits dead centre, ±10s balance it */}
+      {/* Transport: the toggle sits dead centre, ±10s balances it on both sides */}
       <div className="audio-transport">
-        <SeekButton step={-10} disabled={!canSeek} onSeek={seekBy} />
+        <SeekButton step={-10} disabled={!span} onSeek={seekBy} />
         <button
           type="button"
           className="audio-play-btn"
           onClick={togglePlay}
-          disabled={!ready}
-          aria-label={paused ? "Phát" : "Tạm dừng"}
+          disabled={!clock.ready}
+          aria-label={clock.paused ? "Phát" : "Tạm dừng"}
         >
-          {paused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+          {clock.paused ? (
+            <Play size={13} fill="currentColor" strokeWidth={0} />
+          ) : (
+            <Pause size={13} fill="currentColor" strokeWidth={0} />
+          )}
         </button>
-        <SeekButton step={10} disabled={!canSeek} onSeek={seekBy} />
+        <SeekButton step={10} disabled={!span} onSeek={seekBy} />
       </div>
 
-      <div className="audio-progress">
-        <span className="audio-time">{formatTime(displayedTime)}</span>
-        <div className="audio-seek-wrap">
-          <input
-            className="audio-range"
-            type="range"
-            min={sliderMin}
-            max={sliderMax || 0}
-            step="any"
-            value={Math.min(sliderMax || 0, Math.max(sliderMin, displayedTime))}
-            style={{
-              "--range-progress": `${seekProgress}%`,
-            }}
-            disabled={!ready || duration <= 0}
-            aria-label="Thanh tua"
-            onPointerDown={(event) => {
-              seekingRef.current = true;
-              setSeekState({
-                value: Number(event.currentTarget.value),
-                min: Number(event.currentTarget.min),
-                max: Number(event.currentTarget.max),
-              });
-            }}
-            onChange={(event) => {
-              const value = Number(event.currentTarget.value);
-              if (seekingRef.current) {
-                setSeekState((state) => state && { ...state, value });
-                return;
-              }
-              setSeekState({ value, min: sliderMin, max: sliderMax });
-              audio.currentTime = value;
-            }}
-            onPointerUp={(event) => finishSeeking(event.currentTarget.value)}
-            onPointerCancel={(event) => finishSeeking(event.currentTarget.value)}
-            onBlur={(event) => finishSeeking(event.currentTarget.value)}
-          />
-        </div>
+      <div
+        className="audio-progress"
+        style={{
+          "--range-played": `${percent(position)}%`,
+          "--range-buffered": `${percent(Math.max(clock.buffered, position))}%`,
+        }}
+      >
+        <span className="audio-time is-current">{formatTime(position)}</span>
+        <input
+          className="audio-range"
+          type="range"
+          min={clock.start}
+          max={clock.start + span}
+          step="0.1"
+          value={position}
+          onChange={scrub}
+          disabled={!clock.ready || span <= 0}
+          aria-label="Thanh tua"
+          aria-valuetext={`${formatTime(position)} / ${formatTime(span)}`}
+        />
         <span className="audio-time">
-          {formatTime(duration)}{live ? " · đang tạo" : ""}
+          {formatTime(span)}
+          {clock.live ? " · đang tạo" : ""}
         </span>
       </div>
     </>
@@ -162,7 +140,7 @@ function SeekButton({ step, disabled, onSeek }) {
       aria-label={label}
       title={label}
     >
-      {back ? <RotateCcw size={16} aria-hidden="true" /> : <RotateCw size={16} aria-hidden="true" />}
+      {back ? <RotateCcw size={15} aria-hidden="true" /> : <RotateCw size={15} aria-hidden="true" />}
       <span>10s</span>
     </button>
   );

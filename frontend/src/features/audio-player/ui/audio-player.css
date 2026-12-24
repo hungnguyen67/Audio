@@ -30,33 +30,42 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--gap-3);
-    margin-bottom: var(--gap-3);
+    gap: var(--gap-2);
+    margin-bottom: var(--gap-4);
   }
 
   .audio-play-btn {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     color: var(--accent-fg);
     background: var(--accent);
     border: 0;
     border-radius: 50%;
+    box-shadow: 0 0 0 4px var(--accent-soft);
     cursor: pointer;
     transition:
-      background 0.15s ease,
-      opacity 0.15s ease;
+      background 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.12s ease,
+      opacity 0.16s ease;
   }
 
   .audio-play-btn:hover:not(:disabled) {
     background: var(--accent-hover);
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+
+  .audio-play-btn:active:not(:disabled) {
+    transform: scale(0.96);
   }
 
   .audio-play-btn:disabled {
     cursor: not-allowed;
     opacity: 0.4;
+    box-shadow: none;
   }
 
   .audio-play-btn:focus-visible {
@@ -69,18 +78,18 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--gap-3);
+    gap: var(--gap-2);
     margin-bottom: var(--gap-5);
   }
 
-  .audio-seek-wrap {
-    min-width: 0;
-  }
-
   .audio-range {
+    /* Single source of truth: the thumb offset and the hover growth both derive
+       from the track height, so the bar stays optically centred at any size. */
+    --track-h: 3px;
+    --thumb-d: 12px;
     width: 100%;
     min-width: 0;
-    height: 18px;
+    height: 20px;
     margin: 0;
     appearance: none;
     background: transparent;
@@ -89,47 +98,68 @@
   }
 
   .audio-range::-webkit-slider-runnable-track {
-    height: 3px;
+    height: var(--track-h);
+    border-radius: 999px;
     background: linear-gradient(
       to right,
-      var(--accent) 0%,
-      var(--accent) var(--range-progress),
-      var(--border-2) var(--range-progress),
-      var(--border-2) 100%
+      var(--accent) 0 var(--range-played),
+      color-mix(in srgb, var(--accent) 30%, var(--border-2)) var(--range-played) var(--range-buffered),
+      var(--border-2) var(--range-buffered) 100%
     );
-    border-radius: 999px;
+    transition: height 0.14s ease;
   }
 
+  /* Idle bars stay clean: the knob only appears on hover, drag or keyboard focus */
   .audio-range::-webkit-slider-thumb {
-    width: 11px;
-    height: 11px;
-    margin-top: -4px;
+    width: var(--thumb-d);
+    height: var(--thumb-d);
+    margin-top: calc((var(--track-h) - var(--thumb-d)) / 2);
     appearance: none;
     background: var(--accent);
     border: 0;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--surface);
+    box-shadow: 0 0 0 3px var(--surface);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+
+  .audio-progress:hover .audio-range {
+    --track-h: 5px;
+  }
+
+  .audio-progress:hover .audio-range::-webkit-slider-thumb,
+  .audio-range:active::-webkit-slider-thumb,
+  .audio-range:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
   }
 
   .audio-range::-moz-range-track {
-    height: 3px;
-    background: var(--border-2);
+    height: var(--track-h);
     border-radius: 999px;
-  }
-
-  .audio-range::-moz-range-progress {
-    height: 3px;
-    background: var(--accent);
-    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--accent) 0 var(--range-played),
+      color-mix(in srgb, var(--accent) 30%, var(--border-2)) var(--range-played) var(--range-buffered),
+      var(--border-2) var(--range-buffered) 100%
+    );
+    transition: height 0.14s ease;
   }
 
   .audio-range::-moz-range-thumb {
-    width: 11px;
-    height: 11px;
+    width: var(--thumb-d);
+    height: var(--thumb-d);
     background: var(--accent);
     border: 0;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--surface);
+    box-shadow: 0 0 0 3px var(--surface);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+
+  .audio-progress:hover .audio-range::-moz-range-thumb,
+  .audio-range:active::-moz-range-thumb,
+  .audio-range:focus-visible::-moz-range-thumb {
+    opacity: 1;
   }
 
   .audio-range:disabled {
@@ -143,10 +173,14 @@
   }
 
   .audio-time {
-    color: var(--text-muted);
+    color: var(--text-dim);
     font-size: var(--fs-2);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .audio-time.is-current {
+    color: var(--text-2);
   }
 
   /* Wrapping flex instead of a fixed grid: the seek pair simply drops onto its
@@ -203,17 +237,18 @@
 
   .audio-seek-btn {
     display: inline-flex;
-    height: 26px;
+    height: 28px;
     align-items: center;
-    gap: 3px;
-    padding: 0 6px;
+    gap: var(--gap-1);
+    padding: 0 8px;
     color: var(--text-muted);
     background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border: 0;
+    border-radius: 999px;
     font: inherit;
     font-size: var(--fs-2);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
     transition:
       color 0.15s ease,
