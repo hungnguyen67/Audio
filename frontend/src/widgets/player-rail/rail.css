@@ -155,15 +155,15 @@
   .field select {
     width: 100%;
     height: var(--control-h);
-    padding: 0 22px 0 var(--g-sm);
+    padding: 0 var(--g-sm);
     overflow: hidden;
     color: var(--on-surface);
     background-color: var(--surface-c);
     background-image: linear-gradient(45deg, transparent 50%, var(--outline) 50%),
       linear-gradient(135deg, var(--outline) 50%, transparent 50%);
     background-position:
-      right 13px center,
-      right 9px center;
+      calc(100% - 14px) 14px,
+      calc(100% - 10px) 14px;
     background-repeat: no-repeat;
     background-size:
       4px 4px,
