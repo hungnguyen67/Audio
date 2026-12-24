@@ -3,20 +3,35 @@
     z-index: 300;
   }
 
-  .form-modal-backdrop .confirm-dialog-panel {
-    width: min(100%, 460px);
+  /* A confirm is a short question: keep the panel narrow and the type calm,
+     and beat the generic .modal--sm width by naming the panel explicitly. */
+  .form-modal-backdrop .form-panel.confirm-dialog-panel {
+    width: min(100%, 440px);
+  }
+
+  .confirm-dialog-panel .form-panel-header {
+    min-height: 56px;
+    padding: 12px var(--gap-5);
+  }
+
+  .confirm-dialog-panel .form-panel-title {
+    font-size: var(--fs-5);
   }
 
   .confirm-dialog-body {
-    padding: var(--gap-6);
+    padding: var(--gap-4) var(--gap-5) var(--gap-5);
   }
 
   .confirm-dialog-description {
     margin: 0;
-    color: var(--text-muted);
+    color: var(--text-2);
     font-size: var(--fs-4);
-    line-height: 1.65;
+    line-height: 1.6;
     overflow-wrap: anywhere;
+  }
+
+  .confirm-dialog-panel .form-footer-buttons .btn {
+    padding: 0 var(--gap-4);
   }
 
   .confirm-dialog-delete {
@@ -41,8 +56,12 @@
   }
 
   @media (max-width: 520px) {
+    .confirm-dialog-panel .form-panel-header {
+      padding: 12px var(--gap-4);
+    }
+
     .confirm-dialog-body {
-      padding: var(--gap-5);
+      padding: var(--gap-3) var(--gap-4) var(--gap-4);
     }
   }
 }
