@@ -13,7 +13,7 @@
 
   .rail-strip {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--g-sm);
     margin-bottom: var(--g-md);
@@ -84,7 +84,7 @@
   }
 
   .now-title {
-    margin: var(--g-lg) 0 2px;
+    margin: var(--g-lg) 0 0;
     color: var(--on-surface);
     font-size: 20px;
     font-weight: 600;
@@ -279,53 +279,98 @@
     text-align: center;
   }
 
-  /* Stacked under the content: the rail becomes a horizontal band */
+  /* Stacked under the content: the rail turns into a dock that stays in reach */
   @media (max-width: 1200px) {
     .rail {
+      position: sticky;
+      bottom: 0;
+      z-index: 6;
+      display: flex;
+      flex: 0 0 auto;
+      flex-flow: row wrap;
       align-items: center;
-      padding: var(--g-xl) var(--page) var(--g-sec);
+      gap: var(--g-sm) var(--g-lg);
+      padding: var(--g-sm) var(--page);
+      overflow: visible;
+      background: var(--surface-low);
       border-top: 1px solid var(--outline-v);
       border-left: 0;
     }
 
-    .rail > * {
-      width: 100%;
-      max-width: 420px;
-    }
-
-    /* The cover keeps its own measure instead of the band width */
-    .rail > .rail-core {
-      max-width: 560px;
+    .rail-strip,
+    .now-tags,
+    .upnext {
+      display: none;
     }
 
     .rail-core {
+      flex: 1 1 160px;
       flex-direction: row;
       align-items: center;
-      gap: var(--g-lg);
+      gap: var(--g-md);
     }
 
     .rail-core .art {
-      width: 132px;
-      max-width: 132px;
+      width: 48px;
+      max-width: 48px;
       margin: 0;
-    }
-
-    .rail-meta {
-      min-width: 0;
     }
 
     .now-title {
       margin: 0;
-      font-size: 17px;
-      line-height: 24px;
+      overflow: hidden;
+      font-size: 15px;
+      line-height: 20px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .now-tags {
-      margin-top: var(--g-sm);
+    .now-by {
+      overflow: hidden;
+      font-size: 12px;
+      line-height: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .upnext {
-      margin-top: var(--g-lg);
+    .wave {
+      flex: 1 1 160px;
+      margin: 0;
+    }
+
+    .wave-bars {
+      height: 26px;
+    }
+
+    .times {
+      margin-top: 2px;
+      font-size: 10px;
+    }
+
+    .transport {
+      gap: var(--g-md);
+      margin: 0;
+    }
+
+    .play {
+      width: 40px;
+      height: 40px;
+    }
+
+    .fields {
+      flex: 0 0 auto;
+      width: 216px;
+      margin: 0 0 0 auto;
+      gap: var(--g-xs);
+    }
+
+    .fields .field span {
+      display: none;
+    }
+
+    .rail-status {
+      flex-basis: 100%;
+      margin: 0;
     }
   }
 }

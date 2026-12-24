@@ -87,11 +87,11 @@ export function StoryPage() {
             disabled={!target.length || busy}
             title="Merge these chapters into one MP3"
           >
-            <Download size={17} strokeWidth={1.8} aria-hidden="true" />
+            <Download size={18} strokeWidth={1.7} aria-hidden="true" />
             {busy ? "Merging…" : `Download (${target.length})`}
           </button>
           <button type="button" className="btn btn-primary" onClick={() => editor.actions.openStory(story)}>
-            <Plus size={17} strokeWidth={2} aria-hidden="true" />
+            <Plus size={18} strokeWidth={1.7} aria-hidden="true" />
             Add chapter
           </button>
         </div>

@@ -42,14 +42,14 @@ export function TopNavigation() {
           disabled={!ready.length || busy}
           title={story ? `Merge ${ready.length} chapter(s) of ${story.title}` : "Nothing to download"}
         >
-          <Download className="btn-ico" size={17} strokeWidth={1.8} aria-hidden="true" />
-          {busy ? "Merging…" : `Download audio (${ready.length})`}
+          <Download className="btn-ico" size={18} strokeWidth={1.7} aria-hidden="true" />
+          {busy ? "Merging…" : "Download audio"}
         </button>
 
         {/* On the admin page the hero already offers the same action */}
         {!pathname.startsWith("/admin") && (
           <Link to="/admin" className="btn btn-primary">
-            <Plus size={17} strokeWidth={2} aria-hidden="true" />
+            <Plus size={18} strokeWidth={1.7} aria-hidden="true" />
             New story
           </Link>
         )}

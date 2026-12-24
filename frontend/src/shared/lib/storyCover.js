@@ -1,29 +1,20 @@
 /**
- * Cover art without assets: a stable duotone per story id paints the card, the
- * player cover and the glow behind the stage, so one story keeps one colour.
- *
- * Hues are kept in the 36–58% lightness band the design asks for, which is what
- * keeps white text and the 22% glow legible on top of them.
+ * Cover art without assets: a duotone from the studio palette paints the card,
+ * the player cover and the glow behind the stage. The colour follows the story's
+ * place in the library, so a shelf of stories reads like the design config
+ * (ember, sea, dusk, pine...) instead of six random hues.
  */
 const COVERS = [
-  [172, 206], // sea
-  [24, 340], // ember
+  [8, 340], // ember
+  [210, 232], // sea
   [286, 212], // dusk
-  [48, 16], // amber
-  [210, 258], // indigo
+  [168, 196], // pine
+  [44, 18], // amber
   [330, 300], // plum
 ];
 
-export function coverHue(id = "") {
-  let hash = 0;
-  for (let index = 0; index < id.length; index += 1) {
-    hash = (hash * 31 + id.charCodeAt(index)) % 9973;
-  }
-  return hash % COVERS.length;
-}
-
-export function coverStyle(id = "") {
-  const [a, b] = COVERS[coverHue(id)];
+export function coverStyle(index = 0) {
+  const [a, b] = COVERS[Math.abs(index) % COVERS.length];
   return {
     "--a": `hsl(${a} 62% 44%)`,
     "--b": `hsl(${b} 60% 18%)`,

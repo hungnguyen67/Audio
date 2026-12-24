@@ -4,6 +4,8 @@ import { useSelector } from "react-redux";
 import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { selectStories, selectStoriesStatus } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
+import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
+import { VOICES } from "../../features/audio-player/config";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./library.css";
@@ -15,7 +17,8 @@ const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
 export function LibraryPage() {
   const stories = useSelector(selectStories);
   const status = useSelector(selectStoriesStatus);
-  const { current } = usePlayer();
+  const { current, settings } = usePlayer();
+  const active = useActiveStory();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState("");
@@ -45,6 +48,10 @@ export function LibraryPage() {
         return 0;
       });
   }, [stories, query, filter, order, current]);
+
+  // Cover colours follow the shelf order, so sorting the grid never recolours it
+  const shelf = useMemo(() => new Map(stories.map((story, index) => [story.id, index])), [stories]);
+  const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
 
   return (
     <div className="library" onKeyDown={onSearchKeyDown}>
@@ -104,9 +111,10 @@ export function LibraryPage() {
         {shown.map((story) => {
           const listening = current?.storyId === story.id;
           const chapters = chaptersOf(story);
+          const inPlayer = active?.id === story.id;
           return (
-            <article key={story.id} className={`card${listening ? " is-live" : ""}`}>
-              <div className="cover" style={coverStyle(story.id)}>
+            <article key={story.id} className={`card${inPlayer ? " is-active" : ""}`}>
+              <div className="cover" style={coverStyle(shelf.get(story.id) ?? 0)}>
                 <span className="cover-tag">
                   {chapters} {chapters === 1 ? "chapter" : "chapters"}
                 </span>
@@ -118,8 +126,8 @@ export function LibraryPage() {
                   <Link to={`/story/${story.id}`}>{story.title}</Link>
                 </h3>
                 <p className="card-meta">
-                  {`${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${
-                    readyOf(story) === 0 ? "No audio yet" : "Audio ready"
+                  {`${voice} · ${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${
+                    readyOf(story) === 0 ? "No audio" : "Audio ready"
                   }`}
                 </p>
               </div>

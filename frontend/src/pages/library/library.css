@@ -180,7 +180,8 @@
     border-color: var(--line-strong);
   }
 
-  .card.is-live {
+  .card.is-active {
+    background: var(--surface-c);
     border-color: rgb(255 180 171 / 0.55);
   }
 
@@ -294,6 +295,10 @@
     line-height: 16px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .card.is-active .slug {
+    color: var(--on-variant);
   }
 
   .card-manage {
@@ -414,7 +419,7 @@
     }
 
     .grid {
-      grid-template-columns: minmax(0, 1fr);
+      gap: var(--g-md);
     }
   }
 }

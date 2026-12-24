@@ -3,13 +3,14 @@ import { useSelector } from "react-redux";
 import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
-import { selectStoryById } from "../../entities/story";
+import { selectStories, selectStoryById } from "../../entities/story";
 import { coverStyle } from "../../shared/lib/storyCover";
 import "./rail.css";
 
 export function PlayerRail() {
   const { current, chapter, status, settings, isPlaying, play, changeVoice } = usePlayer();
   const story = useActiveStory();
+  const stories = useSelector(selectStories);
   const playing = useSelector(selectStoryById(current?.storyId));
 
   if (!story) {
@@ -26,6 +27,7 @@ export function PlayerRail() {
   }
 
   const chapters = story.chapters ?? [];
+  const rank = stories.findIndex((item) => item.id === story.id);
   const active = playing?.id === story.id ? chapter : null;
   const target = active ?? chapters[0] ?? null;
   const index = target ? chapters.findIndex((item) => item.id === target.id) : -1;
@@ -49,7 +51,7 @@ export function PlayerRail() {
       </div>
 
       <div className="rail-core">
-        <div className="art" style={coverStyle(story.id)} aria-hidden="true" />
+        <div className="art" style={coverStyle(rank)} aria-hidden="true" />
 
         <div className="rail-meta">
           <div className="now">
@@ -115,7 +117,7 @@ export function PlayerRail() {
               className="next-row"
               onClick={() => play(story.id, item)}
             >
-              <span className="next-cover" style={coverStyle(`${story.id}${item.number}`)} aria-hidden="true" />
+              <span className="next-cover" style={coverStyle(rank + item.number)} aria-hidden="true" />
               <span className="next-text">
                 <span className="next-title">{item.title}</span>
                 <span className="next-meta">

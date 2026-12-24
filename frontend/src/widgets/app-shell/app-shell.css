@@ -31,14 +31,16 @@
     padding: var(--page) var(--page) var(--g-sec);
   }
 
-  /* Below 1200px the rail drops under the content instead of squeezing it */
+  /* Below 1200px the rail docks under the content instead of squeezing it */
   @media (max-width: 1200px) {
     .app-body {
-      grid-template-columns: minmax(0, 1fr);
+      display: flex;
+      flex-direction: column;
       overflow-y: auto;
     }
 
     .content {
+      flex: 0 0 auto;
       overflow: visible;
       padding-bottom: 0;
     }
