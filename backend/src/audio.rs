@@ -127,6 +127,27 @@ pub async fn run_ffmpeg(ffmpeg: &str, args: &[String]) -> Result<(), AudioError>
     }))
 }
 
+/// Plays the audio at `rate` without changing its pitch.
+///
+/// Only the Google fallback needs this: Edge bakes the reading speed into its
+/// own synthesis, Google always answers at its normal pace.
+pub async fn change_tempo(ffmpeg: &str, input: &[u8], rate: f64) -> Result<Vec<u8>, AudioError> {
+    let directory = TempDir::new("tempo-")?;
+    let source = directory.path().join("in.mp3");
+    let target = directory.path().join("out.mp3");
+    tokio::fs::write(&source, input).await?;
+    let filter = format!("atempo={:.3}", rate.clamp(0.5, 2.0));
+    let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"]);
+    args.push(source.to_string_lossy().into_owned());
+    args.extend(arguments(&[
+        "-map", "0:a:0", "-af", &filter, "-vn", "-c:a", "libmp3lame", "-b:a", "64k", "-ar", "24000", "-ac", "1",
+        "-map_metadata", "-1",
+    ]));
+    args.push(target.to_string_lossy().into_owned());
+    run_ffmpeg(ffmpeg, &args).await?;
+    Ok(tokio::fs::read(&target).await?)
+}
+
 fn arguments(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| item.to_string()).collect()
 }

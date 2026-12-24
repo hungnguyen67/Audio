@@ -1,0 +1,299 @@
+@layer components {
+  .cover-modal-backdrop {
+    z-index: 300;
+  }
+
+  /* Same panel family as the confirms: eyebrow, one question, a working body,
+     then a bar with the destructive aside and the two actions. */
+  .form-modal-backdrop .form-panel.cover-dialog-panel {
+    width: min(100%, 520px);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 40px 90px -30px rgb(0 0 0 / 92%);
+  }
+
+  .cover-dialog-panel .form-panel-header {
+    min-height: 0;
+    align-items: flex-start;
+    padding: var(--gap-6) var(--gap-6) var(--gap-4);
+    border-bottom: 0;
+  }
+
+  .cover-dialog-panel .form-panel-title {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    line-height: 30px;
+  }
+
+  .cover-dialog-panel .form-panel-close {
+    flex: 0 0 32px;
+  }
+
+  .cover-dialog-body {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--gap-6) var(--gap-6);
+    flex-direction: column;
+    gap: var(--gap-3);
+  }
+
+  /* The crop window: one square, nothing inside it but the photo */
+  .cover-frame {
+    position: relative;
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 18% 12%, hsl(var(--art-a, 172) 40% 30% / 0.4), transparent 62%),
+      var(--surface-low);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    touch-action: none;
+    user-select: none;
+  }
+
+  .cover-frame.is-empty {
+    display: grid;
+    place-items: center;
+    border-style: dashed;
+    border-color: var(--outline-v);
+    cursor: pointer;
+  }
+
+  .cover-frame.has-image {
+    cursor: grab;
+  }
+
+  .cover-frame.has-image:active {
+    cursor: grabbing;
+  }
+
+  .cover-frame-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  /* Rule-of-thirds guides, only while a photo is in the window */
+  .cover-grid {
+    position: absolute;
+    inset: 0;
+    display: none;
+    pointer-events: none;
+    background:
+      linear-gradient(to right, transparent calc(33.333% - 0.5px), rgb(255 255 255 / 0.14) 0 calc(33.333% + 0.5px), transparent 0 calc(66.666% - 0.5px), rgb(255 255 255 / 0.14) 0 calc(66.666% + 0.5px), transparent 0),
+      linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgb(255 255 255 / 0.14) 0 calc(33.333% + 0.5px), transparent 0 calc(66.666% - 0.5px), rgb(255 255 255 / 0.14) 0 calc(66.666% + 0.5px), transparent 0);
+  }
+
+  .cover-frame.has-image .cover-grid {
+    display: block;
+  }
+
+  .cover-drop {
+    display: flex;
+    align-items: center;
+    padding: var(--gap-4);
+    color: var(--text-muted);
+    flex-direction: column;
+    gap: var(--gap-2);
+    text-align: center;
+  }
+
+  .cover-drop-title {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-head);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+
+  .cover-drop-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .cover-browse {
+    margin-top: var(--gap-2);
+  }
+
+  /* Zoom rail */
+  .cover-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-3);
+    width: 100%;
+  }
+
+  .cover-tools.is-off {
+    opacity: 0.45;
+  }
+
+  .cover-tools-label {
+    flex: 0 0 auto;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-transform: uppercase;
+  }
+
+  .cover-tools input[type="range"] {
+    min-width: 0;
+    flex: 1 1 auto;
+    height: 18px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .cover-tools input[type="range"]::-webkit-slider-runnable-track {
+    height: 2px;
+    background: var(--outline-v);
+    border-radius: 1px;
+  }
+
+  .cover-tools input[type="range"]::-moz-range-track {
+    height: 2px;
+    background: var(--outline-v);
+    border-radius: 1px;
+  }
+
+  .cover-tools input[type="range"]::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -5px;
+    appearance: none;
+    background: var(--primary);
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .cover-tools input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--primary);
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .cover-tools input[type="range"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .cover-tools input[type="range"]:disabled {
+    cursor: default;
+  }
+
+  .cover-tools input[type="range"]:disabled::-webkit-slider-thumb {
+    background: var(--outline);
+  }
+
+  .cover-tools input[type="range"]:disabled::-moz-range-thumb {
+    background: var(--outline);
+  }
+
+  .cover-replace {
+    flex: 0 0 auto;
+    padding: 0 var(--gap-3);
+    height: 28px;
+    color: var(--text-2);
+    background: var(--surface-c);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 0.14s ease,
+      background 0.14s ease;
+  }
+
+  .cover-replace:hover {
+    color: var(--text);
+    background: var(--surface-high);
+  }
+
+  .cover-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  /* Footer bar, the same shape as the confirms */
+  .form-panel.cover-dialog-panel .form-footer {
+    align-items: center;
+    gap: var(--gap-4);
+    padding: var(--gap-3) var(--gap-6);
+    background: var(--surface-low);
+    border-top: 1px solid var(--border);
+  }
+
+  .cover-remove {
+    padding: 0;
+    color: var(--text-2);
+    background: transparent;
+    border: 0;
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 18px;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+
+  .cover-remove:hover {
+    color: var(--danger);
+  }
+
+  .cover-remove:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 3px;
+  }
+
+  .cover-note {
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  .cover-dialog-panel .form-footer-buttons .btn {
+    padding: 0 var(--gap-4);
+  }
+
+  @media (max-width: 520px) {
+    .cover-dialog-panel .form-panel-header {
+      padding: var(--gap-5) var(--gap-4) var(--gap-3);
+    }
+
+    .cover-dialog-body {
+      padding: 0 var(--gap-4) var(--gap-4);
+    }
+
+    .form-panel.cover-dialog-panel .form-footer {
+      padding: var(--gap-3) var(--gap-4);
+    }
+
+    .cover-note {
+      display: none;
+    }
+  }
+}

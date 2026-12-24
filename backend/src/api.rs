@@ -139,6 +139,22 @@ pub fn normalize_voice(value: Option<&str>) -> Option<String> {
     }
 }
 
+/// The speeds a chapter can be read at, 1.0 being normal.
+pub const GENERATE_RATES: [f64; 4] = [1.0, 0.9, 1.15, 1.3];
+
+pub fn normalize_rate(value: Option<&str>) -> Result<f64, ApiError> {
+    let Some(raw) = value else { return Ok(1.0) };
+    let requested: f64 = raw
+        .trim()
+        .parse()
+        .map_err(|_| ApiError::bad_request("Unsupported reading speed."))?;
+    GENERATE_RATES
+        .iter()
+        .copied()
+        .find(|rate| (rate - requested).abs() < 0.005)
+        .ok_or_else(|| ApiError::bad_request("Unsupported reading speed. Use 1, 0.9, 1.15 or 1.3."))
+}
+
 fn iso(timestamp: NaiveDateTime) -> String {
     timestamp.format("%Y-%m-%dT%H:%M:%S").to_string()
 }
@@ -690,7 +706,8 @@ async fn start_audio_job(
     Path(chapter_id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<Response, ApiError> {
-    jobs::start(state, chapter_id, query.get("voice").cloned()).await
+    let rate = normalize_rate(query.get("rate").map(String::as_str))?;
+    jobs::start(state, chapter_id, query.get("voice").cloned(), rate).await
 }
 
 async fn stream_chunk(State(state): State<Arc<AppState>>, Path(chunk_id): Path<String>) -> Result<Response, ApiError> {

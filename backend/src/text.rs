@@ -161,8 +161,20 @@ pub fn hash_chunk(chunk: &Chunk) -> String {
     hex::encode(Sha256::digest(fingerprint.as_bytes()))
 }
 
-pub fn content_hash(voice: &str, content: &str) -> String {
-    hex::encode(Sha256::digest(format!("{voice}\n{content}\n{AUDIO_ASSEMBLY_VERSION}").as_bytes()))
+pub fn content_hash(voice: &str, content: &str, rate: f64) -> String {
+    hex::encode(Sha256::digest(
+        format!("{voice}\n{content}\n{AUDIO_ASSEMBLY_VERSION}{}", rate_stamp(rate)).as_bytes(),
+    ))
+}
+
+/// A 1x reading keeps the hash it always had, so audio generated before rates
+/// existed stays valid; every other rate gets an identity of its own.
+fn rate_stamp(rate: f64) -> String {
+    if (rate - 1.0).abs() < 0.005 {
+        String::new()
+    } else {
+        format!("@{rate:.2}")
+    }
 }
 
 pub fn chapter_content_hash(content: &str) -> String {
@@ -201,7 +213,9 @@ mod tests {
     #[test]
     fn hashes_are_stable_and_voice_specific() {
         assert_eq!(hash_chunk(&Chunk { text: "a".into(), is_isolated: false, replacement: String::new() }).len(), 64);
-        assert_ne!(content_hash("edge:a", "x"), content_hash("edge:b", "x"));
+        assert_ne!(content_hash("edge:a", "x", 1.0), content_hash("edge:b", "x", 1.0));
+        assert_ne!(content_hash("edge:a", "x", 1.0), content_hash("edge:a", "x", 1.3));
+        assert_eq!(content_hash("edge:a", "x", 1.3), content_hash("edge:a", "x", 1.3));
         assert_eq!(chapter_content_hash("x"), hex::encode(Sha256::digest(b"x")));
     }
 }

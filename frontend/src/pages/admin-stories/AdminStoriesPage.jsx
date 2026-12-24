@@ -7,12 +7,16 @@ import {
   useChapterEditor,
 } from "../../features/chapter-editor";
 import { StoriesTable } from "../../widgets/stories-table";
+import { coverStyle } from "../../shared/lib/storyCover";
+import { useStoryPhotos } from "../../shared/lib/storyPhoto";
+import { slugOf } from "../../shared/lib/slug";
 import "./admin-stories.css";
 import "../../shared/ui/Button/button.css";
 
 export function AdminStoriesPage() {
   const dispatch = useDispatch();
   const stories = useSelector(selectStories);
+  const photos = useStoryPhotos();
   const editor = useChapterEditor();
   const [page, setPage] = useState(1);
   const pageSize = 5;
@@ -68,8 +72,20 @@ export function AdminStoriesPage() {
 
       {storyToDelete && (
         <ConfirmDialog
+          eyebrow="Delete"
           title="Delete this story?"
-          description={`"${storyToDelete.title}" and all of its chapters will be deleted permanently. This cannot be undone.`}
+          subject={{
+            name: storyToDelete.title,
+            slug: slugOf(storyToDelete),
+            meta: `${storyToDelete.chapters.length} ${
+              storyToDelete.chapters.length === 1 ? "chapter" : "chapters"
+            }`,
+            style: coverStyle(stories.findIndex((item) => item.id === storyToDelete.id)),
+            photo: photos[storyToDelete.id],
+          }}
+          description="Every chapter and its rendered audio leaves the library with it."
+          note="This cannot be undone"
+          confirmLabel="Delete story"
           busy={deleting}
           onConfirm={confirmDelete}
           onCancel={() => {

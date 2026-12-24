@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import "./select.css";
 
 /**
  * The OS paints a native <select> popup in its own colours, which breaks the dark
  * surface, so every dropdown in the app renders this listbox instead: the trigger
  * keeps the config's 34px field and two-chevron caret, the panel stays on surface.
+ * The panel is portalled to the body and placed against the trigger's rect, so a
+ * dialog with overflow hidden still lets it open.
  */
 export function Select({ value, options, onChange, ariaLabel, className = "", disabled = false }) {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
+  const [box, setBox] = useState(null);
   const [cursor, setCursor] = useState(-1);
   const wrap = useRef(null);
   const trigger = useRef(null);
@@ -27,7 +30,15 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
     const rect = wrap.current?.getBoundingClientRect();
     const height = Math.min(options.length * 32 + 12, 264);
     // Flip above the trigger when the panel would hang off the bottom.
-    if (rect) setUp(window.innerHeight - rect.bottom < height && rect.top > height);
+    const up = rect && window.innerHeight - rect.bottom < height + 6 && rect.top > height + 6;
+    if (rect) {
+      setBox({
+        left: rect.left,
+        width: rect.width,
+        top: up ? rect.top - height - 6 : rect.bottom + 6,
+        maxHeight: height,
+      });
+    }
     setCursor(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };
@@ -41,11 +52,14 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
 
   useEffect(() => {
     const dismiss = (event) => {
-      if (!wrap.current?.contains(event.target)) setOpen(false);
+      const target = event.target;
+      if (wrap.current?.contains(target) || menu.current?.contains(target)) return;
+      setOpen(false);
     };
     // Any viewport move hides the panel, but never when the panel itself scrolls.
     const settle = (event) => {
-      if (event.target instanceof Node && wrap.current?.contains(event.target)) return;
+      const target = event.target;
+      if (target instanceof Node && (wrap.current?.contains(target) || menu.current?.contains(target))) return;
       setOpen(false);
     };
     document.addEventListener("mousedown", dismiss);
@@ -120,26 +134,34 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
         <span className="select-value">{current?.label ?? ""}</span>
       </button>
 
-      {open && (
-        <div ref={menu} className={`select-menu${up ? " is-up" : ""}`} role="listbox" aria-label={ariaLabel}>
-          {options.map((option, index) => (
-            <button
-              key={option.value}
-              id={`${id}-${index}`}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              className="select-option"
-              aria-selected={option.value === value}
-              data-cursor={index === cursor ? "true" : undefined}
-              onMouseEnter={() => setCursor(index)}
-              onClick={() => commit(index)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menu}
+            className="select-menu"
+            role="listbox"
+            aria-label={ariaLabel}
+            style={{ left: box.left, top: box.top, minWidth: box.width, maxHeight: box.maxHeight }}
+          >
+            {options.map((option, index) => (
+              <button
+                key={option.value}
+                id={`${id}-${index}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                className="select-option"
+                aria-selected={option.value === value}
+                data-cursor={index === cursor ? "true" : undefined}
+                onMouseEnter={() => setCursor(index)}
+                onClick={() => commit(index)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

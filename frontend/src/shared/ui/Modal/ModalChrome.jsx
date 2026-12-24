@@ -5,13 +5,17 @@ import "../FormField/form-field.css";
 
 const buttonClassName = "btn modal-action-button";
 
-export function ModalHeader({ title, titleId, onClose, closeDisabled = false }) {
+export function ModalHeader({ title, titleId, onClose, closeDisabled = false, eyebrow, closeRef }) {
   return (
     <header className="form-panel-header">
-      <h2 className="form-panel-title modal-header-title" id={titleId}>
-        {title}
-      </h2>
+      <div className="form-panel-heading">
+        {eyebrow ? <p className="form-panel-eyebrow">{eyebrow}</p> : null}
+        <h2 className="form-panel-title modal-header-title" id={titleId}>
+          {title}
+        </h2>
+      </div>
       <button
+        ref={closeRef}
         type="button"
         className="form-panel-close"
         aria-label="Close dialog"

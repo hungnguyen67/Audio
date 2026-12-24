@@ -5,9 +5,12 @@ import { Download, Plus, Trash2 } from "lucide-react";
 import { deleteStory, fetchStories, selectStories, selectStoryById } from "../../entities/story";
 import { useDispatch } from "react-redux";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
+import { ChapterTextDialog } from "../../features/chapter-text/ChapterTextDialog";
 import { useChapterDownload } from "../../features/story-download";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
+import { coverStyle } from "../../shared/lib/storyCover";
+import { useStoryPhotos } from "../../shared/lib/storyPhoto";
 import { ConfirmDialog, toast } from "../../shared/ui";
 import "./story.css";
 
@@ -19,10 +22,12 @@ export function StoryPage() {
   const editor = useChapterEditor();
   const { current, play } = usePlayer();
   const { busy, download } = useChapterDownload(storyId);
+  const photos = useStoryPhotos();
 
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reading, setReading] = useState(null);
 
   const chapters = story?.chapters ?? [];
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioCount), [chapters]);
@@ -142,7 +147,13 @@ export function StoryPage() {
                   </span>
                   <button
                     type="button"
-                    className="chapter-play"
+                    className="chapter-peek"
+                    onClick={() => setReading(chapter)}
+                    aria-label={`Read the text of ${chapter.title}`}
+                  >
+                    Text
+                  </button>
+                  <button
                     onClick={() => play(story.id, chapter)}
                     aria-label={`Play ${chapter.title}`}
                   >
@@ -166,10 +177,22 @@ export function StoryPage() {
 
       <ChapterEditorModal editor={editor} />
 
+      {reading && <ChapterTextDialog chapter={reading} onClose={() => setReading(null)} />}
+
       {confirming && (
         <ConfirmDialog
+          eyebrow="Delete"
           title="Delete this story?"
-          description={`“${story.title}” and all of its chapters will be deleted permanently. This cannot be undone.`}
+          subject={{
+            name: story.title,
+            slug: slugOf(story),
+            meta: `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} · ${ready.length} with audio`,
+            style: coverStyle(stories.findIndex((item) => item.id === story.id)),
+            photo: photos[story.id],
+          }}
+          description="Every chapter and its rendered audio leaves the library with it."
+          note="This cannot be undone"
+          confirmLabel="Delete story"
           busy={deleting}
           onConfirm={removeStory}
           onCancel={() => {

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { usePlayer } from "../../features/audio-player";
+import { NewStoryProvider } from "../../features/story-composer";
 import { useStoriesInitialLoad } from "../../features/stories-initial-load";
 import { PlayerRail } from "../player-rail";
 import { Sidebar } from "./Sidebar";
@@ -33,17 +34,19 @@ export function AppShell() {
   const withRail = !pathname.startsWith("/admin");
 
   return (
-    <div className={`app${withRail ? "" : " is-plain"}`}>
-      <Sidebar />
-      <div className="app-main">
-        <TopNavigation />
-        <div className="app-body">
-          <main className="content">
-            <Outlet />
-          </main>
-          {withRail && <PlayerRail />}
+    <NewStoryProvider>
+      <div className={`app${withRail ? "" : " is-plain"}`}>
+        <Sidebar />
+        <div className="app-main">
+          <TopNavigation />
+          <div className="app-body">
+            <main className="content">
+              <Outlet />
+            </main>
+            {withRail && <PlayerRail />}
+          </div>
         </div>
       </div>
-    </div>
+    </NewStoryProvider>
   );
 }

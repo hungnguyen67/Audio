@@ -5,6 +5,7 @@ import { useActiveStory } from "../../features/audio-player/model/useActiveStory
 import { selectStories, selectStoryById } from "../../entities/story";
 import { Select } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
+import { useStoryPhotos } from "../../shared/lib/storyPhoto";
 import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
 
@@ -16,6 +17,7 @@ export function PlayerRail() {
   const story = useActiveStory();
   const stories = useSelector(selectStories);
   const playing = useSelector(selectStoryById(current?.storyId));
+  const photos = useStoryPhotos();
 
   if (!story) {
     return (
@@ -58,7 +60,9 @@ export function PlayerRail() {
       </div>
 
       <div className="rail-core">
-        <div className="art" style={coverStyle(rank)} aria-hidden="true" />
+        <div className="art" style={coverStyle(rank)} aria-hidden="true">
+          {photos[story.id] ? <img className="art-photo" src={photos[story.id]} alt="" /> : null}
+        </div>
 
         <div className="rail-meta">
           <div className="now">

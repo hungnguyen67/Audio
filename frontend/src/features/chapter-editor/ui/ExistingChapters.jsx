@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../shared/ui";
+import { slugOf } from "../../../shared/lib/slug";
 import { useEditorContext } from "../model/EditorContext";
 import { useDeleteChapters } from "../model/useDeleteChapters";
 
@@ -176,8 +177,18 @@ export function ExistingChapters() {
 
       {confirmOpen && (
         <ConfirmDialog
-          title={`Delete ${state.checkedIds.length} chapters?`}
-          description={`The selected chapters of "${story.title}" will be deleted permanently. This cannot be undone.`}
+          eyebrow="Delete"
+          title={`Delete ${state.checkedIds.length} ${
+            state.checkedIds.length === 1 ? "chapter" : "chapters"
+          }?`}
+          subject={{
+            name: story.title,
+            slug: slugOf(story),
+            meta: `${state.checkedIds.length} of ${story.chapters.length} selected`,
+          }}
+          description="The selected chapters are erased from the story, along with their rendered audio and their place in the order."
+          note="This cannot be undone"
+          confirmLabel="Delete chapters"
           busy={deleting}
           onConfirm={deleteSelected}
           onCancel={() => {

@@ -7,6 +7,7 @@ const EDGE = 8;
 const ICONS = {
   play: ["M8 5l11 7-11 7z"],
   download: ["M12 4v10", "M8 11l4 4 4-4", "M5 19h14"],
+  cover: ["M4 5h16v14H4z", "M4 15l4-4 4 4 3-3 5 5"],
   delete: ["M5 7h14", "M9 7V5h6v2", "M7 7l1 13h8l1-13"],
 };
 
@@ -36,7 +37,7 @@ function Ico({ paths }) {
  * flipped above when it would fall off the bottom, closed by an outside press,
  * Escape, a resize or any scroll.
  */
-export function StoryMenu({ story, anchor, onClose, onPlay, onDownload, onDelete }) {
+export function StoryMenu({ story, anchor, onClose, onPlay, onDownload, onCover, onDelete }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(() => ({ left: Math.max(EDGE, anchor.right - WIDTH), top: anchor.bottom + GAP }));
 
@@ -86,6 +87,10 @@ export function StoryMenu({ story, anchor, onClose, onPlay, onDownload, onDelete
       <button type="button" className="menu-item" role="menuitem" onClick={() => onDownload(story)}>
         <Ico paths={ICONS.download} />
         Download audio
+      </button>
+      <button type="button" className="menu-item" role="menuitem" onClick={() => onCover(story)}>
+        <Ico paths={ICONS.cover} />
+        Edit cover
       </button>
       <div className="menu-sep" role="separator" />
       <button

@@ -80,19 +80,6 @@
     display: none;
   }
 
-  .search kbd {
-    flex: 0 0 auto;
-    padding: 1px 5px;
-    color: var(--outline);
-    background: none;
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 500;
-    line-height: 14px;
-  }
-
   /* Filter chips + sort */
   .toolbar {
     display: flex;
@@ -169,16 +156,25 @@
     box-shadow: 0 0 0 1px rgb(255 180 171 / 0.18) inset;
   }
 
-  /* 4:3 cover, three duotone layers, count pill in the corner */
+  /* 4:3 cover, one hue in three tones, count pill in the corner */
   .cover {
     position: relative;
     aspect-ratio: 4 / 3;
     overflow: hidden;
     background:
-      radial-gradient(120% 90% at 15% 10%, hsl(var(--art-a, 172) 72% 62%), transparent 60%),
-      radial-gradient(120% 100% at 85% 95%, hsl(var(--art-b, 206) 70% 42%), transparent 65%),
-      linear-gradient(160deg, hsl(var(--art-a, 172) 60% 34%), hsl(var(--art-b, 206) 55% 18%));
+      radial-gradient(120% 90% at 18% 12%, hsl(var(--art-a, 172) 38% 26%), transparent 62%),
+      linear-gradient(160deg, hsl(var(--art-a, 172) 34% 17%), hsl(var(--art-a, 172) 40% 9%));
     border-radius: var(--r-md);
+  }
+
+  /* A real photo sits on the tinted art, under the pill and the scrim */
+  .cover-photo {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .cover::after {
@@ -365,33 +361,6 @@
   .card-manage:hover {
     color: var(--on-surface);
     background: var(--surface-c);
-  }
-
-  .new-tile {
-    display: flex;
-    min-height: 170px;
-    align-items: center;
-    justify-content: center;
-    gap: var(--g-sm);
-    padding: var(--g-lg);
-    color: var(--outline);
-    background: transparent;
-    border: 1px dashed #343843;
-    border-radius: var(--r-lg);
-    font-family: var(--font-body);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    transition:
-      color var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state),
-      background-color var(--dur-state) var(--ease-state);
-  }
-
-  .new-tile:hover {
-    color: var(--primary);
-    background: rgb(255 180 171 / 0.04);
-    border-color: rgb(255 180 171 / 0.5);
   }
 
   /* Empty panel: dashed frame, headline and a hint */

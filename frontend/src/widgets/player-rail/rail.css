@@ -47,7 +47,7 @@
     flex-direction: column;
   }
 
-  /* Cover: three duotone layers, no image assets */
+  /* Cover: one hue in two tones, no image assets */
   .art {
     position: relative;
     width: 100%;
@@ -57,11 +57,20 @@
     margin: 0;
     overflow: hidden;
     background:
-      radial-gradient(110% 80% at 20% 12%, hsl(var(--art-a, 172) 74% 64%), transparent 62%),
-      radial-gradient(120% 90% at 82% 92%, hsl(var(--art-b, 206) 72% 44%), transparent 66%),
-      linear-gradient(165deg, hsl(var(--art-a, 172) 58% 30%), hsl(var(--art-b, 206) 55% 16%));
+      radial-gradient(110% 80% at 22% 14%, hsl(var(--art-a, 172) 38% 25%), transparent 64%),
+      linear-gradient(165deg, hsl(var(--art-a, 172) 34% 16%), hsl(var(--art-a, 172) 40% 8%));
     border-radius: var(--r-md);
-    box-shadow: 0 24px 48px -28px hsl(var(--art-a, 172) 80% 48% / 0.85);
+    box-shadow: 0 24px 48px -28px hsl(var(--art-a, 172) 55% 32% / 0.55);
+  }
+
+  /* A stored cover photo replaces the tinted art inside the same square */
+  .art-photo {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .art::after {

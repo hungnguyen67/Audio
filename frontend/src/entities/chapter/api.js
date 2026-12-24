@@ -1,7 +1,7 @@
 import { jsonRequest, requestJson } from "../../shared/api/client";
 
 export const chaptersApi = {
-  get: (id) => requestJson(`/api/chapters/${id}`),
+  get: (id, options) => requestJson(`/api/chapters/${id}`, options),
   create: (payload) => requestJson("/api/chapters", jsonRequest("POST", payload)),
   createMany: (storyId, chapters) =>
     requestJson("/api/chapters/bulk", jsonRequest("POST", { storyId, chapters })),

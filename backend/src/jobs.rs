@@ -103,7 +103,12 @@ fn update<F: FnOnce(&mut Job)>(state: &AppState, job_id: &str, change: F) {
     }
 }
 
-pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<String>) -> Result<Response, ApiError> {
+pub async fn start(
+    state: Arc<AppState>,
+    chapter_id: String,
+    voice: Option<String>,
+    rate: f64,
+) -> Result<Response, ApiError> {
     let _guard = state.start_lock.lock().await;
     let voice = normalize_voice(voice.as_deref())
         .ok_or_else(|| ApiError::bad_request("Unsupported voice. Only Hoai My is available."))?;
@@ -123,17 +128,18 @@ pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<Strin
     let cache: Option<(String, Option<String>, String, Option<String>, i64)> = sqlx::query_as(
         "SELECT ca.id, ca.audio_id, ca.status, (SELECT content_hash FROM audios WHERE id = ca.audio_id) AS audio_content_hash, \
          CAST((ca.status = 'generating' AND ca.updated_at >= NOW() - INTERVAL 30 MINUTE) AS SIGNED) AS generation_active \
-         FROM chapter_audios ca WHERE ca.chapter_id = ? AND ca.voice = ? AND ca.content_hash = ? FOR UPDATE",
+         FROM chapter_audios ca WHERE ca.chapter_id = ? AND ca.voice = ? AND ca.content_hash = ? AND ca.rate = ? FOR UPDATE",
     )
     .bind(&chapter_id)
     .bind(&voice)
     .bind(&chapter_hash)
+    .bind(rate)
     .fetch_optional(&mut *transaction)
     .await?;
 
     let chunks = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
         .map_err(ApiError::bad_request)?;
-    let full_hash = text::content_hash(&voice, &content);
+    let full_hash = text::content_hash(&voice, &content, rate);
 
     if let Some((cache_id, Some(audio_id), status, audio_content_hash, _)) = cache.clone() {
         if status == "ready" {
@@ -180,7 +186,7 @@ pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<Strin
         }
     }
 
-    let job_key = format!("{chapter_id}:{voice}:{chapter_hash}");
+    let job_key = format!("{chapter_id}:{voice}:{chapter_hash}:{rate}");
     let existing_job = state.job_keys.lock().ok().and_then(|keys| keys.get(&job_key).cloned());
     if let Some(job_id) = existing_job {
         transaction.commit().await?;
@@ -208,12 +214,13 @@ pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<Strin
         None => {
             let cache_id = uuid::Uuid::new_v4().simple().to_string();
             sqlx::query(
-                "INSERT INTO chapter_audios (id, chapter_id, voice, content_hash, status) VALUES (?, ?, ?, ?, 'generating')",
+                "INSERT INTO chapter_audios (id, chapter_id, voice, content_hash, rate, status) VALUES (?, ?, ?, ?, ?, 'generating')",
             )
             .bind(&cache_id)
             .bind(&chapter_id)
             .bind(&voice)
             .bind(&chapter_hash)
+            .bind(rate)
             .execute(&mut *transaction)
             .await?;
             cache_id
@@ -241,6 +248,7 @@ pub async fn start(state: Arc<AppState>, chapter_id: String, voice: Option<Strin
         chapter_title,
         voice,
         content,
+        rate,
     ));
     Ok((StatusCode::ACCEPTED, Json(json!({ "status": "processing", "jobId": job_id }))).into_response())
 }
@@ -256,6 +264,7 @@ async fn run(
     chapter_title: String,
     voice: String,
     content: String,
+    rate: f64,
 ) {
     let started = Instant::now();
     let chunks = match text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES)) {
@@ -278,8 +287,8 @@ async fn run(
         chunks.len()
     );
 
-    let outcome = match generate(&state, &job_id, &cache_id, &chunks, &voice).await {
-        Ok(()) => assemble(&state, &cache_id, &chapter_id, &voice, &content).await,
+    let outcome = match generate(&state, &job_id, &cache_id, &chunks, &voice, rate).await {
+        Ok(()) => assemble(&state, &cache_id, &chapter_id, &voice, &content, rate).await,
         Err(error) => Err(error),
     };
 
@@ -342,6 +351,7 @@ async fn generate(
     cache_id: &str,
     chunks: &[Chunk],
     voice: &str,
+    rate: f64,
 ) -> Result<(), String> {
     let stored: Vec<(String, i64, Option<i64>, i8, String, String, Option<String>)> = sqlx::query_as(
         "SELECT id, chunk_index, OCTET_LENGTH(audio_data), is_isolated, status, chunk_hash, error_message \
@@ -412,7 +422,7 @@ async fn generate(
         let job_id = job_id.to_string();
         let voice = voice.to_string();
         let spoken = chunks[index].spoken_text().to_string();
-        async move { synthesize_one(state, job_id, index, spoken, voice).await }
+        async move { synthesize_one(state, job_id, index, spoken, voice, rate).await }
     }))
     .buffer_unordered(state.cfg.tts_concurrency);
     futures_util::pin_mut!(tasks);
@@ -455,6 +465,7 @@ async fn synthesize_one(
     index: usize,
     text: String,
     voice: String,
+    rate: f64,
 ) -> (usize, Vec<u8>, String, Option<String>) {
     let total = state
         .jobs
@@ -480,7 +491,7 @@ async fn synthesize_one(
             })
         };
         let started = Instant::now();
-        match state.tts.synthesize(&text, Some(progress)).await {
+        match state.tts.synthesize(&text, Some(progress), rate).await {
             Ok(audio) => {
                 clear_active(&state, &job_id, index as i64);
                 log_line!(
@@ -654,6 +665,7 @@ async fn assemble(
     chapter_id: &str,
     voice: &str,
     content: &str,
+    rate: f64,
 ) -> Result<(String, usize), String> {
     let ffmpeg = audio::resolve_ffmpeg(state.cfg.ffmpeg.as_deref()).map_err(|error| error.0)?;
     let directory = audio::TempDir::new("audio-chunks-").map_err(|error| error.to_string())?;
@@ -674,7 +686,7 @@ async fn assemble(
         .await
         .map_err(|error| error.0)?;
 
-    let audio_hash = text::content_hash(voice, content);
+    let audio_hash = text::content_hash(voice, content, rate);
     let preview: String = content.chars().take(180).collect();
     let title = format!("Audio {voice}");
     let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM audios WHERE content_hash = ?")
@@ -793,7 +805,7 @@ pub async fn auto_audio_loop(state: Arc<AppState>) {
         }
         match next_missing_chapter(&state).await {
             Ok(Some((chapter_id, number, title, story_title))) => {
-                match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string())).await {
+                match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string()), 1.0).await {
                     Ok(_) => log_line!(
                         "[auto audio] Queued chapter {number} \"{title}\" of story \"{story_title}\" (ID: {chapter_id})."
                     ),

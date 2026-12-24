@@ -207,10 +207,11 @@ impl Tts {
     }
 
     /// Reads text into MP3: Edge TTS first, switching to Google TTS when Edge
-    /// returns no audio (consecutive 10054/NoAudio).
-    pub async fn synthesize(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
+    /// returns no audio (consecutive 10054/NoAudio). `rate` is the reading speed
+    /// the audio is rendered at, 1.0 being normal.
+    pub async fn synthesize(&self, text: &str, progress: Option<Progress>, rate: f64) -> Result<Vec<u8>, TtsError> {
         if !self.edge_blocked() {
-            match self.synthesize_edge(text, progress).await {
+            match self.synthesize_edge(text, progress, rate).await {
                 Ok(audio) => {
                     self.note_edge_success();
                     return Ok(audio);
@@ -226,10 +227,10 @@ impl Tts {
                 }
             }
         }
-        self.synthesize_fallback(text).await
+        self.synthesize_fallback(text, rate).await
     }
 
-    async fn synthesize_fallback(&self, text: &str) -> Result<Vec<u8>, TtsError> {
+    async fn synthesize_fallback(&self, text: &str, rate: f64) -> Result<Vec<u8>, TtsError> {
         let Some(fallback) = &self.fallback else {
             return Err(TtsError::NoAudio(
                 "Edge TTS is suspended and the fallback is disabled (TTS_FALLBACK=off).".into(),
@@ -237,7 +238,18 @@ impl Tts {
         };
         let started = Instant::now();
         match fallback.synthesize(text).await {
-            Ok(audio) => {
+            Ok(mut audio) => {
+                if (rate - 1.0).abs() > 0.005 {
+                    match crate::audio::ffmpeg_path() {
+                        Some(ffmpeg) => match crate::audio::change_tempo(ffmpeg, &audio, rate).await {
+                            Ok(tempo) => audio = tempo,
+                            Err(error) => crate::log_line!(
+                                "[google-tts] could not render the {rate:.2}x tempo: {error}"
+                            ),
+                        },
+                        None => crate::log_line!("[google-tts] no FFmpeg, {rate:.2}x stays at the normal pace"),
+                    }
+                }
                 let minimum = minimum_audio_bytes(text);
                 if audio.len() < minimum {
                     crate::log_line!(
@@ -272,7 +284,7 @@ impl Tts {
         }
     }
 
-    async fn synthesize_edge(&self, text: &str, progress: Option<Progress>) -> Result<Vec<u8>, TtsError> {
+    async fn synthesize_edge(&self, text: &str, progress: Option<Progress>, rate: f64) -> Result<Vec<u8>, TtsError> {
         let queued_at = Instant::now();
         let _permit = self.slots.acquire().await.map_err(|_| TtsError::Failure("TTS has stopped.".into()))?;
         self.wait_for_turn().await;
@@ -282,7 +294,7 @@ impl Tts {
 
         let outcome = tokio::time::timeout(
             Duration::from_secs(TTS_TOTAL_TIMEOUT_SECS),
-            self.stream(text, progress.clone(), first_byte.clone(), stream_started),
+            self.stream(text, progress.clone(), first_byte.clone(), stream_started, rate),
         )
         .await;
 
@@ -381,6 +393,7 @@ impl Tts {
         progress: Option<Progress>,
         first_byte: Arc<Mutex<Option<f64>>>,
         stream_started: Instant,
+        rate: f64,
     ) -> Result<(Vec<u8>, usize), TtsError> {
         if self.edge_blocked() {
             return Err(TtsError::NoAudio(
@@ -419,8 +432,10 @@ impl Tts {
             .await
             .map_err(|error| TtsError::Failure(error.to_string()))?;
 
+        // Prosody takes the rate as a signed percentage around normal.
+        let percent = ((rate - 1.0) * 100.0).round() as i64;
         let ssml = format!(
-            "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='{}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>{}</prosody></voice></speak>",
+            "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='{}'><prosody pitch='+0Hz' rate='{percent:+}%' volume='+0%'>{}</prosody></voice></speak>",
             speech_voice_name(EDGE_VOICE.trim_start_matches("edge:")),
             escape_xml(text)
         );

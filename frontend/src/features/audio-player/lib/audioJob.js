@@ -88,8 +88,8 @@ export async function waitForAudioUrl(
   }
 }
 
-export async function resolveAudioUrl(chapterId, voice, { signal }) {
-  const result = await audioApi.createJob(chapterId, voice);
+export async function resolveAudioUrl(chapterId, voice, rate, { signal }) {
+  const result = await audioApi.createJob(chapterId, voice, rate);
   signal.throwIfAborted();
   if (result.status === "ready") {
     return { url: result.url, jobId: null };

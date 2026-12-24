@@ -87,7 +87,9 @@ export function PlayerProvider({ children }) {
         const saved = await progressApi.getPlaybackState(target.id);
         signal.throwIfAborted();
         latest.current.settings.apply(saved);
-        const source = await resolveAudioUrl(target.id, saved.voice, { signal });
+        const source = await resolveAudioUrl(target.id, saved.voice, latest.current.settings.generateRate, {
+          signal,
+        });
         const requestedPosition = typeof options.positionSeconds === "function"
           ? options.positionSeconds()
           : options.positionSeconds;
@@ -101,7 +103,8 @@ export function PlayerProvider({ children }) {
             onProgress: (progress) => {
               setStatus(`Chapter ${target.number} · ${progress}`);
             },
-            onJobNotFound: () => audioApi.createJob(target.id, saved.voice),
+            onJobNotFound: () =>
+              audioApi.createJob(target.id, saved.voice, latest.current.settings.generateRate),
           });
           signal.throwIfAborted();
           setStatus("Audio ready. Playing...");

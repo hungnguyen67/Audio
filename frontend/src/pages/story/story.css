@@ -136,6 +136,28 @@
     line-height: 14px;
   }
 
+  .chapter-peek {
+    flex: 0 0 auto;
+    height: var(--control-h);
+    padding: 0 var(--g-md);
+    color: var(--outline);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    font-family: inherit;
+    font-size: 12px;
+    transition:
+      color var(--dur-state) var(--ease-state),
+      background var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state);
+  }
+
+  .chapter-peek:hover {
+    color: var(--on-surface);
+    background: var(--surface-c);
+    border-color: var(--outline-v);
+  }
+
   .chapter-play {
     flex: 0 0 auto;
     height: var(--control-h);

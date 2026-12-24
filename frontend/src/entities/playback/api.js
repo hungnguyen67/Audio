@@ -3,12 +3,13 @@ import { jsonRequest, requestJson } from "../../shared/api/client";
 const CHAPTER_ID_PATTERN = /^[a-f0-9]{32}$/;
 
 export const audioApi = {
-  createJob: (chapterId, voice) => {
+  /** `rate` is the speed the reader speaks at when the audio is generated. */
+  createJob: (chapterId, voice, rate = 1) => {
     if (typeof chapterId !== "string" || !CHAPTER_ID_PATTERN.test(chapterId)) {
       throw new Error("Invalid chapter id. Reload the chapter list.");
     }
     return requestJson(
-      `/api/chapters/${chapterId}/audio-jobs?voice=${encodeURIComponent(voice)}`,
+      `/api/chapters/${chapterId}/audio-jobs?voice=${encodeURIComponent(voice)}&rate=${rate}`,
       { method: "POST" },
     );
   },

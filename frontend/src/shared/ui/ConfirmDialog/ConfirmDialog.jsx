@@ -4,8 +4,11 @@ import { ModalFooter, ModalHeader } from '../Modal/ModalChrome';
 import "./confirm-dialog.css";
 
 export function ConfirmDialog({
+  eyebrow,
   title,
+  subject,
   description,
+  note,
   confirmLabel = 'Delete',
   cancelLabel = 'Cancel',
   busy = false,
@@ -46,12 +49,25 @@ export function ConfirmDialog({
         aria-describedby={descriptionId}
       >
         <ModalHeader
+          eyebrow={eyebrow}
           title={title}
           titleId={titleId}
           onClose={onCancel}
           closeDisabled={busy}
         />
         <div className="confirm-dialog-body">
+          {subject && (
+            <div className="confirm-dialog-subject">
+              <span className="confirm-dialog-subject-art" style={subject.style} aria-hidden="true">
+                {subject.photo ? <img src={subject.photo} alt="" /> : null}
+              </span>
+              <span className="confirm-dialog-subject-text">
+                <b>{subject.name}</b>
+                {subject.slug ? <code>{subject.slug}</code> : null}
+              </span>
+              {subject.meta ? <span className="confirm-dialog-subject-meta">{subject.meta}</span> : null}
+            </div>
+          )}
           <p id={descriptionId} className="confirm-dialog-description">{description}</p>
         </div>
         <ModalFooter
@@ -63,6 +79,7 @@ export function ConfirmDialog({
           onPrimary={onConfirm}
           primaryDisabled={busy}
           primaryClassName={confirmClassName}
+          status={note}
         />
       </section>
     </div>,

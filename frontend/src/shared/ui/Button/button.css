@@ -81,25 +81,4 @@
     font-size: 13px;
     line-height: 18px;
   }
-
-  /* Icon-only square action */
-  .icon-btn {
-    display: grid;
-    width: 32px;
-    height: 32px;
-    flex: 0 0 auto;
-    place-items: center;
-    color: var(--on-variant);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--r);
-    transition:
-      background-color var(--dur-state) var(--ease-state),
-      color var(--dur-state) var(--ease-state);
-  }
-
-  .icon-btn:hover {
-    color: var(--on-surface);
-    background: var(--surface-c);
-  }
 }

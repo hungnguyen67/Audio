@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Plus } from "lucide-react";
 import { deleteStory, fetchStories, selectStories, selectStoriesStatus } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { VOICES } from "../../features/audio-player/config";
 import { useChapterDownload } from "../../features/story-download";
+import { CoverDialog } from "../../features/cover-editor/CoverDialog";
 import { ConfirmDialog, Select, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
+import { useStoryPhotos } from "../../shared/lib/storyPhoto";
 import { slugOf } from "../../shared/lib/slug";
 import { StoryMenu } from "./StoryMenu";
 import "./library.css";
@@ -29,12 +30,14 @@ export function LibraryPage() {
   const { settings, play } = usePlayer();
   const active = useActiveStory();
   const dispatch = useDispatch();
+  const photos = useStoryPhotos();
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [order, setOrder] = useState("recent");
   const [menu, setMenu] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [coverFor, setCoverFor] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [leavingId, setLeavingId] = useState(null);
   const searchRef = useRef(null);
@@ -134,7 +137,6 @@ export function LibraryPage() {
             aria-label="Search stories"
             onChange={(event) => setQuery(event.target.value)}
           />
-          <kbd>/</kbd>
         </div>
       </div>
 
@@ -181,6 +183,9 @@ export function LibraryPage() {
               className={`card${listening ? " is-active" : ""}${leavingId === story.id ? " is-leaving" : ""}`}
             >
               <div className="cover" style={coverStyle(shelf.get(story.id) ?? 0)}>
+                {photos[story.id] && (
+                  <img className="cover-photo" src={photos[story.id]} alt="" draggable={false} />
+                )}
                 <span className="cover-tag">
                   {chapters} {chapters === 1 ? "chapter" : "chapters"}
                 </span>
@@ -230,13 +235,6 @@ export function LibraryPage() {
             </article>
           );
         })}
-
-        {shown.length > 0 && (
-          <Link to="/admin" className="new-tile">
-            <Plus size={22} strokeWidth={1.8} aria-hidden="true" />
-            <span>New story</span>
-          </Link>
-        )}
       </div>
 
       <div className={`empty${status === "succeeded" && shown.length === 0 ? " is-on" : ""}`}>
@@ -261,6 +259,10 @@ export function LibraryPage() {
           onClose={() => setMenu(null)}
           onPlay={playStory}
           onDownload={downloadStory}
+          onCover={(story) => {
+            setMenu(null);
+            setCoverFor(story);
+          }}
           onDelete={(story) => {
             setMenu(null);
             setPendingDelete(story);
@@ -268,10 +270,24 @@ export function LibraryPage() {
         />
       )}
 
+      {coverFor && <CoverDialog story={coverFor} onClose={() => setCoverFor(null)} />}
+
       {pendingDelete && (
         <ConfirmDialog
+          eyebrow="Delete"
           title="Delete this story?"
-          description={`“${pendingDelete.title}” and all of its chapters will be deleted permanently. This cannot be undone.`}
+          subject={{
+            name: pendingDelete.title,
+            slug: slugOf(pendingDelete),
+            meta: `${chaptersOf(pendingDelete)} ${
+              chaptersOf(pendingDelete) === 1 ? "chapter" : "chapters"
+            } · ${readyOf(pendingDelete)} with audio`,
+            style: coverStyle(shelf.get(pendingDelete.id) ?? 0),
+            photo: photos[pendingDelete.id],
+          }}
+          description="Every chapter and its rendered audio leaves the library with it."
+          note="This cannot be undone"
+          confirmLabel="Delete story"
           busy={deleting}
           onConfirm={removeStory}
           onCancel={() => {

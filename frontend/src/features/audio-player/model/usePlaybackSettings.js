@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo } from "react";
 import { STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
 import { DEFAULT_VOICE } from "../config";
 
-/** Voice, speed, and volume are persisted and synchronized with the shared audio element. */
+/** Voice, speeds and volume are persisted and synchronized with the shared audio element. */
 export function usePlaybackSettings(audio) {
   const [voice, setVoice] = usePersistentState(STORAGE_KEYS.voice, DEFAULT_VOICE);
   const [speed, setSpeed] = usePersistentState(STORAGE_KEYS.playbackRate, 1);
+  const [generateRate, setGenerateRate] = usePersistentState(STORAGE_KEYS.generateRate, 1);
   const [volume, setVolume] = usePersistentState(STORAGE_KEYS.volume, 1);
 
   useEffect(() => {
@@ -32,7 +33,17 @@ export function usePlaybackSettings(audio) {
   );
 
   return useMemo(
-    () => ({ voice, speed, volume, setVoice, setSpeed, setVolume, apply }),
-    [voice, speed, volume, setVoice, setSpeed, setVolume, apply],
+    () => ({
+      voice,
+      speed,
+      generateRate,
+      volume,
+      setVoice,
+      setSpeed,
+      setGenerateRate,
+      setVolume,
+      apply,
+    }),
+    [voice, speed, generateRate, volume, setVoice, setSpeed, setGenerateRate, setVolume, apply],
   );
 }

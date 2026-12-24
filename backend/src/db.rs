@@ -37,6 +37,9 @@ const CHUNK_COLUMNS: &[(&str, &str)] = &[
     ("error_message", "VARCHAR(500) NULL"),
 ];
 
+/// The reading speed the audio was rendered at; 1.00 is what every older row is.
+const CHAPTER_AUDIO_COLUMNS: &[(&str, &str)] = &[("rate", "DECIMAL(3,2) NOT NULL DEFAULT 1.00")];
+
 pub async fn connect(cfg: &Config) -> Result<MySqlPool, sqlx::Error> {
     let options = MySqlConnectOptions::new()
         .host(&cfg.db_host)
@@ -55,15 +58,49 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     for statement in PLAYBACK_TABLES {
         sqlx::query(statement).execute(pool).await?;
     }
-    let existing = columns(pool, "audio_chunks").await?;
-    for (name, definition) in CHUNK_COLUMNS {
+    ensure_columns(pool, "audio_chunks", CHUNK_COLUMNS).await?;
+    ensure_columns(pool, "chapter_audios", CHAPTER_AUDIO_COLUMNS).await?;
+    ensure_rate_in_cache_key(pool).await
+}
+
+/// One chapter can hold several readings of the same text (one per speed), so the
+/// cache key has to name the speed too.
+async fn ensure_rate_in_cache_key(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    let indexes: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS \
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chapter_audios'",
+    )
+    .fetch_all(pool)
+    .await?;
+    let names: HashSet<String> = indexes.into_iter().map(|row| row.0).collect();
+    if names.contains("unique_chapter_voice_content_v3") {
+        return Ok(());
+    }
+    sqlx::query(
+        "ALTER TABLE chapter_audios ADD UNIQUE KEY unique_chapter_voice_content_v3 \
+         (chapter_id, voice, content_hash, rate)",
+    )
+    .execute(pool)
+    .await?;
+    if names.contains("unique_chapter_voice_content_v2") {
+        sqlx::query("ALTER TABLE chapter_audios DROP INDEX unique_chapter_voice_content_v2")
+            .execute(pool)
+            .await?;
+    }
+    log_line!("[db] Audio cache keys now include the reading speed.");
+    Ok(())
+}
+
+async fn ensure_columns(pool: &MySqlPool, table: &str, wanted: &[(&str, &str)]) -> Result<(), sqlx::Error> {
+    let existing = columns(pool, table).await?;
+    for (name, definition) in wanted {
         if existing.contains(*name) {
             continue;
         }
-        sqlx::query(&format!("ALTER TABLE audio_chunks ADD COLUMN {name} {definition}"))
+        sqlx::query(&format!("ALTER TABLE {table} ADD COLUMN {name} {definition}"))
             .execute(pool)
             .await?;
-        log_line!("[db] Added the audio_chunks.{name} column.");
+        log_line!("[db] Added the {table}.{name} column.");
     }
     Ok(())
 }
