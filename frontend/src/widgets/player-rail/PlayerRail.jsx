@@ -39,7 +39,7 @@ export function PlayerRail() {
     <aside className="rail" aria-label="Player">
       <div className="rail-strip">
         <span className="eyebrow">Now playing</span>
-        <span className="rail-ch">
+        <span className="rail-ch eyebrow">
           {index >= 0 ? `CH ${index + 1} / ${chapters.length}` : `${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`}
         </span>
       </div>

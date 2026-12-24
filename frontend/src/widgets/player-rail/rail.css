@@ -30,11 +30,8 @@
     text-transform: uppercase;
   }
 
+  /* The config sets this label with `.eyebrow`, so it only needs to stay on one line */
   .rail-ch {
-    color: var(--outline);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 16px;
     white-space: nowrap;
   }
 
