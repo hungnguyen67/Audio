@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { MoreHorizontal, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { selectStories, selectStoriesStatus } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
@@ -141,7 +141,22 @@ export function LibraryPage() {
                   aria-label={`Manage ${story.title}`}
                   title="Manage chapters"
                 >
-                  <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+                  {/* Three dots drawn as the config does: stroked r1.4 circles at 6 / 12 / 18 */}
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="6" cy="12" r="1.4" />
+                    <circle cx="12" cy="12" r="1.4" />
+                    <circle cx="18" cy="12" r="1.4" />
+                  </svg>
                 </button>
               </div>
             </article>
