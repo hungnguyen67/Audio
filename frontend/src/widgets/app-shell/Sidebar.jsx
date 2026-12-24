@@ -1,4 +1,6 @@
 import { NavLink } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { selectStories } from "../../entities/story";
 import { AccountBadge } from "./AccountBadge";
 import "./sidebar.css";
 
@@ -22,6 +24,8 @@ const ITEMS = [
 ];
 
 export function Sidebar() {
+  const shelf = useSelector(selectStories).length;
+
   return (
     <aside className="sidebar">
       <div className="sb-brand">
@@ -43,6 +47,7 @@ export function Sidebar() {
                 <path d={ICONS[key]} />
               </svg>
               <span className="nav-text">{label}</span>
+              {key === "library" && shelf > 0 && <span className="nav-count">{shelf}</span>}
             </>
           );
           return to ? (

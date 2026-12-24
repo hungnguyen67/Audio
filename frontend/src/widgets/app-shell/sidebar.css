@@ -128,6 +128,14 @@
     text-overflow: ellipsis;
   }
 
+  .nav-count {
+    margin-left: auto;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
   .sb-foot {
     display: flex;
     align-items: center;
@@ -150,6 +158,7 @@
     .brand-text,
     .nav-label,
     .nav-text,
+    .nav-count,
     .user-who {
       display: none;
     }
