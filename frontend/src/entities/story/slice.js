@@ -16,20 +16,18 @@ export const deleteStory = createAsyncThunk("stories/deleteStory", (id) => stori
 
 const storiesSlice = createSlice({
   name: "stories",
-  initialState: { items: [], status: "idle", error: null },
+  initialState: { items: [], status: "idle" },
   extraReducers: (builder) => {
     builder
       .addCase(fetchStories.pending, (state) => {
         state.status = "loading";
-        state.error = null;
       })
       .addCase(fetchStories.fulfilled, (state, action) => {
         state.status = "succeeded";
         state.items = action.payload;
       })
-      .addCase(fetchStories.rejected, (state, action) => {
+      .addCase(fetchStories.rejected, (state) => {
         state.status = "failed";
-        state.error = action.error.message;
       })
       .addCase(updateStory.fulfilled, (state, action) => {
         const story = state.items.find((item) => item.id === action.payload.id);

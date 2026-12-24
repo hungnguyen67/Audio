@@ -112,7 +112,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/audio-jobs/:id", get(get_audio_job))
         .route("/api/playback-state/:id", get(get_playback_state).put(save_playback_state))
         .route("/api/story-progress/:id", get(get_story_progress).put(save_story_progress))
-        .route("/api/audio-chunks/:id", get(stream_chunk))
         .route("/api/audio/:id", get(stream_audio))
         .route("/api/chapters", post(save_chapter))
         .route("/api/chapters/bulk", post(save_chapters_bulk))
@@ -708,24 +707,6 @@ async fn start_audio_job(
 ) -> Result<Response, ApiError> {
     let rate = normalize_rate(query.get("rate").map(String::as_str))?;
     jobs::start(state, chapter_id, query.get("voice").cloned(), rate).await
-}
-
-async fn stream_chunk(State(state): State<Arc<AppState>>, Path(chunk_id): Path<String>) -> Result<Response, ApiError> {
-    let row: Option<(Vec<u8>,)> = sqlx::query_as("SELECT audio_data FROM audio_chunks WHERE id = ?")
-        .bind(&chunk_id)
-        .fetch_optional(&state.pool)
-        .await?;
-    let Some((audio,)) = row else {
-        return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio chunk not found."));
-    };
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "audio/mpeg")
-        .header(header::CONTENT_LENGTH, audio.len() as u64)
-        // A chunk row is overwritten in place when it is re-read, so this URL must be revalidated.
-        .header(header::CACHE_CONTROL, "private, max-age=0, must-revalidate")
-        .body(Body::from(audio))
-        .map_err(|error| ApiError::internal(error.to_string()))
 }
 
 async fn stream_audio(

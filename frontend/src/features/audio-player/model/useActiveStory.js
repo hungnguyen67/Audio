@@ -15,7 +15,3 @@ export function useActiveStory() {
   const routed = useSelector(selectStoryById(storyId));
   return playing ?? routed ?? null;
 }
-
-export function readyChapters(story) {
-  return (story?.chapters ?? []).filter((chapter) => chapter.audioUrl || chapter.audioCount);
-}

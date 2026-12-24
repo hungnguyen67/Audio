@@ -56,24 +56,4 @@
     cursor: not-allowed;
   }
 
-  .form-label--subdued {
-    color: var(--text-muted);
-  }
-
-  .form-input--subdued,
-  .form-textarea--subdued {
-    color: var(--text-2);
-    background: transparent;
-    border-color: var(--border-2);
-  }
-
-  .form-input--subdued::placeholder,
-  .form-textarea--subdued::placeholder {
-    color: var(--text-dim);
-  }
-
-  .form-input--subdued:focus,
-  .form-textarea--subdued:focus {
-    border-color: var(--accent);
-  }
 }

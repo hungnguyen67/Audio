@@ -18,22 +18,8 @@ use crate::log_line;
 use crate::text::{self, Chunk};
 use crate::tts::Progress;
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChunkInfo {
-    pub index: i64,
-    pub is_isolated: bool,
-    pub chunk_status: String,
-    pub url: String,
-    pub error: Option<String>,
-}
-
-/// Stable URLs handed to the frontend; keep them in one place so the shapes
-/// cannot drift apart between the queue, the polling endpoints and the job log.
-pub fn chunk_url(chunk_id: &str) -> String {
-    format!("/api/audio-chunks/{chunk_id}")
-}
-
+/// Stable URL handed to the frontend; kept in one place so the queue, the polling
+/// endpoints and the job log cannot drift apart.
 pub fn audio_url(audio_id: &str) -> String {
     format!("/api/audio/{audio_id}")
 }
@@ -53,7 +39,6 @@ pub struct ActiveChunk {
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     pub status: String,
-    pub completed_chunks: Vec<ChunkInfo>,
     pub completed_count: usize,
     pub total_chunks: usize,
     pub active_chunks: Vec<ActiveChunk>,
@@ -70,7 +55,6 @@ impl Job {
     fn new(voice: String) -> Self {
         Job {
             status: "processing".into(),
-            completed_chunks: Vec::new(),
             completed_count: 0,
             total_chunks: 0,
             active_chunks: Vec::new(),
@@ -137,52 +121,18 @@ pub async fn start(
     .fetch_optional(&mut *transaction)
     .await?;
 
-    let chunks = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
-        .map_err(ApiError::bad_request)?;
     let full_hash = text::content_hash(&voice, &content, rate);
 
-    if let Some((cache_id, Some(audio_id), status, audio_content_hash, _)) = cache.clone() {
-        if status == "ready" {
-            let stored: Vec<(String, i64, Option<i64>, i8, String, String)> = sqlx::query_as(
-                "SELECT id, chunk_index, OCTET_LENGTH(audio_data), is_isolated, status, chunk_hash \
-                 FROM audio_chunks WHERE chapter_audio_id = ? ORDER BY chunk_index",
-            )
-            .bind(&cache_id)
-            .fetch_all(&mut *transaction)
-            .await?;
-            let valid = audio_content_hash.as_deref() == Some(full_hash.as_str())
-                && stored.len() == chunks.len()
-                && stored.iter().enumerate().all(|(index, row)| {
-                    let chunk = &chunks[index];
-                    row.1 == index as i64
-                        && (row.3 != 0) == chunk.is_isolated
-                        && row.5 == text::hash_chunk(chunk)
-                        && row.4 == "ready"
-                        && row
-                            .2
-                            .map(|bytes| bytes as usize >= text::minimum_audio_bytes(chunk.spoken_text()))
-                            .unwrap_or(false)
-                });
-            if valid {
-                let response_chunks: Vec<Value> = stored
-                    .iter()
-                    .map(|row| {
-                        json!({
-                            "index": row.1,
-                            "isIsolated": row.3 != 0,
-                            "chunkStatus": row.4,
-                            "url": chunk_url(&row.0),
-                        })
-                    })
-                    .collect();
-                return Ok(Json(json!({
-                    "status": "ready",
-                    "url": audio_url(&audio_id),
-                    "chunks": response_chunks,
-                    "cached": true,
-                }))
-                .into_response());
-            }
+    // The stored hash is built from the voice, the text, the pacing and the assembly version, so a
+    // matching row already proves the audio is current. Re-walking every chunk row to re-check it
+    // meant reading the whole chapter through MySQL on the hottest path there is: pressing play.
+    if let Some((_, Some(audio_id), status, audio_content_hash, _)) = cache.clone() {
+        if status == "ready" && audio_content_hash.as_deref() == Some(full_hash.as_str()) {
+            return Ok(Json(json!({
+                "status": "ready",
+                "url": audio_url(&audio_id),
+            }))
+            .into_response());
         }
     }
 
@@ -226,6 +176,11 @@ pub async fn start(
             cache_id
         }
     };
+
+    // Only a run needs the split: a cache hit returned above without touching the text, and the
+    // split itself is a full pass over a whole chapter.
+    text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
+        .map_err(ApiError::bad_request)?;
     transaction.commit().await?;
 
     prune(&state);
@@ -383,8 +338,8 @@ async fn generate(
     voice: &str,
     rate: f64,
 ) -> Result<(), String> {
-    let stored: Vec<(String, i64, Option<i64>, i8, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT id, chunk_index, OCTET_LENGTH(audio_data), is_isolated, status, chunk_hash, error_message \
+    let stored: Vec<(String, i64, Option<i64>, i8, String, String)> = sqlx::query_as(
+        "SELECT id, chunk_index, OCTET_LENGTH(audio_data), is_isolated, status, chunk_hash \
          FROM audio_chunks WHERE chapter_audio_id = ? ORDER BY chunk_index",
     )
     .bind(cache_id)
@@ -393,9 +348,9 @@ async fn generate(
     .map_err(|error| error.to_string())?;
 
     let hashes: Vec<String> = chunks.iter().map(text::hash_chunk).collect();
-    let mut existing: Vec<(String, i64, i8, String, Option<String>)> = Vec::new();
+    let mut completed_indices: Vec<i64> = Vec::new();
     let mut invalid: Vec<String> = Vec::new();
-    for (id, index, audio_bytes, is_isolated, status, chunk_hash, error_message) in stored {
+    for (id, index, audio_bytes, is_isolated, status, chunk_hash) in stored {
         let chunk = usize::try_from(index).ok().and_then(|position| chunks.get(position));
         let Some(chunk) = chunk else {
             invalid.push(id);
@@ -408,7 +363,7 @@ async fn generate(
                 .map(|bytes| bytes as usize >= text::minimum_audio_bytes(chunk.spoken_text()))
                 .unwrap_or(false);
         if valid {
-            existing.push((id, index, is_isolated, status, error_message));
+            completed_indices.push(index);
         } else if same_content && status == "error" {
             continue;
         } else {
@@ -427,20 +382,7 @@ async fn generate(
         query.execute(&state.pool).await.map_err(|error| error.to_string())?;
     }
 
-    let completed_indices: Vec<i64> = existing.iter().map(|row| row.1).collect();
-    update(state, job_id, |job| {
-        job.completed_chunks = existing
-            .iter()
-            .map(|(id, index, is_isolated, status, error_message)| ChunkInfo {
-                index: *index,
-                is_isolated: *is_isolated != 0,
-                chunk_status: status.clone(),
-                url: chunk_url(&id),
-                error: error_message.clone(),
-            })
-            .collect();
-        job.completed_count = existing.len();
-    });
+    update(state, job_id, |job| job.completed_count = completed_indices.len());
 
     let pending: Vec<usize> = (0..chunks.len()).filter(|index| !completed_indices.contains(&(*index as i64))).collect();
     if pending.is_empty() {
@@ -457,13 +399,12 @@ async fn generate(
     .buffer_unordered(state.cfg.tts_concurrency);
     futures_util::pin_mut!(tasks);
 
-    let mut completed = existing.len();
+    let mut completed = completed_indices.len();
     let mut failures: Vec<String> = Vec::new();
     while let Some(result) = tasks.next().await {
         let (index, audio, status, error_message) = result;
         store_chunk(
             state,
-            job_id,
             cache_id,
             index,
             audio,
@@ -637,7 +578,6 @@ fn clear_active(state: &AppState, job_id: &str, index: i64) {
 #[allow(clippy::too_many_arguments)]
 async fn store_chunk(
     state: &AppState,
-    job_id: &str,
     cache_id: &str,
     index: usize,
     audio: Vec<u8>,
@@ -664,28 +604,11 @@ async fn store_chunk(
     .bind(&error_message)
     .execute(&mut *transaction)
     .await?;
-    let stored: (String,) = sqlx::query_as("SELECT id FROM audio_chunks WHERE chapter_audio_id = ? AND chunk_index = ?")
-        .bind(cache_id)
-        .bind(index as i64)
-        .fetch_one(&mut *transaction)
-        .await?;
     sqlx::query("UPDATE chapter_audios SET updated_at = CURRENT_TIMESTAMP WHERE id = ?")
         .bind(cache_id)
         .execute(&mut *transaction)
         .await?;
     transaction.commit().await?;
-
-    update(state, job_id, |job| {
-        job.completed_chunks.retain(|chunk| chunk.index != index as i64);
-        job.completed_chunks.push(ChunkInfo {
-            index: index as i64,
-            is_isolated,
-            chunk_status: status.to_string(),
-            url: chunk_url(&stored.0),
-            error: error_message,
-        });
-        job.completed_chunks.sort_by_key(|chunk| chunk.index);
-    });
     Ok(())
 }
 
@@ -788,27 +711,13 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
     let total = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
         .map(|chunks| chunks.len())
         .unwrap_or(0);
-    let stored: Vec<(String, i64, i8, String)> = sqlx::query_as(
-        "SELECT id, chunk_index, is_isolated, status FROM audio_chunks WHERE chapter_audio_id = ? ORDER BY chunk_index",
-    )
-    .bind(cache_id)
-    .fetch_all(&state.pool)
-    .await?;
-    let chunks: Vec<Value> = stored
-        .iter()
-        .map(|row| {
-            json!({
-                "index": row.1,
-                "isIsolated": row.2 != 0,
-                "chunkStatus": row.3,
-                "url": chunk_url(&row.0),
-            })
-        })
-        .collect();
+    let completed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audio_chunks WHERE chapter_audio_id = ?")
+        .bind(cache_id)
+        .fetch_one(&state.pool)
+        .await?;
     let mut job = json!({
         "status": mapped,
-        "completedChunks": chunks,
-        "completedCount": stored.len(),
+        "completedCount": completed,
         "totalChunks": total,
         "activeChunks": [],
         "voice": voice,

@@ -29,20 +29,14 @@
   --outline-v: #282a32;
 
   /* Aliases kept so shared components inherit this skin unchanged */
-  --bg: var(--surface);
-  --bg-elev: var(--surface-low);
   --surface-2: var(--surface-c);
   --surface-3: var(--surface-high);
-  --line: var(--outline-v);
   --line-strong: #343843;
   --border: var(--outline-v);
   --border-2: var(--outline-v);
   --control-bg: var(--surface-c);
-  --menu-bg: var(--surface-c);
-  --menu-hover: var(--surface-high);
   --text: var(--on-surface);
   --text-2: var(--on-variant);
-  --text-3: var(--outline);
   --text-muted: var(--on-variant);
   --text-dim: var(--outline);
   --accent: var(--primary);
@@ -59,13 +53,11 @@
   --r-lg: 16px;
   --r-xl: 20px;
   --r-full: 9999px;
-  --radius-xs: var(--r-sm);
   --radius-sm: var(--r-sm);
   --radius: var(--r);
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
   --radius-btn: var(--r);
-  --radius-full: var(--r-full);
 
   /* 4px spacing scale */
   --g-xs: 4px;
@@ -82,7 +74,6 @@
   --gap-4: 16px;
   --gap-5: 20px;
   --gap-6: 24px;
-  --gap-7: 28px;
   --gap-8: 32px;
 
   /* Control heights */
@@ -91,13 +82,10 @@
   --control-h-lg: 36px;
 
   /* Type scale — 15px body, module headings */
-  --fs-1: 11px;
   --fs-2: 11px;
   --fs-3: 12px;
   --fs-4: 13px;
-  --fs-5: 14px;
   --fs-6: 15px;
-  --fs-7: 28px;
 
   --font-head: "Google Sans Flex", "Google Sans", Inter, system-ui, sans-serif;
   --font-body: Commissioner, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -107,8 +95,6 @@
   --dur-exit: 150ms;
   --ease-state: ease-out;
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
-  --dur: var(--dur-state);
-  --ease: var(--ease-state);
 
   /* Shell metrics */
   --nav-w: 264px;
