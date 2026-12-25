@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { toast as hotToast } from "react-hot-toast";
 import "./toast.css";
 
-export function Toast({
+function Toast({
   id,
   title,
   message,

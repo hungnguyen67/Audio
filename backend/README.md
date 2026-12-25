@@ -64,7 +64,7 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `AUDIO_ROOT` | detected from the executable location |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
 
-On startup it creates `playback_settings` / `chapter_progress` / `story_progress` if missing, adds
+On startup it creates `playback_settings` / `chapter_progress` if missing, adds
 the newer `audio_chunks` columns, resets interrupted `generating` rows, then starts the background
 auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
 
@@ -72,10 +72,10 @@ auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotati
 
 `GET/POST /api/stories`, `PUT/DELETE /api/stories/{id}`,
 `GET/POST /api/stories/{id}/audio-download`, `GET /api/audio/{id}` (Range + `?download=1`),
-`GET /api/audio-chunks/{id}`, `POST /api/chapters`, `POST /api/chapters/bulk`,
+`POST /api/chapters`, `POST /api/chapters/bulk`,
 `GET/PUT/DELETE /api/chapters/{id}`, `POST /api/chapters/{id}/audio-jobs`,
 `GET /api/audio-jobs/{id}`, `GET/PUT /api/playback-state/{id}`,
-`GET/PUT /api/story-progress/{id}`, `POST /api/import-chapter`, `POST /api/import-epub`,
+`POST /api/import-chapter`, `POST /api/import-epub`,
 `GET /api/runtime-info`, `GET /favicon.ico` and
 `GET /.well-known/appspecific/com.chrome.devtools.json` (both 204), plus the SPA fallback that
 serves `frontend/dist/index.html`.

@@ -192,10 +192,19 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
     }
     filter.push_str(&format!("concat=n={}:v=0:a=1[out]", inputs.len()));
 
+    // The graph grows by ~320 characters per piece, and a dialogue-heavy chunk
+    // reaches ~80 pieces: inline it overflows the 32767-character Windows command
+    // line (os error 206) and the chapter fails. `-/option` makes FFmpeg read the
+    // value from a file, which keeps the command line small at any piece count.
+    let script = directory.path().join("graph.txt");
+    tokio::fs::write(&script, filter.as_bytes())
+        .await
+        .map_err(|error| format!("Could not write the Google TTS filter graph: {error}"))?;
+
     let output = directory.path().join("joined.mp3");
     args.extend([
-        "-filter_complex".into(),
-        filter,
+        "-/filter_complex".into(),
+        script.to_string_lossy().into_owned(),
         "-map".into(),
         "[out]".into(),
         "-c:a".into(),

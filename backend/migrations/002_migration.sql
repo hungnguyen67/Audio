@@ -37,19 +37,9 @@ CREATE TABLE IF NOT EXISTS playback_settings (
 
 CREATE TABLE IF NOT EXISTS chapter_progress (
 	chapter_id CHAR(32) NOT NULL PRIMARY KEY,
-	chunk_index INT NOT NULL DEFAULT 0,
 	position_seconds DECIMAL(10,3) NOT NULL DEFAULT 0,
 	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	CONSTRAINT fk_chapter_progress_chapter FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS story_progress (
-	story_id CHAR(32) NOT NULL PRIMARY KEY,
-	chapter_id CHAR(32) NOT NULL,
-	chapter_number INT NOT NULL,
-	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-	CONSTRAINT fk_story_progress_story FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE,
-	CONSTRAINT fk_story_progress_chapter FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE
 );
 
 INSERT IGNORE INTO playback_settings (id) VALUES (1);
@@ -66,10 +56,4 @@ CREATE TABLE IF NOT EXISTS audio_chunks (
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	CONSTRAINT fk_audio_chunks_cache FOREIGN KEY (chapter_audio_id) REFERENCES chapter_audios(id) ON DELETE CASCADE,
 	UNIQUE KEY unique_audio_chunk (chapter_audio_id, chunk_index)
-);
-
-CREATE TABLE IF NOT EXISTS tts_blocklist (
-	word VARCHAR(255) NOT NULL PRIMARY KEY,
-	replacement TEXT NULL,
-	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -225,21 +225,18 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
     )> = sqlx::query_as(
         "SELECT s.id, s.title, s.description, CAST(s.created_at AS DATETIME) AS story_created, \
          c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
-         (SELECT ready_audio.id FROM chapter_audios ready_ca \
-          JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
-          WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
-          AND ready_ca.content_hash = SHA2(c.content, 256) \
-          ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id, \
-         CAST((SELECT ready_ca.duration_seconds FROM chapter_audios ready_ca \
-          WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
-          AND ready_ca.content_hash = SHA2(c.content, 256) \
-          ORDER BY ready_ca.updated_at DESC LIMIT 1) AS DOUBLE) AS duration_seconds, \
+         ready.audio_id, CAST(ready.duration_seconds AS DOUBLE) AS duration_seconds, \
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
          cp.listened, \
          (SELECT state_ca.status FROM chapter_audios state_ca \
           WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = SHA2(c.content, 256) \
           ORDER BY state_ca.updated_at DESC LIMIT 1) AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
+         LEFT JOIN LATERAL (SELECT ready_audio.id AS audio_id, ready_ca.duration_seconds AS duration_seconds \
+          FROM chapter_audios ready_ca LEFT JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
+          WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
+          AND ready_ca.content_hash = SHA2(c.content, 256) \
+          ORDER BY ready_ca.updated_at DESC LIMIT 1) ready ON TRUE \
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
     )
@@ -361,26 +358,20 @@ async fn story_audio(state: Arc<AppState>, story_id: String, chapter_ids: Option
     let ffmpeg = state.ffmpeg()?;
     let directory = TempDir::new("audio-story-download-").map_err(|error| ApiError::internal(error.to_string()))?;
 
-    let sql = match &chapter_ids {
-        Some(ids) => format!(
-            "SELECT c.chapter_number, a.audio_data FROM stories s \
-             JOIN chapters c ON c.story_id = s.id \
-             JOIN chapter_audios ca ON ca.id = (SELECT ready_ca.id FROM chapter_audios ready_ca \
-               WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' AND ready_ca.audio_id IS NOT NULL \
-               AND ready_ca.content_hash = SHA2(c.content, 256) ORDER BY ready_ca.updated_at DESC LIMIT 1) \
-             JOIN audios a ON a.id = ca.audio_id \
-             WHERE s.id = ? AND c.id IN ({}) ORDER BY c.chapter_number",
-            vec!["?"; ids.len()].join(",")
-        ),
-        None => "SELECT c.chapter_number, a.audio_data FROM stories s \
-             JOIN chapters c ON c.story_id = s.id \
-             JOIN chapter_audios ca ON ca.id = (SELECT ready_ca.id FROM chapter_audios ready_ca \
-               WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' AND ready_ca.audio_id IS NOT NULL \
-               AND ready_ca.content_hash = SHA2(c.content, 256) ORDER BY ready_ca.updated_at DESC LIMIT 1) \
-             JOIN audios a ON a.id = ca.audio_id \
-             WHERE s.id = ? ORDER BY c.chapter_number"
-            .to_string(),
+    // One statement for both downloads: a whole story is the same query without the chapter filter.
+    let filter = match &chapter_ids {
+        Some(ids) => format!(" AND c.id IN ({})", vec!["?"; ids.len()].join(",")),
+        None => String::new(),
     };
+    let sql = format!(
+        "SELECT c.chapter_number, a.audio_data FROM stories s \
+         JOIN chapters c ON c.story_id = s.id \
+         JOIN chapter_audios ca ON ca.id = (SELECT ready_ca.id FROM chapter_audios ready_ca \
+           WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' AND ready_ca.audio_id IS NOT NULL \
+           AND ready_ca.content_hash = SHA2(c.content, 256) ORDER BY ready_ca.updated_at DESC LIMIT 1) \
+         JOIN audios a ON a.id = ca.audio_id \
+         WHERE s.id = ?{filter} ORDER BY c.chapter_number"
+    );
 
     let mut query = sqlx::query(&sql).bind(&story_id);
     if let Some(ids) = &chapter_ids {
@@ -663,24 +654,20 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     )
     .await?;
     // Reaching the end latches `listened`; it is never cleared, so replaying a finished chapter
-    // rewinds the position without taking the "Listened" mark away.
-    let duration: Option<f64> = sqlx::query_scalar(
-        "SELECT CAST(duration_seconds AS DOUBLE) FROM chapter_audios \
-         WHERE chapter_id = ? AND status = 'ready' AND duration_seconds IS NOT NULL \
-         ORDER BY updated_at DESC LIMIT 1",
-    )
-    .bind(&chapter_id)
-    .fetch_optional(&state.pool)
-    .await?;
-    let listened = duration.map(|total| total > 0.0 && position_seconds >= total * 0.98).unwrap_or(false);
+    // rewinds the position without taking the "Listened" mark away. The length is read by the same
+    // statement: autosave runs every few seconds, so it is worth one round trip instead of two.
     sqlx::query(
-        "INSERT INTO chapter_progress (chapter_id, position_seconds, listened) VALUES (?, ?, ?) \
+        "INSERT INTO chapter_progress (chapter_id, position_seconds, listened) \
+         VALUES (?, ?, COALESCE((SELECT ? >= ready_ca.duration_seconds * 0.98 FROM chapter_audios ready_ca \
+          WHERE ready_ca.chapter_id = ? AND ready_ca.status = 'ready' AND ready_ca.duration_seconds > 0 \
+          ORDER BY ready_ca.updated_at DESC LIMIT 1), FALSE)) \
          ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds), \
          listened = listened OR VALUES(listened)",
     )
     .bind(&chapter_id)
     .bind(position_seconds)
-    .bind(listened)
+    .bind(position_seconds)
+    .bind(&chapter_id)
     .execute(&state.pool)
     .await?;
     Ok(Json(json!({ "message": "Playback progress saved." })).into_response())
