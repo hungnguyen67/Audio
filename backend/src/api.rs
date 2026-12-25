@@ -678,16 +678,19 @@ async fn stream_audio(
 ) -> Result<Response, ApiError> {
     // The browser used to keep the first copy of a chapter for a year, so audio that was rendered by
     // an older build never reached the player again. Now the row's hash is the validator: the file is
-    // revalidated on every play and a stale copy can never outlive a regenerated one.
-    let row: Option<(Vec<u8>, Option<i64>, Option<String>, String)> = sqlx::query_as(
-        "SELECT a.audio_data, c.chapter_number, c.title, a.content_hash FROM audios a LEFT JOIN chapters c ON c.id = a.chapter_id WHERE a.id = ?",
+    // revalidated on every play and a stale copy can never outlive a regenerated one. The validator
+    // is read without the payload, so a revalidation no longer drags the whole chapter out of MySQL.
+    let row: Option<(i64, Option<i64>, Option<String>, String)> = sqlx::query_as(
+        "SELECT CAST(OCTET_LENGTH(a.audio_data) AS SIGNED), c.chapter_number, c.title, a.content_hash \
+         FROM audios a LEFT JOIN chapters c ON c.id = a.chapter_id WHERE a.id = ?",
     )
     .bind(&audio_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((audio, chapter_number, chapter_title, content_hash)) = row else {
+    let Some((total, chapter_number, chapter_title, content_hash)) = row else {
         return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
     };
+    let total = total.max(0) as usize;
     let etag = format!("\"{content_hash}\"");
     if headers.get(header::IF_NONE_MATCH).and_then(|value| value.to_str().ok()) == Some(etag.as_str()) {
         return Response::builder()
@@ -698,8 +701,6 @@ async fn stream_audio(
     }
     let download = uri.query().map(|query| query.split('&').any(|pair| pair == "download=1")).unwrap_or(false);
 
-    let total = audio.len();
-    let audio = Bytes::from(audio);
     let mut start = 0usize;
     let mut end = total.saturating_sub(1);
     let range_header = headers.get(header::RANGE).and_then(|value| value.to_str().ok()).map(|value| value.to_string());
@@ -725,9 +726,33 @@ async fn stream_audio(
         }
     }
 
-    // Slicing Bytes shares the buffer with the row we already read: seeking in the
-    // player no longer copies megabytes per request.
-    let body = if total == 0 { Bytes::new() } else { audio.slice(start..=end) };
+    // Seeking asks for a bounded window: only that window is pulled out of the row, instead of the
+    // megabytes around it.
+    let body = if total == 0 {
+        Bytes::new()
+    } else if start == 0 && end + 1 >= total {
+        let Some((audio,)) = sqlx::query_as::<_, (Vec<u8>,)>("SELECT audio_data FROM audios WHERE id = ?")
+            .bind(&audio_id)
+            .fetch_optional(&state.pool)
+            .await?
+        else {
+            return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
+        };
+        Bytes::from(audio)
+    } else {
+        let length = (end - start + 1) as u64;
+        let Some((slice,)) =
+            sqlx::query_as::<_, (Vec<u8>,)>("SELECT SUBSTRING(audio_data, ?, ?) FROM audios WHERE id = ?")
+                .bind(start as u64 + 1)
+                .bind(length)
+                .bind(&audio_id)
+                .fetch_optional(&state.pool)
+                .await?
+        else {
+            return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
+        };
+        Bytes::from(slice)
+    };
     let mut builder = Response::builder()
         .status(if range_header.is_some() { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK })
         .header(header::CONTENT_TYPE, "audio/mpeg")
