@@ -13,6 +13,8 @@ import "./story.css";
 const PAGE_SIZE = 6;
 /** A chapter counts as listened once this much of it is behind you. */
 const LISTENED_PERCENT = 98;
+/** The server generates the audio for a chapter on its own; the list follows it on this beat. */
+const AUDIO_POLL_MS = 8000;
 
 /**
  * How much of a chapter is behind you. `listened` is the server's latch: it stays true once the end
@@ -27,10 +29,14 @@ function progressOf(chapter, playedSeconds) {
 }
 
 function stateLabel(chapter, progress) {
-  if (!chapter.audioUrl) return "No audio yet";
-  if (progress >= LISTENED_PERCENT) return "Listened";
-  if (progress > 0) return `${progress}% listened`;
-  return "Audio ready";
+  if (chapter.audioUrl) {
+    if (progress >= LISTENED_PERCENT) return "Listened";
+    if (progress > 0) return `${progress}% listened`;
+    return "Audio ready";
+  }
+  if (chapter.audioState === "generating") return "Generating audio";
+  if (chapter.audioState === "error") return "Audio failed";
+  return "No audio yet";
 }
 
 export function StoryPage() {
@@ -65,6 +71,16 @@ export function StoryPage() {
   const chosen = ready.filter((chapter) => picked.includes(chapter.id));
   const target = chosen.length ? chosen : ready;
   const allPicked = ready.length > 0 && chosen.length === ready.length;
+
+  // The server generates the audio for missing chapters in the background, one at a time. While
+  // any chapter is still waiting for its audio, re-read the list on a slow beat so a finished
+  // chapter appears by itself; once every chapter has audio (or failed) the polling stops.
+  const waiting = chapters.some((chapter) => !chapter.audioUrl && chapter.audioState !== "error");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => dispatch(fetchStories()), AUDIO_POLL_MS);
+    return () => clearInterval(timer);
+  }, [dispatch, waiting]);
 
   // A chapter can vanish under the current page (delete, re-import), so clamp before slicing.
   const pageCount = Math.max(1, Math.ceil(chapters.length / PAGE_SIZE));
@@ -163,7 +179,8 @@ export function StoryPage() {
               {visible.map((chapter) => {
                 // "Live" means the <audio> really holds this chapter; a chapter the app only
                 // remembered from the last session still starts through play() so it can resume.
-                const isLive = loaded && current?.chapterId === chapter.id;
+                // A chapter without audio can never be the live one, whatever the player holds.
+                const isLive = loaded && !!chapter.audioUrl && current?.chapterId === chapter.id;
                 const isPicked = picked.includes(chapter.id);
                 // How much of the chapter is behind you: the row's own rule tinted from the left
                 // plus the number in the status cell, so a glance tells listened from unheard.

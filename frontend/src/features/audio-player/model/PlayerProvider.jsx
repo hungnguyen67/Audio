@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { audioApi, progressApi } from "../../../entities/playback";
-import { selectStoryById } from "../../../entities/story";
+import { fetchStories, selectStoryById } from "../../../entities/story";
 import { readLastPlayed, rememberLastPlayed } from "../../../shared/lib/storage";
 import { resolveAudioUrl, waitForAudioUrl } from "../lib/audioJob";
 import { IDLE_STATUS } from "../config";
@@ -65,6 +65,7 @@ export function PlayerProvider({ children }) {
 
   const story = useSelector(selectStoryById(current?.storyId));
   const chapter = story?.chapters.find((item) => item.id === current?.chapterId) ?? null;
+  const dispatch = useDispatch();
 
   const requestRef = useRef(null);
   const nextTimerRef = useRef(null);
@@ -116,7 +117,7 @@ export function PlayerProvider({ children }) {
           signal,
         });
         if (source.jobId) {
-          setStatus("Generating audio, playback starts as soon as it is ready...");
+          setStatus("Generating audio...");
           const url = await waitForAudioUrl(source.jobId, {
             signal,
             onProgress: (progress) => {
@@ -126,8 +127,12 @@ export function PlayerProvider({ children }) {
               audioApi.createJob(target.id, saved.voice, latest.current.settings.generateRate),
           });
           signal.throwIfAborted();
-          setStatus("Audio ready. Playing...");
-          return started(await loadAndPlay(audio, url, saved.positionSeconds, signal));
+          // Making the audio is not the same as asking to hear it: the chapter is armed and the
+          // user presses play when they want it.
+          rememberLastPlayed(storyId, target.id);
+          dispatch(fetchStories()); // the list still says "No audio yet" for this chapter
+          setStatus("Audio ready. Press play to start this chapter.");
+          return !!url;
         }
         setStatus("Loading the chapter...");
         return started(await loadAndPlay(audio, source.url, saved.positionSeconds, signal));
@@ -136,7 +141,7 @@ export function PlayerProvider({ children }) {
         return false;
       }
     },
-    [audio, cancelPending, persistence],
+    [audio, cancelPending, persistence, dispatch],
   );
 
   const stop = useCallback(() => {
@@ -166,6 +171,13 @@ export function PlayerProvider({ children }) {
     latest.current.settings.setVoice(value);
     if (latest.current.current) setStatus("Voice changed. Tap a chapter to listen again.");
   }, []);
+
+  // A chapter can lose its audio, or be deleted, while the player still holds it. Drop it rather
+  // than leave a row frozen on Pause with nothing behind the button.
+  useEffect(() => {
+    if (!current || !loaded) return;
+    if (!chapter?.audioUrl) stop();
+  }, [current, loaded, chapter, stop]);
 
   useEffect(() => {
     const onPlay = () => setIsPlaying(true);

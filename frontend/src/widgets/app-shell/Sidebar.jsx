@@ -24,8 +24,13 @@ export function Sidebar() {
       <div className="sb-brand">
         <img className="brand-mark" src="/logo.png" alt="" aria-hidden="true" />
         <span className="brand-text">
-          <b>Audio Story</b>
-          <span>Studio</span>
+          <span className="brand-word">
+            Audio <em>Story</em>
+            <span className="brand-dot" aria-hidden="true">
+              .
+            </span>
+          </span>
+          <span className="brand-sub">Listening studio</span>
         </span>
       </div>
 

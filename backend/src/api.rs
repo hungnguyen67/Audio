@@ -221,6 +221,7 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
         Option<f64>,
         Option<f64>,
         Option<bool>,
+        Option<String>,
     )> = sqlx::query_as(
         "SELECT s.id, s.title, s.description, CAST(s.created_at AS DATETIME) AS story_created, \
          c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
@@ -234,7 +235,10 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
           AND ready_ca.content_hash = SHA2(c.content, 256) \
           ORDER BY ready_ca.updated_at DESC LIMIT 1) AS DOUBLE) AS duration_seconds, \
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
-         cp.listened \
+         cp.listened, \
+         (SELECT state_ca.status FROM chapter_audios state_ca \
+          WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = SHA2(c.content, 256) \
+          ORDER BY state_ca.updated_at DESC LIMIT 1) AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
@@ -267,6 +271,7 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
                 "durationSeconds": row.9,
                 "positionSeconds": row.10,
                 "listened": row.11.unwrap_or(false),
+                "audioState": row.12,
                 "createdAt": row.7.map(iso),
             });
             if let Some(chapters) = stories.last_mut().and_then(|story| story["chapters"].as_array_mut()) {
