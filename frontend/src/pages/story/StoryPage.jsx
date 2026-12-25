@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { Download, Plus } from "lucide-react";
-import { selectStories, selectStoryById } from "../../entities/story";
+import { fetchStories, selectStories, selectStoryById } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { useChapterDownload } from "../../features/story-download";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
@@ -18,10 +18,10 @@ const LISTENED_PERCENT = 98;
  * How much of a chapter is behind you. `listened` is the server's latch: it stays true once the end
  * was reached, even if replaying the chapter rewound the position afterwards.
  */
-function progressOf(chapter) {
+function progressOf(chapter, playedSeconds) {
   if (chapter.listened) return 100;
   const total = chapter.durationSeconds || 0;
-  const played = chapter.positionSeconds || 0;
+  const played = playedSeconds ?? chapter.positionSeconds ?? 0;
   if (total <= 0 || played <= 0) return 0;
   return Math.min(100, Math.round((played / total) * 100));
 }
@@ -40,9 +40,25 @@ export function StoryPage() {
   const editor = useChapterEditor();
   const { current, loaded, play, audio, isPlaying } = usePlayer();
   const { busy, download } = useChapterDownload(storyId);
+  const dispatch = useDispatch();
 
   const [picked, setPicked] = useState([]);
   const [page, setPage] = useState(1);
+  const [liveSeconds, setLiveSeconds] = useState(0);
+
+  // The list is a snapshot of what the server last saved, so the chapter on the <audio> has to
+  // follow the clock or its row freezes at the position it had when the page opened.
+  useEffect(() => {
+    const onTime = () => setLiveSeconds(Math.floor(audio.currentTime));
+    audio.addEventListener("timeupdate", onTime);
+    return () => audio.removeEventListener("timeupdate", onTime);
+  }, [audio]);
+
+  // Pull the saved truth back in whenever the page opens or the playing chapter changes (auto
+  // advance included), so a finished chapter flips to "Listened" instead of keeping an old number.
+  useEffect(() => {
+    dispatch(fetchStories());
+  }, [dispatch, storyId, current?.chapterId]);
 
   const chapters = story?.chapters ?? [];
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioUrl), [chapters]);
@@ -149,9 +165,9 @@ export function StoryPage() {
                 // remembered from the last session still starts through play() so it can resume.
                 const isLive = loaded && current?.chapterId === chapter.id;
                 const isPicked = picked.includes(chapter.id);
-                // How much of the chapter is behind you: a hairline on the row's bottom edge plus
-                // the number in the status cell, so a glance tells listened from unheard.
-                const progress = progressOf(chapter);
+                // How much of the chapter is behind you: the row's own rule tinted from the left
+                // plus the number in the status cell, so a glance tells listened from unheard.
+                const progress = progressOf(chapter, isLive ? liveSeconds : undefined);
                 return (
                   <div
                     key={chapter.id}
@@ -195,9 +211,7 @@ export function StoryPage() {
                       </button>
                     </span>
 
-                    {/* A finished chapter needs no rule of its own: the status column already says
-                        "Listened", so only part-heard chapters tint their row rule. */}
-                    {progress > 0 && progress < LISTENED_PERCENT && (
+                    {progress > 0 && (
                       <span
                         className="row-progress"
                         style={{ width: `${progress}%` }}
