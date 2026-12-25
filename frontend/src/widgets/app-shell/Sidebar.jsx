@@ -22,9 +22,7 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sb-brand">
-        <span className="brand-mark" aria-hidden="true">
-          AS
-        </span>
+        <img className="brand-mark" src="/logo.png" alt="" aria-hidden="true" />
         <span className="brand-text">
           <b>Audio Story</b>
           <span>Studio</span>
