@@ -81,7 +81,7 @@
     background:
       radial-gradient(110% 80% at 22% 14%, hsl(var(--art-a, 172) 46% 23%), transparent 64%),
       linear-gradient(165deg, hsl(var(--art-a, 172) 42% 15%), hsl(var(--art-a, 172) 48% 8%));
-    border-radius: var(--r-md);
+    border-radius: var(--r-lg);
     /* No halo: the cover is cut into the panel, its edge a hairline instead of a glow */
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
   }

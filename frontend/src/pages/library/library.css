@@ -164,7 +164,7 @@
     background:
       radial-gradient(120% 90% at 18% 12%, hsl(var(--art-a, 172) 46% 24%), transparent 62%),
       linear-gradient(160deg, hsl(var(--art-a, 172) 42% 16%), hsl(var(--art-a, 172) 48% 8%));
-    border-radius: var(--r-md);
+    border-radius: var(--r-lg);
   }
 
   /* A real photo sits on the tinted art, dimmed so it belongs to the dark room */
