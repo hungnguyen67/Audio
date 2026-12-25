@@ -30,8 +30,17 @@ const CHUNK_COLUMNS: &[(&str, &str)] = &[
     ("error_message", "VARCHAR(500) NULL"),
 ];
 
+/// Reaching the end of a chapter latches this: playing it again from the top rewinds the position,
+/// but the chapter stays "listened" in the list.
+const PROGRESS_COLUMNS: &[(&str, &str)] = &[("listened", "BOOLEAN NOT NULL DEFAULT FALSE")];
+
 /// The reading speed the audio was rendered at; 1.00 is what every older row is.
-const CHAPTER_AUDIO_COLUMNS: &[(&str, &str)] = &[("rate", "DECIMAL(3,2) NOT NULL DEFAULT 1.00")];
+/// `duration_seconds` is measured once the file is assembled, so lists can show progress bars
+/// without every client downloading a chapter header to find its length.
+const CHAPTER_AUDIO_COLUMNS: &[(&str, &str)] = &[
+    ("rate", "DECIMAL(3,2) NOT NULL DEFAULT 1.00"),
+    ("duration_seconds", "DECIMAL(10,3) NULL"),
+];
 
 pub async fn connect(cfg: &Config) -> Result<MySqlPool, sqlx::Error> {
     let options = MySqlConnectOptions::new()
@@ -53,6 +62,7 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     }
     ensure_columns(pool, "audio_chunks", CHUNK_COLUMNS).await?;
     ensure_columns(pool, "chapter_audios", CHAPTER_AUDIO_COLUMNS).await?;
+    ensure_columns(pool, "chapter_progress", PROGRESS_COLUMNS).await?;
     ensure_rate_in_cache_key(pool).await?;
     ensure_audio_owned_by_chapter(pool).await
 }

@@ -159,16 +159,16 @@
     background: var(--surface-c);
   }
 
-  /* The live chapter carries a coral spine on its leading edge */
-  .chapters-row.is-live::before {
+  /* How far into this chapter the listener got: the row's own rule tinted from the left, one pixel
+     tall, so the table reads at a glance without a second line or a taller row. */
+  .row-progress {
     position: absolute;
-    top: 7px;
-    bottom: 7px;
+    bottom: -1px;
     left: 0;
-    width: 2px;
-    border-radius: 2px;
+    height: 1px;
     background: var(--primary);
-    content: "";
+    opacity: 0.55;
+    pointer-events: none;
   }
 
   .cell-no {

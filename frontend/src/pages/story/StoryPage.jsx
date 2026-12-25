@@ -11,6 +11,27 @@ import { Pagination, toast } from "../../shared/ui";
 import "./story.css";
 
 const PAGE_SIZE = 6;
+/** A chapter counts as listened once this much of it is behind you. */
+const LISTENED_PERCENT = 98;
+
+/**
+ * How much of a chapter is behind you. `listened` is the server's latch: it stays true once the end
+ * was reached, even if replaying the chapter rewound the position afterwards.
+ */
+function progressOf(chapter) {
+  if (chapter.listened) return 100;
+  const total = chapter.durationSeconds || 0;
+  const played = chapter.positionSeconds || 0;
+  if (total <= 0 || played <= 0) return 0;
+  return Math.min(100, Math.round((played / total) * 100));
+}
+
+function stateLabel(chapter, progress) {
+  if (!chapter.audioUrl) return "No audio yet";
+  if (progress >= LISTENED_PERCENT) return "Listened";
+  if (progress > 0) return `${progress}% listened`;
+  return "Audio ready";
+}
 
 export function StoryPage() {
   const { storyId } = useParams();
@@ -128,6 +149,9 @@ export function StoryPage() {
                 // remembered from the last session still starts through play() so it can resume.
                 const isLive = loaded && current?.chapterId === chapter.id;
                 const isPicked = picked.includes(chapter.id);
+                // How much of the chapter is behind you: a hairline on the row's bottom edge plus
+                // the number in the status cell, so a glance tells listened from unheard.
+                const progress = progressOf(chapter);
                 return (
                   <div
                     key={chapter.id}
@@ -148,7 +172,7 @@ export function StoryPage() {
 
                     <span className={`cell-state${chapter.audioUrl ? " is-ready" : ""}`}>
                       <i aria-hidden="true" />
-                      {chapter.audioUrl ? "Audio ready" : "No audio yet"}
+                      {stateLabel(chapter, progress)}
                     </span>
 
                     <span className="cell-actions">
@@ -170,6 +194,16 @@ export function StoryPage() {
                         {isLive && isPlaying ? "Pause" : "Play"}
                       </button>
                     </span>
+
+                    {/* A finished chapter needs no rule of its own: the status column already says
+                        "Listened", so only part-heard chapters tint their row rule. */}
+                    {progress > 0 && progress < LISTENED_PERCENT && (
+                      <span
+                        className="row-progress"
+                        style={{ width: `${progress}%` }}
+                        aria-hidden="true"
+                      />
+                    )}
                   </div>
                 );
               })}

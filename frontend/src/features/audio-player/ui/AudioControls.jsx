@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "../model/usePlayer";
-import { useAudioDuration } from "../model/useAudioDuration";
 import "./audio-player.css";
 
 const BARS = 56;
@@ -64,15 +63,14 @@ function barHeights(seed) {
   });
 }
 
-export function AudioControls({ seed, durationUrl, onStart }) {
+export function AudioControls({ seed, durationSeconds, onStart }) {
   const { audio, seekBy } = usePlayer();
   const [clock] = useAudioClock(audio);
   const bars = useMemo(() => barHeights(seed), [seed]);
   const trackRef = useRef(null);
   const dragging = useRef(false);
-  // Before the first press the file itself supplies the length shown on the right
-  const probed = useAudioDuration(durationUrl);
-  const span = Math.max(0, clock.end - clock.start) || probed;
+  // Before the first press the chapter's own length comes from the story list
+  const span = Math.max(0, clock.end - clock.start) || durationSeconds || 0;
   const position = Math.min(Math.max(clock.time, clock.start), clock.start + span);
   const ratio = span ? (position - clock.start) / span : 0;
   const playedBars = Math.round(ratio * BARS);

@@ -186,7 +186,8 @@ pub async fn write_chunk(directory: &Path, index: usize, audio: &[u8]) -> Result
 }
 
 /// Trims the silence around every chunk, then joins the results without re-encoding.
-pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>) -> Result<Vec<u8>, AudioError> {
+/// Returns the joined file together with its measured playing time.
+pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>) -> Result<(Vec<u8>, Option<f64>), AudioError> {
     if sources.is_empty() {
         return Err(AudioError("There are no audio chunks to join.".into()));
     }
@@ -228,13 +229,15 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
     if audio.is_empty() {
         return Err(AudioError("FFmpeg did not produce the joined audio.".into()));
     }
+    let duration = probe_duration(ffmpeg, &output).await;
     log_line!(
-        "[audio] Processed {} chunks: silence trim {:.2}s, join (stream copy) {:.2}s.",
+        "[audio] Processed {} chunks: silence trim {:.2}s, join (stream copy) {:.2}s, length {}.",
         trimmed.len(),
         trim_seconds,
-        join_started.elapsed().as_secs_f64()
+        join_started.elapsed().as_secs_f64(),
+        duration.map(|seconds| format!("{seconds:.3}s")).unwrap_or_else(|| "unmeasured".into())
     );
-    Ok(audio)
+    Ok((audio, duration))
 }
 
 /// Concatenates whole chapter files into one download without re-encoding, so the
@@ -288,4 +291,28 @@ static FFMPEG: OnceLock<String> = OnceLock::new();
 /// FFmpeg resolved at startup, for callers outside the assembly pipeline.
 pub fn ffmpeg_path() -> Option<&'static str> {
     FFMPEG.get().map(String::as_str)
+}
+
+/// Playing time of a finished chapter, read from the joined file by the ffprobe that ships next to
+/// ffmpeg. A missing ffprobe is not an error: the row simply keeps no length and the client falls
+/// back to asking the audio element.
+pub async fn probe_duration(ffmpeg: &str, path: &Path) -> Option<f64> {
+    let sibling = Path::new(ffmpeg).with_file_name(if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" });
+    let probe = if sibling.is_file() {
+        sibling.to_string_lossy().into_owned()
+    } else {
+        if cfg!(windows) { "ffprobe.exe".to_string() } else { "ffprobe".to_string() }
+    };
+    let output = Command::new(probe)
+        .args(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+        .await
+        .ok()?;
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
 }

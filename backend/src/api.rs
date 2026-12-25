@@ -206,20 +206,41 @@ async fn ensure_row(pool: &MySqlPool, statement: &'static str, id: &str, message
 // ---------------------------------------------------------------- stories ---
 
 async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
-    let rows: Vec<(String, String, String, NaiveDateTime, Option<String>, Option<i64>, Option<String>, Option<NaiveDateTime>, Option<String>)> =
-        sqlx::query_as(
-            "SELECT s.id, s.title, s.description, CAST(s.created_at AS DATETIME) AS story_created, \
-             c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
-             (SELECT ready_audio.id FROM chapter_audios ready_ca \
-              JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
-              WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
-              AND ready_ca.content_hash = SHA2(c.content, 256) \
-              ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id \
-             FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
-             ORDER BY s.created_at DESC, s.id, c.chapter_number",
-        )
-        .fetch_all(&state.pool)
-        .await?;
+    // Every chapter carries its length and how far it was listened to, so the list can show progress
+    // without asking each client to download the audio headers first.
+    let rows: Vec<(
+        String,
+        String,
+        String,
+        NaiveDateTime,
+        Option<String>,
+        Option<i64>,
+        Option<String>,
+        Option<NaiveDateTime>,
+        Option<String>,
+        Option<f64>,
+        Option<f64>,
+        Option<bool>,
+    )> = sqlx::query_as(
+        "SELECT s.id, s.title, s.description, CAST(s.created_at AS DATETIME) AS story_created, \
+         c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
+         (SELECT ready_audio.id FROM chapter_audios ready_ca \
+          JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
+          WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
+          AND ready_ca.content_hash = SHA2(c.content, 256) \
+          ORDER BY ready_ca.updated_at DESC LIMIT 1) AS audio_id, \
+         CAST((SELECT ready_ca.duration_seconds FROM chapter_audios ready_ca \
+          WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
+          AND ready_ca.content_hash = SHA2(c.content, 256) \
+          ORDER BY ready_ca.updated_at DESC LIMIT 1) AS DOUBLE) AS duration_seconds, \
+         CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
+         cp.listened \
+         FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
+         LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
+         ORDER BY s.created_at DESC, s.id, c.chapter_number",
+    )
+    .fetch_all(&state.pool)
+    .await?;
 
     let mut stories: Vec<Value> = Vec::new();
     for row in rows {
@@ -243,6 +264,9 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
                 "number": row.5,
                 "title": row.6,
                 "audioUrl": row.8.map(|audio_id| format!("/api/audio/{audio_id}?download=1")),
+                "durationSeconds": row.9,
+                "positionSeconds": row.10,
+                "listened": row.11.unwrap_or(false),
                 "createdAt": row.7.map(iso),
             });
             if let Some(chapters) = stories.last_mut().and_then(|story| story["chapters"].as_array_mut()) {
@@ -633,12 +657,25 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
         "Chapter not found, the progress was not saved.",
     )
     .await?;
+    // Reaching the end latches `listened`; it is never cleared, so replaying a finished chapter
+    // rewinds the position without taking the "Listened" mark away.
+    let duration: Option<f64> = sqlx::query_scalar(
+        "SELECT CAST(duration_seconds AS DOUBLE) FROM chapter_audios \
+         WHERE chapter_id = ? AND status = 'ready' AND duration_seconds IS NOT NULL \
+         ORDER BY updated_at DESC LIMIT 1",
+    )
+    .bind(&chapter_id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let listened = duration.map(|total| total > 0.0 && position_seconds >= total * 0.98).unwrap_or(false);
     sqlx::query(
-        "INSERT INTO chapter_progress (chapter_id, position_seconds) VALUES (?, ?) \
-         ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds)",
+        "INSERT INTO chapter_progress (chapter_id, position_seconds, listened) VALUES (?, ?, ?) \
+         ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds), \
+         listened = listened OR VALUES(listened)",
     )
     .bind(&chapter_id)
     .bind(position_seconds)
+    .bind(listened)
     .execute(&state.pool)
     .await?;
     Ok(Json(json!({ "message": "Playback progress saved." })).into_response())

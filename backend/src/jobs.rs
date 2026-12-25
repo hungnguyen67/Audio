@@ -638,6 +638,7 @@ async fn assemble(
     let merged = audio::concat_files(&ffmpeg, directory.path(), sources)
         .await
         .map_err(|error| error.0)?;
+    let (merged, duration) = merged;
 
     let audio_hash = text::content_hash(voice, content, rate);
     let preview: String = content.chars().take(180).collect();
@@ -682,8 +683,9 @@ async fn assemble(
             audio_id
         }
     };
-    sqlx::query("UPDATE chapter_audios SET status = 'ready', audio_id = ? WHERE id = ?")
+    sqlx::query("UPDATE chapter_audios SET status = 'ready', audio_id = ?, duration_seconds = ? WHERE id = ?")
         .bind(&audio_id)
+        .bind(duration)
         .bind(cache_id)
         .execute(&mut *transaction)
         .await
