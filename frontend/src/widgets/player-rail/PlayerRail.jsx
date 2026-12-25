@@ -1,4 +1,5 @@
 import { useSelector } from "react-redux";
+import { Volume1, Volume2, VolumeX } from "lucide-react";
 import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
@@ -18,6 +19,10 @@ export function PlayerRail() {
   const stories = useSelector(selectStories);
   const playing = useSelector(selectStoryById(current?.storyId));
   const photos = useStoryPhotos();
+  // Silence reads as silence: the slider drops to zero and its fill empties with it.
+  const silent = settings.muted || settings.volume === 0;
+  const level = settings.muted ? 0 : Math.round(settings.volume * 100);
+  const SpeakerGlyph = silent ? VolumeX : level < 50 ? Volume1 : Volume2;
 
   if (!story) {
     return (
@@ -104,6 +109,35 @@ export function PlayerRail() {
             ariaLabel="Speed"
           />
         </label>
+      </div>
+
+      <div className="field field-volume">
+        <span>Volume</span>
+        <div className="volume">
+          <button
+            type="button"
+            className={`vol-mute${silent ? " is-muted" : ""}`}
+            onClick={settings.toggleMute}
+            aria-label={silent ? "Unmute" : "Mute"}
+            aria-pressed={silent}
+            title={silent ? "Unmute" : "Mute"}
+          >
+            <SpeakerGlyph size={17} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+
+          <input
+            type="range"
+            className="vol-range"
+            min="0"
+            max="100"
+            step="1"
+            value={level}
+            style={{ "--vol": `${level}%` }}
+            onChange={(event) => settings.setVolume(Number(event.target.value) / 100)}
+            aria-label="Volume"
+            aria-valuetext={silent ? "Muted" : `${level}%`}
+          />
+        </div>
       </div>
     </aside>
   );

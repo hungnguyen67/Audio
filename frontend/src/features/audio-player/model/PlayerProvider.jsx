@@ -103,7 +103,7 @@ export function PlayerProvider({ children }) {
         if (ok) {
           loadedChapterIdRef.current = target.id;
           setLoaded(true);
-          rememberLastPlayed(storyId, target.id);
+          rememberLastPlayed(storyId, target.id, target.number);
           setStatus("");
         }
         return ok;
@@ -129,7 +129,7 @@ export function PlayerProvider({ children }) {
           signal.throwIfAborted();
           // Making the audio is not the same as asking to hear it: the chapter is armed and the
           // user presses play when they want it.
-          rememberLastPlayed(storyId, target.id);
+          rememberLastPlayed(storyId, target.id, target.number);
           dispatch(fetchStories()); // the list still says "No audio yet" for this chapter
           setStatus("Audio ready. Press play to start this chapter.");
           return !!url;

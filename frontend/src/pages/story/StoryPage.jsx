@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Download, Plus } from "lucide-react";
@@ -39,6 +39,23 @@ function stateLabel(chapter, progress) {
   return "No audio yet";
 }
 
+/**
+ * The chapter the listener left off on, when it still exists. A deleted chapter hands the mark to
+ * its successor (the episode that slid up into its place), and failing that to its predecessor —
+ * so the bookmark always lands on a real row instead of on a hole in the list.
+ */
+function resumeChapter(chapters, storyId, last) {
+  if (!chapters.length || last?.storyId !== storyId) return null;
+  const exact = chapters.find((chapter) => chapter.id === last.chapterId);
+  if (exact) return exact;
+  if (!Number.isInteger(last.number)) return null;
+  const after = chapters.find((chapter) => chapter.number > last.number);
+  if (after) return after;
+  return chapters.findLast((chapter) => chapter.number < last.number) ?? null;
+}
+
+const pageOfIndex = (index) => (index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1);
+
 export function StoryPage() {
   const { storyId } = useParams();
   const story = useSelector(selectStoryById(storyId));
@@ -49,8 +66,16 @@ export function StoryPage() {
   const dispatch = useDispatch();
 
   const [picked, setPicked] = useState([]);
-  const [page, setPage] = useState(1);
   const [liveSeconds, setLiveSeconds] = useState(0);
+
+  const chapters = story?.chapters ?? [];
+  // The chapter the bookmark points at, plus the slot it sits in: the list opens on that page
+  // rather than on page 1, so a story picked up at episode 7 does not start by hiding it.
+  const resume = resumeChapter(chapters, storyId, current);
+  const resumeIndex = resume ? chapters.findIndex((chapter) => chapter.id === resume.id) : -1;
+  const [page, setPage] = useState(() => pageOfIndex(resumeIndex));
+  // One jump per story: browsing to another page afterwards must not be undone by a refresh.
+  const jumped = useRef(resumeIndex >= 0 ? storyId : null);
 
   // The list is a snapshot of what the server last saved, so the chapter on the <audio> has to
   // follow the clock or its row freezes at the position it had when the page opened.
@@ -60,13 +85,20 @@ export function StoryPage() {
     return () => audio.removeEventListener("timeupdate", onTime);
   }, [audio]);
 
+  // A story opened by link or reload may still be fetching its chapters: the jump waits for them,
+  // and switching to another story gets its own jump (a story with no bookmark starts on page 1).
+  useEffect(() => {
+    if (jumped.current === storyId || !chapters.length) return;
+    jumped.current = storyId;
+    setPage(pageOfIndex(resumeIndex));
+  }, [chapters.length, resumeIndex, storyId]);
+
   // Pull the saved truth back in whenever the page opens or the playing chapter changes (auto
   // advance included), so a finished chapter flips to "Listened" instead of keeping an old number.
   useEffect(() => {
     dispatch(fetchStories());
   }, [dispatch, storyId, current?.chapterId]);
 
-  const chapters = story?.chapters ?? [];
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioUrl), [chapters]);
   const chosen = ready.filter((chapter) => picked.includes(chapter.id));
   const target = chosen.length ? chosen : ready;
@@ -182,13 +214,15 @@ export function StoryPage() {
                 // A chapter without audio can never be the live one, whatever the player holds.
                 const isLive = loaded && !!chapter.audioUrl && current?.chapterId === chapter.id;
                 const isPicked = picked.includes(chapter.id);
+                // The bookmark row: where this story was left off, marked even when nothing plays.
+                const isResume = resume?.id === chapter.id;
                 // How much of the chapter is behind you: the row's own rule tinted from the left
                 // plus the number in the status cell, so a glance tells listened from unheard.
                 const progress = progressOf(chapter, isLive ? liveSeconds : undefined);
                 return (
                   <div
                     key={chapter.id}
-                    className={`chapters-row${isLive ? " is-live" : ""}${isPicked ? " is-picked" : ""}`}
+                    className={`chapters-row${isLive ? " is-live" : ""}${isPicked ? " is-picked" : ""}${isResume ? " is-resume" : ""}`}
                   >
                     <input
                       type="checkbox"

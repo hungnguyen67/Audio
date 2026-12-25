@@ -183,6 +183,13 @@
     color: var(--primary);
   }
 
+  /* The bookmark row: where the story was left off. The number and the title carry the accent and
+     nothing else is added, so it reads at a glance without a second mark or a wash. */
+  .chapters-row.is-resume .cell-no,
+  .chapters-row.is-resume .cell-title {
+    color: var(--primary);
+  }
+
   .cell-title {
     overflow: hidden;
     color: var(--on-surface);

@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
 import { DEFAULT_VOICE } from "../config";
 
-/** Voice, speeds and volume are persisted and synchronized with the shared audio element. */
+/** Voice, speeds, volume and mute are synchronized with the shared audio element. */
 export function usePlaybackSettings(audio) {
   const [voice, setVoice] = usePersistentState(STORAGE_KEYS.voice, DEFAULT_VOICE);
   const [speed, setSpeed] = usePersistentState(STORAGE_KEYS.playbackRate, 1);
   const [generateRate, setGenerateRate] = usePersistentState(STORAGE_KEYS.generateRate, 1);
-  const [volume, setVolume] = usePersistentState(STORAGE_KEYS.volume, 1);
+  const [volume, setLevel] = usePersistentState(STORAGE_KEYS.volume, 1);
+  // Mute is a session gesture, not a preference: it must never come back on with the app, or the
+  // first press of play would be silent for no visible reason.
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     if (voice !== DEFAULT_VOICE) setVoice(DEFAULT_VOICE);
@@ -22,6 +25,29 @@ export function usePlaybackSettings(audio) {
   useEffect(() => {
     audio.volume = volume;
   }, [audio, volume]);
+
+  useEffect(() => {
+    audio.muted = muted;
+  }, [audio, muted]);
+
+  /** Raising the slider is an audible request, so it also lifts a mute. */
+  const setVolume = useCallback(
+    (next) => {
+      setLevel(next);
+      if (next > 0) setMuted(false);
+    },
+    [setLevel],
+  );
+
+  /** The speaker button: silence, or restore the level the slider already holds. */
+  const toggleMute = useCallback(() => {
+    if (muted || volume === 0) {
+      if (volume === 0) setLevel(0.6);
+      setMuted(false);
+      return;
+    }
+    setMuted(true);
+  }, [muted, volume, setLevel]);
 
   /**
    * Applies the server-side saved state of one chapter. Speed and volume live in localStorage and
@@ -47,12 +73,26 @@ export function usePlaybackSettings(audio) {
       speed,
       generateRate,
       volume,
+      muted,
       setVoice,
       setSpeed,
       setGenerateRate,
       setVolume,
+      toggleMute,
       apply,
     }),
-    [voice, speed, generateRate, volume, setVoice, setSpeed, setGenerateRate, setVolume, apply],
+    [
+      voice,
+      speed,
+      generateRate,
+      volume,
+      muted,
+      setVoice,
+      setSpeed,
+      setGenerateRate,
+      setVolume,
+      toggleMute,
+      apply,
+    ],
   );
 }

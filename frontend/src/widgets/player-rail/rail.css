@@ -167,6 +167,111 @@
     display: flex;
   }
 
+  /* Volume: a bordered speaker button and one hairline track, the same 34px tall as the selects
+     above so the three controls read as one column */
+  .field-volume {
+    margin-top: var(--g-sm);
+  }
+
+  .volume {
+    display: flex;
+    align-items: center;
+    gap: var(--g-md);
+  }
+
+  .vol-mute {
+    display: grid;
+    width: var(--control-h);
+    height: var(--control-h);
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    color: var(--on-variant);
+    background: none;
+    border: 1px solid var(--outline-v);
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition:
+      color var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state);
+  }
+
+  .vol-mute:hover {
+    color: var(--on-surface);
+    border-color: var(--line-strong);
+  }
+
+  /* Press flashes, nothing stays lit behind it */
+  .vol-mute:active {
+    background: var(--surface-high);
+  }
+
+  .vol-mute:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Muted keeps the pale accent on the glyph only: no filled block */
+  .vol-mute.is-muted {
+    color: var(--primary);
+    border-color: rgb(255 180 171 / 0.4);
+  }
+
+  /* The track is painted by the runnable track, so the 34px box still meets the button's height */
+  .vol-range {
+    flex: 1 1 auto;
+    height: 16px;
+    min-width: 0;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: none;
+    cursor: pointer;
+  }
+
+  .vol-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: linear-gradient(90deg, rgb(255 180 171 / 0.75) var(--vol), #262a33 var(--vol));
+    border-radius: var(--r-full);
+  }
+
+  .vol-range::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--on-surface);
+    border: 0;
+    border-radius: var(--r-full);
+  }
+
+  .vol-range::-moz-range-track {
+    height: 4px;
+    background: #262a33;
+    border-radius: var(--r-full);
+  }
+
+  .vol-range::-moz-range-progress {
+    height: 4px;
+    background: rgb(255 180 171 / 0.75);
+    border-radius: var(--r-full);
+  }
+
+  .vol-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--on-surface);
+    border: 0;
+    border-radius: var(--r-full);
+  }
+
+  .vol-range:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+    border-radius: var(--r-full);
+  }
+
   /* Nothing playing and nothing routed: the rail states that instead of guessing */
   .rail-empty {
     display: flex;
@@ -309,6 +414,20 @@
 
     .fields .field > span {
       display: none;
+    }
+
+    /* Docked, the volume keeps only the button and a short track */
+    .field-volume {
+      flex: 0 1 150px;
+      margin: 0;
+    }
+
+    .field-volume > span {
+      display: none;
+    }
+
+    .volume {
+      gap: var(--g-sm);
     }
 
     .rail-status {

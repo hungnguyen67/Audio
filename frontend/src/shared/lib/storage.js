@@ -20,9 +20,10 @@ export function readLastPlayed() {
   }
 }
 
-export function rememberLastPlayed(storyId, chapterId) {
+/** The episode number rides along: if that chapter is later deleted, the mark moves to its successor. */
+export function rememberLastPlayed(storyId, chapterId, number) {
   try {
-    localStorage.setItem(STORAGE_KEYS.lastPlayed, JSON.stringify({ storyId, chapterId }));
+    localStorage.setItem(STORAGE_KEYS.lastPlayed, JSON.stringify({ storyId, chapterId, number }));
   } catch {
     /* ignore: private mode / quota exceeded */
   }
