@@ -9,7 +9,7 @@ import { TopNavigation } from "./TopNavigation";
 import "./app-shell.css";
 
 export function AppShell() {
-  const { audio } = usePlayer();
+  const { audio, railOpen, openRail } = usePlayer();
   const { pathname } = useLocation();
 
   // One fetch for every route: the sidebar count, the rail and the pages share it
@@ -23,19 +23,21 @@ export function AppShell() {
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "A") return;
       if (event.target?.isContentEditable) return;
       event.preventDefault();
-      if (audio.paused) audio.play().catch(() => {});
-      else audio.pause();
+      if (audio.paused) {
+        openRail(); // sound with no visible player is a trap
+        audio.play().catch(() => {});
+      } else audio.pause();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [audio]);
+  }, [audio, openRail]);
 
-  // The admin table owns the full width; every player route keeps the rail
-  const withRail = !pathname.startsWith("/admin");
+  // The admin table owns the full width; every player route keeps the rail, unless it was put away
+  const showRail = !pathname.startsWith("/admin") && railOpen;
 
   return (
     <NewStoryProvider>
-      <div className={`app${withRail ? "" : " is-plain"}`}>
+      <div className={`app${showRail ? "" : " is-plain"}`}>
         <Sidebar />
         <div className="app-main">
           <TopNavigation />
@@ -43,7 +45,7 @@ export function AppShell() {
             <main className="content">
               <Outlet />
             </main>
-            {withRail && <PlayerRail />}
+            {showRail && <PlayerRail />}
           </div>
         </div>
       </div>

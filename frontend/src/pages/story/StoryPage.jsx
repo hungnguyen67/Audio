@@ -61,7 +61,7 @@ export function StoryPage() {
   const story = useSelector(selectStoryById(storyId));
   const stories = useSelector(selectStories);
   const editor = useChapterEditor();
-  const { current, loaded, play, audio, isPlaying } = usePlayer();
+  const { current, loaded, play, audio, isPlaying, openRail } = usePlayer();
   const { busy, download } = useChapterDownload(storyId);
   const dispatch = useDispatch();
 
@@ -254,7 +254,10 @@ export function StoryPage() {
                           // The live chapter toggles in place: reloading it would jump back to the
                           // last saved position and swallow the seconds listened since.
                           if (isPlaying) audio.pause();
-                          else audio.play().catch(() => {});
+                          else {
+                            openRail(); // sound must come with a visible player
+                            audio.play().catch(() => {});
+                          }
                         }}
                         aria-label={`${isLive && isPlaying ? "Pause" : "Play"} ${chapter.title}`}
                       >

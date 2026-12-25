@@ -1,5 +1,5 @@
 import { useSelector } from "react-redux";
-import { Volume1, Volume2, VolumeX } from "lucide-react";
+import { Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
@@ -13,8 +13,27 @@ import "./rail.css";
 const VOICE_OPTIONS = VOICES.map(({ value, label }) => ({ value, label }));
 const SPEED_OPTIONS = SPEEDS.map(({ value, label }) => ({ value, label }));
 
+/** One strip for both states: the label and the way out of the rail. */
+function RailStrip({ onClose }) {
+  return (
+    <div className="rail-strip">
+      <span className="eyebrow">Now playing</span>
+      <button
+        type="button"
+        className="rail-close"
+        onClick={onClose}
+        aria-label="Hide the player"
+        title="Hide the player"
+      >
+        <X size={15} strokeWidth={1.7} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function PlayerRail() {
-  const { current, chapter, loaded, status, settings, isPlaying, play, changeVoice } = usePlayer();
+  const { current, chapter, loaded, status, settings, isPlaying, play, changeVoice, closeRail } =
+    usePlayer();
   const story = useActiveStory();
   const stories = useSelector(selectStories);
   const playing = useSelector(selectStoryById(current?.storyId));
@@ -27,10 +46,7 @@ export function PlayerRail() {
   if (!story) {
     return (
       <aside className="rail">
-        <div className="rail-strip">
-          <span className="eyebrow">Now playing</span>
-          <span className="rail-ch eyebrow">Nothing selected</span>
-        </div>
+        <RailStrip onClose={closeRail} />
 
         <div className="rail-empty">
           <span className="rail-empty-mark" aria-hidden="true">
@@ -51,18 +67,12 @@ export function PlayerRail() {
   const rank = stories.findIndex((item) => item.id === story.id);
   const active = playing?.id === story.id ? chapter : null;
   const target = active ?? chapters[0] ?? null;
-  const index = target ? chapters.findIndex((item) => item.id === target.id) : -1;
   const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
   const state = !current || !loaded ? "Ready" : isPlaying ? "Playing" : "Paused";
 
   return (
     <aside className="rail" aria-label="Player">
-      <div className="rail-strip">
-        <span className="eyebrow">Now playing</span>
-        <span className="rail-ch eyebrow">
-          {index >= 0 ? `CH ${index + 1} / ${chapters.length}` : `${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`}
-        </span>
-      </div>
+      <RailStrip onClose={closeRail} />
 
       <div className="rail-core">
         <div className="art" style={coverStyle(rank)} aria-hidden="true">

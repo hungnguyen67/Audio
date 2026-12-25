@@ -30,9 +30,31 @@
     text-transform: uppercase;
   }
 
-  /* The config sets this label with `.eyebrow`, so it only needs to stay on one line */
-  .rail-ch {
-    white-space: nowrap;
+  .rail-close {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    color: var(--outline);
+    background: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition:
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
+  }
+
+  .rail-close:hover {
+    color: var(--on-surface);
+    background: var(--surface-high);
+  }
+
+  .rail-close:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 
   /* Cover sits above the meta in the 320px column, beside it when stacked */
@@ -51,16 +73,17 @@
   .art {
     position: relative;
     width: 100%;
-    max-width: 248px;
     flex: 0 0 auto;
     aspect-ratio: 1;
     margin: 0;
     overflow: hidden;
+    max-width: 248px;
     background:
       radial-gradient(110% 80% at 22% 14%, hsl(var(--art-a, 172) 46% 23%), transparent 64%),
       linear-gradient(165deg, hsl(var(--art-a, 172) 42% 15%), hsl(var(--art-a, 172) 48% 8%));
     border-radius: var(--r-md);
-    box-shadow: 0 24px 48px -28px hsl(var(--art-a, 172) 55% 32% / 0.55);
+    /* No halo: the cover is cut into the panel, its edge a hairline instead of a glow */
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
   }
 
   /* A stored cover photo replaces the tinted art inside the same square */
@@ -310,6 +333,58 @@
     line-height: 18px;
   }
 
+  /* A short window cannot hold a 248px cover above the transport. The cover steps aside instead of
+     scrolling out of reach: it becomes a 96px thumbnail with the title beside it, the same shape the
+     docked rail uses, and the whole column fits down to a 520px window with no scrollbar. */
+  @media (max-height: 760px) {
+    .rail {
+      padding: var(--g-lg);
+    }
+
+    .rail-strip {
+      margin-bottom: var(--g-sm);
+    }
+
+    .rail-core {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--g-md);
+    }
+
+    .rail-core .art {
+      width: 96px;
+      max-width: 96px;
+      margin: 0;
+    }
+
+    .now-title {
+      margin: 0;
+      font-size: 18px;
+      line-height: 24px;
+    }
+
+    .now-by {
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .now-tags {
+      margin-top: var(--g-sm);
+    }
+
+    .wave {
+      margin-top: var(--g-md);
+    }
+
+    .transport {
+      margin-top: var(--g-sm);
+    }
+
+    .fields {
+      margin-top: var(--g-md);
+    }
+  }
+
   /* Stacked under the content: the rail turns into a dock that stays in reach */
   @media (max-width: 1200px) {
     .rail {
@@ -328,7 +403,16 @@
       border-left: 0;
     }
 
-    .rail-strip,
+    /* Docked, the strip keeps only its way out, pinned to the bar's end */
+    .rail-strip {
+      order: 9;
+      margin: 0;
+    }
+
+    .rail-strip .eyebrow {
+      display: none;
+    }
+
     .now-tags {
       display: none;
     }
