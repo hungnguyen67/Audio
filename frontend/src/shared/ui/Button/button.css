@@ -75,11 +75,4 @@
     background: var(--surface-c);
     border-color: transparent;
   }
-
-  .btn-sm {
-    height: var(--control-h);
-    padding: 0 var(--g-md);
-    font-size: 13px;
-    line-height: 18px;
-  }
 }

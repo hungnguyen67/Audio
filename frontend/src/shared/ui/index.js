@@ -1,4 +1,3 @@
-export { BrandIcon } from "./BrandIcon";
 export { ConfirmDialog } from "./ConfirmDialog/ConfirmDialog";
 export { ModalFooter, ModalHeader } from "./Modal/ModalChrome";
 export { PageHero } from "./PageHero/PageHero";

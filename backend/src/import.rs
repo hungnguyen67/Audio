@@ -47,18 +47,57 @@ fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("valid expression")
 }
 
+fn cached<'a>(cell: &'a OnceLock<Regex>, pattern: &str) -> &'a Regex {
+    cell.get_or_init(|| regex(pattern))
+}
+
 fn whitespace() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| regex(r"\s+"))
+    cached(&RE, r"\s+")
 }
 
 fn spaces() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| regex(r"[ \t]+"))
+    cached(&RE, r"[ \t]+")
 }
 
 fn collapse(text: &str) -> String {
     whitespace().replace_all(text, " ").trim().to_string()
+}
+
+fn chapter_url_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, CHAPTER_URL_PATTERN)
+}
+
+fn truyenh_top_path_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, TRUYENH_TOP_CHAPTER_PATH)
+}
+
+fn metruyenchuvn_path_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, METRUYENCHUVN_CHAPTER_PATH)
+}
+
+fn story_id_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, r"^[A-Za-z0-9_-]{1,200}$")
+}
+
+fn title_suffix_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    cached(&RE, r"[-|–—]\s*(Chapter\s+\d+.*)$")
+}
+
+/// One chapter body, as the editor and the TTS want it: unified line endings, indentation-only
+/// lines removed, runs of blank paragraphs capped at one.
+fn tidy_content(text: &str) -> String {
+    static INDENTED: OnceLock<Regex> = OnceLock::new();
+    static BLANK_RUNS: OnceLock<Regex> = OnceLock::new();
+    let unified = text.replace("\r\n", "\n").replace('\r', "\n");
+    let content = cached(&INDENTED, r"[ \t]+\n").replace_all(&unified, "\n");
+    cached(&BLANK_RUNS, r"\n{3,}").replace_all(&content, "\n\n").trim().to_string()
 }
 
 pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
@@ -78,7 +117,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
     let allowed_hosts: &[&str];
     let chapter_number: i64;
     if METRUYENCHU_HOSTS.contains(&host.as_str()) {
-        let Some(captured) = regex(CHAPTER_URL_PATTERN).captures(path) else {
+        let Some(captured) = chapter_url_re().captures(path) else {
             return Err(ImportError::Invalid(
                 "Invalid link. Use https://metruyenchu.co/truyen/ten-truyen/chuong-1".into(),
             ));
@@ -98,7 +137,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         let story_ids: Vec<&str> = query.iter().filter(|(key, _)| key == "story").map(|(_, value)| value.as_str()).collect();
         let chapters: Vec<&str> = query.iter().filter(|(key, _)| key == "chapter").map(|(_, value)| value.as_str()).collect();
         if story_ids.len() != 1
-            || !regex(r"^[A-Za-z0-9_-]{1,200}$").is_match(story_ids[0])
+            || !story_id_re().is_match(story_ids[0])
             || chapters.len() != 1
             || !chapters[0].chars().all(|ch| ch.is_ascii_digit())
         {
@@ -109,7 +148,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         chapter_number = chapters[0].parse().unwrap_or(0);
         allowed_hosts = TRUYEN_H_HOSTS;
     } else if TRUYENH_TOP_HOSTS.contains(&host.as_str()) {
-        let Some(captured) = regex(TRUYENH_TOP_CHAPTER_PATH).captures(path) else {
+        let Some(captured) = truyenh_top_path_re().captures(path) else {
             return Err(ImportError::Invalid(
                 "A Truyenh.top link must look like https://truyenh.top/ten-truyen/chuong-1-ten-chuong.html".into(),
             ));
@@ -117,7 +156,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         chapter_number = captured[1].parse().unwrap_or(0);
         allowed_hosts = TRUYENH_TOP_HOSTS;
     } else if METRUYENCHUVN_HOSTS.contains(&host.as_str()) {
-        let Some(captured) = regex(METRUYENCHUVN_CHAPTER_PATH).captures(path) else {
+        let Some(captured) = metruyenchuvn_path_re().captures(path) else {
             return Err(ImportError::Invalid(
                 "A Metruyenchu.com.vn link must look like https://metruyenchu.com.vn/ten-truyen/chuong-1-ten-chuong".into(),
             ));
@@ -200,9 +239,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
             .get("chapterContent")
             .and_then(Value::as_str)
             .ok_or_else(|| ImportError::Upstream("Chapter content was not found on the Truyen H page.".into()))?;
-        let unified = content.replace("\r\n", "\n").replace('\r', "\n");
-        let content = regex(r"[ \t]+\n").replace_all(&unified, "\n").to_string();
-        let content = regex(r"\n{3,}").replace_all(&content, "\n\n").trim().to_string();
+        let content = tidy_content(content);
         let chapter_title = reader.get("chapterTitle").and_then(Value::as_str).unwrap_or("").to_string();
         let story_title = reader.get("storyTitle").and_then(Value::as_str).unwrap_or("").to_string();
         return finish(chapter_number, chapter_title, story_title, content, url);
@@ -239,7 +276,7 @@ pub async fn fetch_chapter(url: &str) -> Result<Value, ImportError> {
         }
     }
     let content = paragraphs.join("\n\n");
-    let title_match = regex(r"[-|–—]\s*(Chapter\s+\d+.*)$");
+    let title_match = title_suffix_re();
     let chapter_title = title_match
         .captures(&parser.page_title)
         .and_then(|captured| captured.get(1))
@@ -491,8 +528,7 @@ pub fn import_epub(data: &[u8]) -> Result<Value, String> {
         let data = read_entry(&mut archive, &path, &format!("chapter file {path}"))?;
         let mut parser = DocumentParser::default();
         html::parse(&String::from_utf8_lossy(&data), &mut parser);
-        let content = regex(r"[ \t]+\n").replace_all(&parser.parts, "\n").to_string();
-        let content = regex(r"\n{3,}").replace_all(&content, "\n\n").trim().to_string();
+        let content = tidy_content(&parser.parts);
         if content.is_empty() {
             continue;
         }
