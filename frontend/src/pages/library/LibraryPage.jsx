@@ -5,11 +5,8 @@ import { deleteStory, fetchStories, selectStories, selectStoriesStatus } from ".
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { VOICES } from "../../features/audio-player/config";
-import { useChapterDownload } from "../../features/story-download";
-import { CoverDialog } from "../../features/cover-editor/CoverDialog";
 import { ConfirmDialog, Select, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
-import { useStoryPhotos } from "../../shared/lib/storyPhoto";
 import { slugOf } from "../../shared/lib/slug";
 import { StoryMenu } from "./StoryMenu";
 import "./library.css";
@@ -30,18 +27,15 @@ export function LibraryPage() {
   const { settings, play } = usePlayer();
   const active = useActiveStory();
   const dispatch = useDispatch();
-  const photos = useStoryPhotos();
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [order, setOrder] = useState("recent");
   const [menu, setMenu] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [coverFor, setCoverFor] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [leavingId, setLeavingId] = useState(null);
   const searchRef = useRef(null);
-  const { download } = useChapterDownload(menu?.story.id);
 
   const onSearchKeyDown = (event) => {
     if (event.key === "/" && document.activeElement !== searchRef.current) {
@@ -55,7 +49,7 @@ export function LibraryPage() {
     return stories
       .filter((story) => {
         if (filter === "listening" && active?.id !== story.id) return false;
-        if (filter === "downloaded" && readyOf(story) === 0) return false;
+        if (filter === "audio" && readyOf(story) === 0) return false;
         if (!needle) return true;
         return `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle);
       })
@@ -89,12 +83,6 @@ export function LibraryPage() {
       return;
     }
     play(story.id, first);
-  };
-
-  const downloadStory = (story) => {
-    const ready = story.chapters.filter((chapter) => chapter.audioUrl);
-    setMenu(null);
-    download(ready, (error) => toast.error("Download failed", error.message));
   };
 
   const removeStory = async () => {
@@ -155,10 +143,10 @@ export function LibraryPage() {
         <button
           type="button"
           className="chip"
-          aria-pressed={filter === "downloaded"}
-          onClick={() => setFilter("downloaded")}
+          aria-pressed={filter === "audio"}
+          onClick={() => setFilter("audio")}
         >
-          Downloaded
+          With audio
         </button>
 
         <span className="toolbar-spacer" />
@@ -183,9 +171,6 @@ export function LibraryPage() {
               className={`card${listening ? " is-active" : ""}${leavingId === story.id ? " is-leaving" : ""}`}
             >
               <div className="cover" style={coverStyle(shelf.get(story.id) ?? 0)}>
-                {photos[story.id] && (
-                  <img className="cover-photo" src={photos[story.id]} alt="" draggable={false} />
-                )}
                 <span className="cover-tag">
                   {chapters} {chapters === 1 ? "chapter" : "chapters"}
                 </span>
@@ -258,19 +243,12 @@ export function LibraryPage() {
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
           onPlay={playStory}
-          onDownload={downloadStory}
-          onCover={(story) => {
-            setMenu(null);
-            setCoverFor(story);
-          }}
           onDelete={(story) => {
             setMenu(null);
             setPendingDelete(story);
           }}
         />
       )}
-
-      {coverFor && <CoverDialog story={coverFor} onClose={() => setCoverFor(null)} />}
 
       {pendingDelete && (
         <ConfirmDialog
@@ -283,7 +261,6 @@ export function LibraryPage() {
               chaptersOf(pendingDelete) === 1 ? "chapter" : "chapters"
             } · ${readyOf(pendingDelete)} with audio`,
             style: coverStyle(shelf.get(pendingDelete.id) ?? 0),
-            photo: photos[pendingDelete.id],
           }}
           description="Every chapter and its rendered audio leaves the library with it."
           note="This cannot be undone"

@@ -97,7 +97,6 @@ dependencies = [
  "sqlx",
  "tokio",
  "tokio-tungstenite",
- "tokio-util",
  "tower-http",
  "unicode-normalization",
  "uuid",

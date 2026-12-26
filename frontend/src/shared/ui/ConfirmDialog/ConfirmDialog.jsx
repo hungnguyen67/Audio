@@ -58,9 +58,7 @@ export function ConfirmDialog({
         <div className="confirm-dialog-body">
           {subject && (
             <div className="confirm-dialog-subject">
-              <span className="confirm-dialog-subject-art" style={subject.style} aria-hidden="true">
-                {subject.photo ? <img src={subject.photo} alt="" /> : null}
-              </span>
+              <span className="confirm-dialog-subject-art" style={subject.style} aria-hidden="true" />
               <span className="confirm-dialog-subject-text">
                 <b>{subject.name}</b>
                 {subject.slug ? <code>{subject.slug}</code> : null}

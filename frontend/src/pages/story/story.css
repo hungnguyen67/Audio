@@ -86,36 +86,6 @@
     text-transform: uppercase;
   }
 
-  .shelf-count {
-    color: var(--outline);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 16px;
-  }
-
-  .check {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--g-sm);
-    color: var(--on-variant);
-    font-size: 13px;
-    cursor: pointer;
-  }
-
-  .check input,
-  .row-check {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--danger-fill);
-    cursor: pointer;
-  }
-
-  .check input:disabled,
-  .row-check:disabled {
-    cursor: not-allowed;
-    opacity: 0.32;
-  }
-
   .chapters-table {
     display: flex;
     flex-direction: column;
@@ -124,7 +94,7 @@
   .chapters-head,
   .chapters-row {
     display: grid;
-    grid-template-columns: 26px 34px minmax(0, 1fr) 132px 128px;
+    grid-template-columns: 34px minmax(0, 1fr) 132px 128px;
     align-items: center;
     gap: var(--g-md);
   }
@@ -149,10 +119,6 @@
 
   .chapters-row:hover {
     background: var(--surface-low);
-  }
-
-  .chapters-row.is-picked {
-    background: rgb(255 180 171 / 0.045);
   }
 
   .chapters-row.is-live {
@@ -274,10 +240,10 @@
   @media (max-width: 720px) {
     .chapters-head,
     .chapters-row {
-      grid-template-columns: 24px 30px minmax(0, 1fr) auto;
+      grid-template-columns: 30px minmax(0, 1fr) auto;
     }
 
-    .chapters-head span:nth-child(4),
+    .chapters-head span:nth-child(3),
     .cell-state {
       display: none;
     }

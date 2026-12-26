@@ -8,7 +8,6 @@ import {
 } from "../../features/chapter-editor";
 import { StoriesTable } from "../../widgets/stories-table";
 import { coverStyle } from "../../shared/lib/storyCover";
-import { useStoryPhotos } from "../../shared/lib/storyPhoto";
 import { slugOf } from "../../shared/lib/slug";
 import "./admin-stories.css";
 import "../../shared/ui/Button/button.css";
@@ -16,7 +15,6 @@ import "../../shared/ui/Button/button.css";
 export function AdminStoriesPage() {
   const dispatch = useDispatch();
   const stories = useSelector(selectStories);
-  const photos = useStoryPhotos();
   const editor = useChapterEditor();
   const [storyToDelete, setStoryToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -76,7 +74,6 @@ export function AdminStoriesPage() {
               storyToDelete.chapters.length === 1 ? "chapter" : "chapters"
             }`,
             style: coverStyle(stories.findIndex((item) => item.id === storyToDelete.id)),
-            photo: photos[storyToDelete.id],
           }}
           description="Every chapter and its rendered audio leaves the library with it."
           note="This cannot be undone"

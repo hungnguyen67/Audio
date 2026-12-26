@@ -240,25 +240,6 @@ pub async fn concat_files(ffmpeg: &str, directory: &Path, sources: Vec<PathBuf>)
     Ok((audio, duration))
 }
 
-/// Concatenates whole chapter files into one download without re-encoding, so the
-/// download plays at the same speed and with the same quality as the chapter itself.
-pub async fn merge_chapter_files(ffmpeg: &str, directory: &Path, chapters: &[PathBuf], output: &Path) -> Result<(), AudioError> {
-    if chapters.is_empty() {
-        return Err(AudioError("This story has no successfully generated audio to download.".into()));
-    }
-    let playlist = directory.join("chapters.txt");
-    write_playlist(&playlist, chapters).await?;
-    let mut args = arguments(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]);
-    args.push(playlist.to_string_lossy().into_owned());
-    args.extend(arguments(&["-map", "0:a:0", "-vn", "-c:a", "copy", "-write_xing", "1"]));
-    args.push(output.to_string_lossy().into_owned());
-    run_ffmpeg(ffmpeg, &args).await?;
-    if std::fs::metadata(output).map(|meta| meta.len()).unwrap_or(0) == 0 {
-        return Err(AudioError("FFmpeg did not produce the merged audio file.".into()));
-    }
-    Ok(())
-}
-
 pub fn resolve_ffmpeg(configured: Option<&str>) -> Result<String, AudioError> {
     if let Some(path) = configured {
         let _ = FFMPEG.set(path.to_string());

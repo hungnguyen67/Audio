@@ -37,7 +37,16 @@ function useAudioClock(audio) {
   const [clock, setClock] = useState(() => readClock(audio));
 
   useEffect(() => {
-    const sync = () => setClock(readClock(audio));
+    // `timeupdate` fires about four times a second; the waveform and the two labels only ever show
+    // whole seconds, so a tick that changes nothing visible is dropped instead of re-rendering.
+    let shown = "";
+    const sync = () => {
+      const next = readClock(audio);
+      const signature = `${Math.round(next.time)}|${Math.round(next.start)}|${Math.round(next.end)}|${Math.round(next.buffered)}|${next.paused}|${next.ready}`;
+      if (signature === shown) return;
+      shown = signature;
+      setClock(next);
+    };
     CLOCK_EVENTS.forEach((name) => audio.addEventListener(name, sync));
     sync();
     return () => CLOCK_EVENTS.forEach((name) => audio.removeEventListener(name, sync));

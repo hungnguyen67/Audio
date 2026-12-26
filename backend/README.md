@@ -6,17 +6,17 @@ tables in sync.
 
 | Module | Lines | Responsibility |
 | --- | --- | --- |
-| `api.rs` | ~850 | routing, request/response mapping, validation |
-| `jobs.rs` | ~800 | audio chunk queue, chunk persistence, story assembly |
-| `import.rs` | ~740 | chapter scraping and EPUB import |
-| `tts.rs` | ~560 | Edge TTS websocket client, retries, backoff, engine fallback |
-| `google_tts.rs` | ~200 | Google TTS fallback (split, fetch, concatenate) |
-| `html.rs` | ~380 | HTML/XML parser used by the importers |
-| `drm.rs` | ~285 | `Sec-MS-GEC` token generator |
-| `text.rs` | ~205 | text normalisation, chunking, content hashes |
-| `audio.rs` | ~185 | ffmpeg trimming, concatenation, 2× export |
-| `db.rs` | ~105 | pool creation and startup schema guards |
-| `main.rs`, `config.rs`, `logging.rs` | ~225 | bootstrap, environment, log rotation |
+| `api.rs` | ~670 | routing, request/response mapping, validation |
+| `jobs.rs` | ~750 | audio chunk queue, chunk persistence, story assembly |
+| `import.rs` | ~715 | chapter scraping and EPUB import |
+| `tts.rs` | ~555 | Edge TTS websocket client, retries, backoff, engine fallback |
+| `google_tts.rs` | ~440 | Google TTS fallback (split, fetch, concatenate) |
+| `html.rs` | ~350 | HTML/XML parser used by the importers |
+| `drm.rs` | ~255 | `Sec-MS-GEC` token generator |
+| `text.rs` | ~220 | text normalisation, chunking, content hashes |
+| `audio.rs` | ~275 | ffmpeg trimming, concatenation, 2× export |
+| `db.rs` | ~150 | pool creation and startup schema guards |
+| `main.rs`, `config.rs`, `logging.rs` | ~215 | bootstrap, environment, log rotation |
 
 ## Build
 
@@ -71,7 +71,7 @@ auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotati
 ## API
 
 `GET/POST /api/stories`, `PUT/DELETE /api/stories/{id}`,
-`GET/POST /api/stories/{id}/audio-download`, `GET /api/audio/{id}` (Range + `?download=1`),
+`GET /api/audio/{id}` (Range + ETag revalidation),
 `POST /api/chapters`, `POST /api/chapters/bulk`,
 `GET/PUT/DELETE /api/chapters/{id}`, `POST /api/chapters/{id}/audio-jobs`,
 `GET /api/audio-jobs/{id}`, `GET/PUT /api/playback-state/{id}`,

@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { fetchStories, selectStories, selectStoryById } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
-import { useChapterDownload } from "../../features/story-download";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
-import { Pagination, toast } from "../../shared/ui";
+import { Pagination } from "../../shared/ui";
 import "./story.css";
 
 const PAGE_SIZE = 6;
@@ -62,10 +61,8 @@ export function StoryPage() {
   const stories = useSelector(selectStories);
   const editor = useChapterEditor();
   const { current, loaded, play, audio, isPlaying, openRail } = usePlayer();
-  const { busy, download } = useChapterDownload(storyId);
   const dispatch = useDispatch();
 
-  const [picked, setPicked] = useState([]);
   const [liveSeconds, setLiveSeconds] = useState(0);
 
   const chapters = story?.chapters ?? [];
@@ -76,14 +73,6 @@ export function StoryPage() {
   const [page, setPage] = useState(() => pageOfIndex(resumeIndex));
   // One jump per story: browsing to another page afterwards must not be undone by a refresh.
   const jumped = useRef(resumeIndex >= 0 ? storyId : null);
-
-  // The list is a snapshot of what the server last saved, so the chapter on the <audio> has to
-  // follow the clock or its row freezes at the position it had when the page opened.
-  useEffect(() => {
-    const onTime = () => setLiveSeconds(Math.floor(audio.currentTime));
-    audio.addEventListener("timeupdate", onTime);
-    return () => audio.removeEventListener("timeupdate", onTime);
-  }, [audio]);
 
   // A story opened by link or reload may still be fetching its chapters: the jump waits for them,
   // and switching to another story gets its own jump (a story with no bookmark starts on page 1).
@@ -100,9 +89,6 @@ export function StoryPage() {
   }, [dispatch, storyId, current?.chapterId]);
 
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioUrl), [chapters]);
-  const chosen = ready.filter((chapter) => picked.includes(chapter.id));
-  const target = chosen.length ? chosen : ready;
-  const allPicked = ready.length > 0 && chosen.length === ready.length;
 
   // The server generates the audio for missing chapters in the background, one at a time. While
   // any chapter is still waiting for its audio, re-read the list on a slow beat so a finished
@@ -110,7 +96,11 @@ export function StoryPage() {
   const waiting = chapters.some((chapter) => !chapter.audioUrl && chapter.audioState !== "error");
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => dispatch(fetchStories()), AUDIO_POLL_MS);
+    // A hidden tab has nobody to show the new rows to, so it stops asking until it is looked at.
+    const beat = () => {
+      if (!document.hidden) dispatch(fetchStories());
+    };
+    const timer = setInterval(beat, AUDIO_POLL_MS);
     return () => clearInterval(timer);
   }, [dispatch, waiting]);
 
@@ -118,6 +108,18 @@ export function StoryPage() {
   const pageCount = Math.max(1, Math.ceil(chapters.length / PAGE_SIZE));
   const visiblePage = Math.min(page, pageCount);
   const visible = chapters.slice((visiblePage - 1) * PAGE_SIZE, visiblePage * PAGE_SIZE);
+
+  // The list is a snapshot of what the server last saved, so the chapter on the <audio> has to
+  // follow the clock — but only while that chapter is one of the rows on screen: otherwise every
+  // second of playback would re-render a page whose numbers do not move.
+  const liveOnPage = loaded && !!current && visible.some((chapter) => chapter.id === current.chapterId);
+  useEffect(() => {
+    if (!liveOnPage) return;
+    const onTime = () => setLiveSeconds(Math.floor(audio.currentTime));
+    audio.addEventListener("timeupdate", onTime);
+    onTime();
+    return () => audio.removeEventListener("timeupdate", onTime);
+  }, [audio, liveOnPage]);
 
   if (!story) {
     const loading = !stories.length;
@@ -140,9 +142,6 @@ export function StoryPage() {
     );
   }
 
-  const toggle = (id) =>
-    setPicked((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
-
   return (
     <div className="story">
       <header className="story-head">
@@ -158,16 +157,6 @@ export function StoryPage() {
         </div>
 
         <div className="head-actions">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => download(target, (error) => toast.error("Download failed", error.message))}
-            disabled={!target.length || busy}
-            title="Merge these chapters into one MP3"
-          >
-            <Download size={18} strokeWidth={1.7} aria-hidden="true" />
-            {busy ? "Merging…" : `Download (${target.length})`}
-          </button>
           <button type="button" className="btn btn-primary" onClick={() => editor.actions.openStory(story)}>
             <Plus size={18} strokeWidth={1.7} aria-hidden="true" />
             Add chapter
@@ -179,20 +168,7 @@ export function StoryPage() {
         <div className="shelf-head">
           <div className="shelf-title">
             <h2>Chapter list</h2>
-            <span className="shelf-count">
-              {chosen.length}/{ready.length} selected
-            </span>
           </div>
-
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={allPicked}
-              disabled={!ready.length}
-              onChange={() => setPicked(allPicked ? [] : ready.map((chapter) => chapter.id))}
-            />
-            Select all
-          </label>
         </div>
 
         {chapters.length === 0 ? (
@@ -201,7 +177,6 @@ export function StoryPage() {
           <>
             <div className="chapters-table">
               <div className="chapters-head">
-                <span />
                 <span>#</span>
                 <span>Chapter</span>
                 <span>Status</span>
@@ -213,7 +188,6 @@ export function StoryPage() {
                 // remembered from the last session still starts through play() so it can resume.
                 // A chapter without audio can never be the live one, whatever the player holds.
                 const isLive = loaded && !!chapter.audioUrl && current?.chapterId === chapter.id;
-                const isPicked = picked.includes(chapter.id);
                 // The bookmark row: where this story was left off, marked even when nothing plays.
                 const isResume = resume?.id === chapter.id;
                 // How much of the chapter is behind you: the row's own rule tinted from the left
@@ -222,17 +196,8 @@ export function StoryPage() {
                 return (
                   <div
                     key={chapter.id}
-                    className={`chapters-row${isLive ? " is-live" : ""}${isPicked ? " is-picked" : ""}${isResume ? " is-resume" : ""}`}
+                    className={`chapters-row${isLive ? " is-live" : ""}${isResume ? " is-resume" : ""}`}
                   >
-                    <input
-                      type="checkbox"
-                      className="row-check"
-                      checked={isPicked}
-                      disabled={!chapter.audioUrl}
-                      onChange={() => toggle(chapter.id)}
-                      aria-label={`Select ${chapter.title}`}
-                    />
-
                     <span className="cell-no">{String(chapter.number).padStart(2, "0")}</span>
 
                     <span className="cell-title">{chapter.title}</span>

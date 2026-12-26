@@ -8,7 +8,9 @@
   .composer {
     display: flex;
     width: min(100%, 940px);
-    max-height: 88vh;
+    /* A fixed frame: swapping tabs or listing chapters must not resize the dialog,
+       so the tallest panel (paste) sets the height and the rest live inside it. */
+    height: min(520px, 88vh);
     flex-direction: column;
     overflow: hidden;
     background: var(--surface);
@@ -117,7 +119,7 @@
 
   .ctext {
     width: 100%;
-    min-height: 240px;
+    min-height: 0;
     flex: 1;
     padding: 0;
     color: var(--on-surface);
@@ -343,10 +345,6 @@
 
     .cplan {
       margin-top: 0;
-    }
-
-    .ctext {
-      min-height: 180px;
     }
   }
 }

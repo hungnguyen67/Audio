@@ -5,24 +5,16 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::NaiveDateTime;
-use futures_util::{StreamExt, TryStreamExt};
-use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 use sqlx::mysql::MySqlPool;
-use sqlx::Row;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
-use tokio_util::io::ReaderStream;
 
-use crate::audio::{self, TempDir};
 use crate::config::{Config, EDGE_VOICE, MAX_CHUNK_BYTES, MAX_EPUB_UPLOAD_BYTES};
 use crate::import;
 use crate::jobs;
 use crate::log_line;
 use crate::tts::Tts;
-
-const QUOTE_SET: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
 
 pub struct AppState {
     pub cfg: Config,
@@ -46,10 +38,6 @@ impl AppState {
             tts,
             wake: Notify::new(),
         }
-    }
-
-    pub fn ffmpeg(&self) -> Result<String, ApiError> {
-        audio::resolve_ffmpeg(self.cfg.ffmpeg.as_deref()).map_err(|error| ApiError::internal(error.0))
     }
 }
 
@@ -107,7 +95,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/.well-known/appspecific/com.chrome.devtools.json", get(no_content))
         .route("/api/stories", get(list_stories).post(create_story))
         .route("/api/stories/:id", put(update_story).delete(delete_story))
-        .route("/api/stories/:id/audio-download", get(download_story_audio).post(download_story_selection))
         .route("/api/runtime-info", get(runtime_info))
         .route("/api/audio-jobs/:id", get(get_audio_job))
         .route("/api/playback-state/:id", get(get_playback_state).put(save_playback_state))
@@ -227,15 +214,16 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
          c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
          ready.audio_id, CAST(ready.duration_seconds AS DOUBLE) AS duration_seconds, \
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
-         cp.listened, \
-         (SELECT state_ca.status FROM chapter_audios state_ca \
-          WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = SHA2(c.content, 256) \
-          ORDER BY state_ca.updated_at DESC LIMIT 1) AS audio_state \
+         cp.listened, latest.status AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
+         LEFT JOIN LATERAL (SELECT SHA2(c.content, 256) AS digest) hashed ON TRUE \
+         LEFT JOIN LATERAL (SELECT state_ca.status FROM chapter_audios state_ca \
+          WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = hashed.digest \
+          ORDER BY state_ca.updated_at DESC LIMIT 1) latest ON TRUE \
          LEFT JOIN LATERAL (SELECT ready_audio.id AS audio_id, ready_ca.duration_seconds AS duration_seconds \
-          FROM chapter_audios ready_ca LEFT JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
+          FROM chapter_audios ready_ca JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
           WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
-          AND ready_ca.content_hash = SHA2(c.content, 256) \
+          AND ready_ca.content_hash = hashed.digest \
           ORDER BY ready_ca.updated_at DESC LIMIT 1) ready ON TRUE \
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
@@ -264,7 +252,7 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
                 "id": chapter_id,
                 "number": row.5,
                 "title": row.6,
-                "audioUrl": row.8.map(|audio_id| format!("/api/audio/{audio_id}?download=1")),
+                "audioUrl": row.8.map(|audio_id| format!("/api/audio/{audio_id}")),
                 "durationSeconds": row.9,
                 "positionSeconds": row.10,
                 "listened": row.11.unwrap_or(false),
@@ -323,115 +311,6 @@ async fn delete_story(State(state): State<Arc<AppState>>, Path(story_id): Path<S
     Ok(Json(json!({ "message": "Story and its audio chapters have been deleted." })).into_response())
 }
 
-async fn download_story_audio(State(state): State<Arc<AppState>>, Path(story_id): Path<String>) -> Result<Response, ApiError> {
-    story_audio(state, story_id, None).await
-}
-
-async fn download_story_selection(
-    State(state): State<Arc<AppState>>,
-    Path(story_id): Path<String>,
-    body: Body,
-) -> Result<Response, ApiError> {
-    let payload = read_json(body, 65536, "Invalid chapter list to merge.").await?;
-    let Some(values) = payload.get("chapter_ids").and_then(Value::as_array) else {
-        return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
-    };
-    if values.is_empty() || values.len() > 1000 {
-        return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
-    }
-    let mut chapter_ids: Vec<String> = Vec::new();
-    for value in values {
-        let Some(text) = value.as_str() else {
-            return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
-        };
-        if !chapter_id_valid(text) {
-            return Err(ApiError::bad_request("Choose between 1 and 1000 valid chapters to merge."));
-        }
-        if !chapter_ids.iter().any(|existing| existing == text) {
-            chapter_ids.push(text.to_string());
-        }
-    }
-    story_audio(state, story_id, Some(chapter_ids)).await
-}
-
-async fn story_audio(state: Arc<AppState>, story_id: String, chapter_ids: Option<Vec<String>>) -> Result<Response, ApiError> {
-    let ffmpeg = state.ffmpeg()?;
-    let directory = TempDir::new("audio-story-download-").map_err(|error| ApiError::internal(error.to_string()))?;
-
-    // One statement for both downloads: a whole story is the same query without the chapter filter.
-    let filter = match &chapter_ids {
-        Some(ids) => format!(" AND c.id IN ({})", vec!["?"; ids.len()].join(",")),
-        None => String::new(),
-    };
-    let sql = format!(
-        "SELECT c.chapter_number, a.audio_data FROM stories s \
-         JOIN chapters c ON c.story_id = s.id \
-         JOIN chapter_audios ca ON ca.id = (SELECT ready_ca.id FROM chapter_audios ready_ca \
-           WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' AND ready_ca.audio_id IS NOT NULL \
-           AND ready_ca.content_hash = SHA2(c.content, 256) ORDER BY ready_ca.updated_at DESC LIMIT 1) \
-         JOIN audios a ON a.id = ca.audio_id \
-         WHERE s.id = ?{filter} ORDER BY c.chapter_number"
-    );
-
-    let mut query = sqlx::query(&sql).bind(&story_id);
-    if let Some(ids) = &chapter_ids {
-        for id in ids {
-            query = query.bind(id);
-        }
-    }
-    let mut rows = query.fetch(&state.pool);
-    let mut files: Vec<PathBuf> = Vec::new();
-    let mut first_number: Option<i64> = None;
-    let mut last_number: Option<i64> = None;
-    while let Some(row) = rows.try_next().await? {
-        let number: i64 = row.try_get("chapter_number")?;
-        let data: Vec<u8> = row.try_get("audio_data")?;
-        if first_number.is_none() {
-            first_number = Some(number);
-        }
-        last_number = Some(number);
-        let path = directory.path().join(format!("chapter-{:06}.mp3", files.len()));
-        tokio::fs::write(&path, data).await?;
-        files.push(path);
-    }
-    drop(rows);
-
-    if files.is_empty() {
-        return Err(ApiError::not_found("This story has no successfully generated audio to download."));
-    }
-
-    let merged = directory.path().join("chapter-merge.mp3");
-    audio::merge_chapter_files(&ffmpeg, directory.path(), &files, &merged)
-        .await
-        .map_err(|error| {
-            log_line!("[audio download] Could not merge the audio of story {story_id}: {}", error.0);
-            ApiError::message_only(StatusCode::SERVICE_UNAVAILABLE, error.0)
-        })?;
-
-    let range = match (first_number, last_number) {
-        (Some(first), Some(last)) if first == last => first.to_string(),
-        (Some(first), Some(last)) => format!("{first}-{last}"),
-        _ => "0".to_string(),
-    };
-    let size = tokio::fs::metadata(&merged).await?.len();
-    let encoded = utf8_percent_encode(&format!("Chapter {range}.mp3"), QUOTE_SET).to_string();
-    let file = tokio::fs::File::open(&merged).await?;
-    let stream = ReaderStream::new(file).map(move |chunk| {
-        let _keep_alive = &directory;
-        chunk
-    });
-    let body = Body::from_stream(stream);
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "audio/mpeg")
-        .header(header::CONTENT_LENGTH, size)
-        .header(
-            header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"Chuong_{range}.mp3\"; filename*=UTF-8''{encoded}"),
-        )
-        .body(body)
-        .map_err(|error| ApiError::internal(error.to_string()))
-}
 
 async fn runtime_info(State(state): State<Arc<AppState>>) -> Response {
     Json(json!({
@@ -703,20 +582,18 @@ async fn stream_audio(
     State(state): State<Arc<AppState>>,
     Path(audio_id): Path<String>,
     headers: HeaderMap,
-    uri: axum::http::Uri,
 ) -> Result<Response, ApiError> {
     // The browser used to keep the first copy of a chapter for a year, so audio that was rendered by
     // an older build never reached the player again. Now the row's hash is the validator: the file is
     // revalidated on every play and a stale copy can never outlive a regenerated one. The validator
     // is read without the payload, so a revalidation no longer drags the whole chapter out of MySQL.
-    let row: Option<(i64, Option<i64>, Option<String>, String)> = sqlx::query_as(
-        "SELECT CAST(OCTET_LENGTH(a.audio_data) AS SIGNED), c.chapter_number, c.title, a.content_hash \
-         FROM audios a LEFT JOIN chapters c ON c.id = a.chapter_id WHERE a.id = ?",
+    let row: Option<(i64, String)> = sqlx::query_as(
+        "SELECT CAST(OCTET_LENGTH(audio_data) AS SIGNED), content_hash FROM audios WHERE id = ?",
     )
     .bind(&audio_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((total, chapter_number, chapter_title, content_hash)) = row else {
+    let Some((total, content_hash)) = row else {
         return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
     };
     let total = total.max(0) as usize;
@@ -728,7 +605,6 @@ async fn stream_audio(
             .body(Body::empty())
             .map_err(|error| ApiError::internal(error.to_string()));
     }
-    let download = uri.query().map(|query| query.split('&').any(|pair| pair == "download=1")).unwrap_or(false);
 
     let mut start = 0usize;
     let mut end = total.saturating_sub(1);
@@ -791,30 +667,6 @@ async fn stream_audio(
         .header(header::CONTENT_LENGTH, body.len() as u64);
     if range_header.is_some() {
         builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"));
-    }
-    if download {
-        let title = chapter_title.filter(|value| !value.trim().is_empty()).unwrap_or_else(|| {
-            chapter_number.map(|number| format!("chapter-{number}")).unwrap_or_else(|| audio_id.clone())
-        });
-        let fallback: String = {
-            let cleaned: String = title
-                .chars()
-                .map(|ch| if ch.is_ascii_alphanumeric() || "._-".contains(ch) { ch } else { '_' })
-                .collect();
-            let trimmed = cleaned.trim_matches(|ch| ch == '_' || ch == '.');
-            let name = if trimmed.is_empty() { "chapter" } else { trimmed };
-            match chapter_number {
-                Some(number) => format!("chapter-{number}-{}.mp3", name.chars().take(60).collect::<String>()),
-                None => format!("{audio_id}.mp3"),
-            }
-        };
-        let encoded = utf8_percent_encode(&format!("{title}.mp3"), QUOTE_SET).to_string();
-        builder = builder.header(
-            header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}"),
-        );
-    } else {
-        builder = builder.header(header::CONTENT_DISPOSITION, "inline; filename=\"story.mp3\"");
     }
     builder.body(Body::from(body)).map_err(|error| ApiError::internal(error.to_string()))
 }

@@ -62,13 +62,6 @@
     border-radius: var(--radius-sm);
   }
 
-  .confirm-dialog-subject-art img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
   .confirm-dialog-subject-text {
     display: flex;
     min-width: 0;
