@@ -38,7 +38,7 @@ export function TopNavigation() {
             onClick={openRail}
             title="Show the player"
           >
-            <Headphones size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Headphones strokeWidth={1.7} aria-hidden="true" />
             Player
           </button>
         )}
@@ -46,7 +46,7 @@ export function TopNavigation() {
         {/* On the admin page the hero already offers the same action */}
         {!pathname.startsWith("/admin") && (
           <button type="button" className="btn btn-primary" onClick={openNewStory}>
-            <Plus size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Plus strokeWidth={1.7} aria-hidden="true" />
             New story
           </button>
         )}

@@ -74,38 +74,7 @@
   }
 
   .ctabs {
-    display: flex;
     align-self: flex-start;
-    gap: 2px;
-    padding: 3px;
-    background: var(--surface-c);
-    border-radius: var(--r);
-  }
-
-  .ctab {
-    height: 28px;
-    padding: 0 var(--g-md);
-    color: var(--outline);
-    background: transparent;
-    border: 0;
-    border-radius: var(--r-sm);
-    font-family: var(--font-body);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 16px;
-    transition:
-      background var(--dur-state) var(--ease-state),
-      color var(--dur-state) var(--ease-state);
-  }
-
-  .ctab:hover {
-    color: var(--on-surface);
-    background: var(--surface-high);
-  }
-
-  .ctab[aria-selected="true"] {
-    color: var(--on-surface);
-    background: var(--surface-high);
   }
 
   .cpanel {
@@ -192,9 +161,15 @@
     gap: var(--g-sm);
   }
 
+  /* The fetch action takes the field's height, so the pair reads as one row */
+  .clink .btn {
+    --btn-h: var(--control-h);
+    flex: 0 0 auto;
+  }
+
   .cinput {
     min-width: 0;
-    height: 38px;
+    height: var(--control-h);
     flex: 1;
     padding: 0 var(--g-md);
     color: var(--on-surface);
@@ -203,7 +178,7 @@
     border-radius: var(--r);
     outline: 0;
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: 13px;
     line-height: 20px;
     transition: border-color var(--dur-state) var(--ease-state);
   }

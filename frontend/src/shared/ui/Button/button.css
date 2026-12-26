@@ -1,20 +1,26 @@
 @layer components {
-  /* Square-ish action buttons: 36px tall, 8px corners, one red primary */
+  /* One text button for the whole app. Height, side padding, type and glyph size are the five
+     properties below, so the top-bar action, a page action and a dialog footer cannot drift. */
   .btn {
+    --btn-h: 32px;
+    --btn-px: var(--g-md);
+    --btn-fs: 13px;
+    --btn-lh: 18px;
+    --btn-icon: 15px;
     display: inline-flex;
-    height: 36px;
+    height: var(--btn-h);
     align-items: center;
     justify-content: center;
-    gap: var(--g-sm);
-    padding: 0 var(--g-lg);
+    gap: 6px;
+    padding: 0 var(--btn-px);
     color: var(--on-surface);
     background: var(--surface-c);
     border: 1px solid var(--outline-v);
     border-radius: var(--r);
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: var(--btn-fs);
     font-weight: 500;
-    line-height: 20px;
+    line-height: var(--btn-lh);
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
@@ -35,6 +41,8 @@
   }
 
   .btn svg {
+    width: var(--btn-icon);
+    height: var(--btn-icon);
     flex: 0 0 auto;
   }
 

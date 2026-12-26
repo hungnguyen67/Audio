@@ -30,33 +30,6 @@
     text-transform: uppercase;
   }
 
-  .rail-close {
-    display: grid;
-    width: 24px;
-    height: 24px;
-    flex: 0 0 auto;
-    place-items: center;
-    padding: 0;
-    color: var(--outline);
-    background: none;
-    border: 0;
-    border-radius: var(--r-sm);
-    cursor: pointer;
-    transition:
-      color var(--dur-state) var(--ease-state),
-      background-color var(--dur-state) var(--ease-state);
-  }
-
-  .rail-close:hover {
-    color: var(--on-surface);
-    background: var(--surface-high);
-  }
-
-  .rail-close:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-  }
-
   /* Cover sits above the meta in the 320px column, beside it when stacked */
   .rail-core {
     display: flex;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionButton } from "../../../shared/ui";
 import { usePlayer } from "../model/usePlayer";
 import "./audio-player.css";
 
@@ -164,16 +165,16 @@ export function AudioControls({ seed, durationSeconds, onStart }) {
       </div>
 
       <div className="transport">
-        <button
-          type="button"
-          className="tbtn"
+        <ActionButton
+          mono
+          pill
           onClick={() => seekBy(-10)}
           disabled={!span}
           aria-label="Back 10 seconds"
           title="Back 10 seconds"
         >
           −10
-        </button>
+        </ActionButton>
         <button
           type="button"
           className="play"
@@ -193,16 +194,16 @@ export function AudioControls({ seed, durationSeconds, onStart }) {
             </svg>
           )}
         </button>
-        <button
-          type="button"
-          className="tbtn"
+        <ActionButton
+          mono
+          pill
           onClick={() => seekBy(10)}
           disabled={!span}
           aria-label="Forward 10 seconds"
           title="Forward 10 seconds"
         >
           +10
-        </button>
+        </ActionButton>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { fetchStories, selectStories, selectStoryById } from "../../entities/sto
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
-import { Pagination } from "../../shared/ui";
+import { ActionButton, Pagination } from "../../shared/ui";
 import "./story.css";
 
 const PAGE_SIZE = 6;
@@ -158,7 +158,7 @@ export function StoryPage() {
 
         <div className="head-actions">
           <button type="button" className="btn btn-primary" onClick={() => editor.actions.openStory(story)}>
-            <Plus size={18} strokeWidth={1.7} aria-hidden="true" />
+            <Plus strokeWidth={1.7} aria-hidden="true" />
             Add chapter
           </button>
         </div>
@@ -208,9 +208,10 @@ export function StoryPage() {
                     </span>
 
                     <span className="cell-actions">
-                      <button
-                        type="button"
-                        className="act-play"
+                      <ActionButton
+                        size="sm"
+                        outline
+                        on={isLive}
                         onClick={() => {
                           if (!isLive) {
                             play(story.id, chapter);
@@ -227,7 +228,7 @@ export function StoryPage() {
                         aria-label={`${isLive && isPlaying ? "Pause" : "Play"} ${chapter.title}`}
                       >
                         {isLive && isPlaying ? "Pause" : "Play"}
-                      </button>
+                      </ActionButton>
                     </span>
 
                     {progress > 0 && (

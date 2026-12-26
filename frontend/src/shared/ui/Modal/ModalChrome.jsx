@@ -3,8 +3,6 @@ import "./modal.css";
 import "../Button/button.css";
 import "../FormField/form-field.css";
 
-const buttonClassName = "btn modal-action-button";
-
 export function ModalHeader({ title, titleId, onClose, closeDisabled = false, eyebrow, closeRef }) {
   return (
     <header className="form-panel-header">
@@ -53,7 +51,7 @@ export function ModalFooter({
           <button
             ref={secondaryButtonRef}
             type="button"
-            className={`${buttonClassName} btn-outline`}
+            className="btn btn-outline"
             onClick={onSecondary}
             disabled={secondaryDisabled}
           >
@@ -61,7 +59,7 @@ export function ModalFooter({
           </button>
           <button
             type={primaryType}
-            className={`${buttonClassName} ${primaryClassName}`}
+            className={`btn ${primaryClassName}`}
             onClick={primaryType === "button" ? onPrimary : undefined}
             disabled={primaryDisabled}
           >

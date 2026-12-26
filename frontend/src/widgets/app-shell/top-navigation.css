@@ -55,7 +55,7 @@
 
     /* Keep the icons, drop the words */
     .top-actions .btn {
-      width: var(--control-h-lg);
+      width: var(--btn-h);
       gap: 0;
       padding: 0;
       font-size: 0;

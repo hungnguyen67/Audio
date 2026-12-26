@@ -171,13 +171,6 @@
     padding: var(--gap-3) var(--gap-5);
   }
 
-  /* Compact dialogs shrink their fields to 34px, so their actions follow */
-  .modal--compact .form-footer-buttons .btn {
-    min-height: 34px;
-    padding: 0 var(--gap-3);
-    font-size: var(--fs-3);
-  }
-
   /* Denser variant used by the compact editor dialogs */
   .modal--compact .form-group {
     margin-bottom: var(--gap-4);

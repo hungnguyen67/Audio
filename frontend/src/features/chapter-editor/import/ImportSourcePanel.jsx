@@ -1,9 +1,27 @@
 import { useState } from "react";
 import { FileText, Link2 } from "lucide-react";
+import { Segmented } from "../../../shared/ui";
 import { useEditorContext } from "../model/EditorContext";
 import { FileImportPanel } from "./FileImportPanel";
 import { UrlImportPanel } from "./UrlImportPanel";
 import "./import-panel.css";
+
+const SOURCES = [
+  {
+    id: "file",
+    label: "File",
+    icon: <FileText size={14} aria-hidden="true" />,
+    tabId: "chapter-import-tab-file",
+    controls: "chapter-import-content",
+  },
+  {
+    id: "url",
+    label: "Link",
+    icon: <Link2 size={14} aria-hidden="true" />,
+    tabId: "chapter-import-tab-url",
+    controls: "chapter-import-content",
+  },
+];
 
 export function ImportSourcePanel() {
   const { state, busy } = useEditorContext();
@@ -28,34 +46,15 @@ export function ImportSourcePanel() {
               read
             </span>
           )}
-          <div className="chapter-import-tabs" role="tablist" aria-label="Import source">
-            <button
-              type="button"
-              role="tab"
-              id="chapter-import-tab-file"
-              aria-selected={source === "file"}
-              aria-controls="chapter-import-content"
-              className={`chapter-import-tab${source === "file" ? " is-active" : ""}`}
-              onClick={() => setSource("file")}
-              disabled={busy}
-            >
-              <FileText size={14} aria-hidden="true" />
-              File
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="chapter-import-tab-url"
-              aria-selected={source === "url"}
-              aria-controls="chapter-import-content"
-              className={`chapter-import-tab${source === "url" ? " is-active" : ""}`}
-              onClick={() => setSource("url")}
-              disabled={busy}
-            >
-              <Link2 size={14} aria-hidden="true" />
-              Link
-            </button>
-          </div>
+          <Segmented
+            className="chapter-import-tabs"
+            size="sm"
+            label="Import source"
+            value={source}
+            options={SOURCES}
+            onChange={setSource}
+            disabled={busy}
+          />
         </div>
       </div>
       <div

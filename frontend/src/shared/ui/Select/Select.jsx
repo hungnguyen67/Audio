@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { placeBox } from "../Popover/popover";
 import "./select.css";
 
 /**
@@ -29,14 +30,8 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
     const rect = wrap.current?.getBoundingClientRect();
     if (!rect) return;
     const height = Math.min(options.length * 32 + 12, 264);
-    // Flip above the trigger when the panel would hang off the bottom.
-    const up = window.innerHeight - rect.bottom < height + 6 && rect.top > height + 6;
-    setBox({
-      left: rect.left,
-      width: rect.width,
-      top: up ? rect.top - height - 6 : rect.bottom + 6,
-      maxHeight: height,
-    });
+    const { left, top } = placeBox(rect, { width: rect.width, height, align: "start" });
+    setBox({ left, top, width: rect.width, maxHeight: height });
     setCursor(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };

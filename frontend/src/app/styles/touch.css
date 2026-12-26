@@ -28,9 +28,15 @@
       background: var(--surface-high);
     }
 
-    .card-manage:active {
+    .card-manage:active,
+    .action:active:not(:disabled) {
       color: var(--on-surface);
       background: var(--surface-c);
+    }
+
+    .action--on:active:not(:disabled) {
+      color: var(--on-danger);
+      background: var(--danger-fill);
     }
 
     .btn:active:not(:disabled) {
@@ -72,12 +78,7 @@
     }
 
     .menu-item--danger:active {
-      background: rgb(209 67 58 / 0.14);
-    }
-
-    .tbtn:active:not(:disabled) {
-      color: var(--on-surface);
-      background: var(--surface-c);
+      background: var(--danger-soft);
     }
 
     /* Touching the waveform previews the same tint a pointer gets */

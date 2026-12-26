@@ -1,0 +1,64 @@
+@layer components {
+  /* A source picker: one strip, one kind of tab. Height, side padding, radius and type are read
+     from the variables below, so `md` (composer) and `sm` (import panel) are one edit away. */
+  .seg {
+    --seg-pad: 3px;
+    --seg-bd: 0px;
+    --seg-r: var(--r);
+    --seg-h: 28px;
+    --seg-px: var(--g-md);
+    --seg-item-r: var(--r-sm);
+    --seg-fs: 12px;
+    --seg-lh: 16px;
+    --seg-gap: 0px;
+    display: flex;
+    gap: 2px;
+    padding: var(--seg-pad);
+    background: var(--surface-c);
+    border: var(--seg-bd) solid var(--outline-v);
+    border-radius: var(--seg-r);
+  }
+
+  .seg--sm {
+    --seg-pad: 2px;
+    --seg-bd: 1px;
+    --seg-r: var(--r-sm);
+    --seg-h: 24px;
+    --seg-px: 9px;
+    --seg-item-r: 4px;
+    --seg-fs: 11px;
+    --seg-lh: 1;
+    --seg-gap: 5px;
+  }
+
+  .seg-item {
+    display: inline-flex;
+    height: var(--seg-h);
+    align-items: center;
+    justify-content: center;
+    gap: var(--seg-gap);
+    padding: 0 var(--seg-px);
+    color: var(--outline);
+    background: none;
+    border: 0;
+    border-radius: var(--seg-item-r);
+    font-family: var(--font-body);
+    font-size: var(--seg-fs);
+    font-weight: 500;
+    line-height: var(--seg-lh);
+    transition:
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state);
+  }
+
+  .seg-item:hover:not(:disabled),
+  .seg-item[aria-selected="true"] {
+    color: var(--on-surface);
+    background: var(--surface-high);
+  }
+
+  .seg-item:disabled {
+    cursor: wait;
+    opacity: 0.55;
+  }
+}

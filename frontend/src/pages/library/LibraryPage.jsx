@@ -5,7 +5,7 @@ import { deleteStory, fetchStories, selectStories, selectStoriesStatus } from ".
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { VOICES } from "../../features/audio-player/config";
-import { ConfirmDialog, Select, toast } from "../../shared/ui";
+import { ActionButton, ConfirmDialog, Select, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import { StoryMenu } from "./StoryMenu";
@@ -190,8 +190,8 @@ export function LibraryPage() {
 
               <div className="card-foot">
                 <span className="slug">{slugOf(story)}</span>
-                <button
-                  type="button"
+                <ActionButton
+                  square
                   className="card-manage"
                   data-menu={story.id}
                   onClick={(event) => openMenu(event, story)}
@@ -215,7 +215,7 @@ export function LibraryPage() {
                     <circle cx="12" cy="12" r="1.4" />
                     <circle cx="18" cy="12" r="1.4" />
                   </svg>
-                </button>
+                </ActionButton>
               </div>
             </article>
           );

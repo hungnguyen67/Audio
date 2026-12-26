@@ -4,7 +4,7 @@ import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { selectStories, selectStoryById } from "../../entities/story";
-import { Select } from "../../shared/ui";
+import { ActionButton, Select } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
@@ -17,15 +17,15 @@ function RailStrip({ onClose }) {
   return (
     <div className="rail-strip">
       <span className="eyebrow">Now playing</span>
-      <button
-        type="button"
-        className="rail-close"
+      <ActionButton
+        size="xs"
+        square
         onClick={onClose}
         aria-label="Hide the player"
         title="Hide the player"
       >
         <X size={15} strokeWidth={1.7} aria-hidden="true" />
-      </button>
+      </ActionButton>
     </div>
   );
 }

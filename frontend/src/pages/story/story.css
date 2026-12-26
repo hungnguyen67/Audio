@@ -198,39 +198,6 @@
     gap: var(--g-xs);
   }
 
-  .act-play {
-    height: 26px;
-    min-width: 56px;
-    padding: 0 12px;
-    color: var(--on-variant);
-    background: var(--surface-c);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 24px;
-    transition:
-      color var(--dur-state) var(--ease-state),
-      background-color var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state);
-  }
-
-  .act-play:hover {
-    color: var(--on-surface);
-    background: var(--surface-high);
-    border-color: var(--line-strong);
-  }
-
-  .chapters-row.is-live .act-play {
-    color: var(--on-danger);
-    background: var(--danger-fill);
-    border-color: rgb(255 180 171 / 0.24);
-  }
-
-  .chapters-row.is-live .act-play:hover {
-    background: var(--danger-fill-hover);
-  }
-
   .shelf-empty {
     padding: var(--g-2xl) 0;
     color: var(--outline);

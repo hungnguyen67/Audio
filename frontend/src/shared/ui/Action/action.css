@@ -1,0 +1,100 @@
+@layer components {
+  /* One control for every small action, and the only place its size is written down:
+     height, side padding, minimum width, radius and type all read from these five
+     properties, so a row button and a transport step never drift apart. */
+  .action {
+    --action-h: 32px;
+    --action-px: 0px;
+    --action-min: 0px;
+    --action-r: var(--r);
+    --action-fs: 13px;
+    --action-lh: 18px;
+    display: inline-flex;
+    height: var(--action-h);
+    min-width: var(--action-min);
+    align-items: center;
+    justify-content: center;
+    gap: var(--g-xs);
+    padding: 0 var(--action-px);
+    color: var(--on-variant);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--action-r);
+    font-family: var(--font-body);
+    font-size: var(--action-fs);
+    font-weight: 500;
+    line-height: var(--action-lh);
+    white-space: nowrap;
+    transition:
+      color var(--dur-state) var(--ease-state),
+      background-color var(--dur-state) var(--ease-state),
+      border-color var(--dur-state) var(--ease-state),
+      opacity var(--dur-state) var(--ease-state);
+  }
+
+  .action:hover:not(:disabled) {
+    color: var(--on-surface);
+    background: var(--surface-high);
+  }
+
+  .action:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  /* A button that has to read as a button: outlined, 12px of side padding */
+  .action--outline {
+    --action-px: 12px;
+    background: var(--surface-c);
+    border-color: var(--outline-v);
+  }
+
+  .action--outline:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+
+  /* Chapter rows: the smallest text button in the app */
+  .action--sm {
+    --action-h: 26px;
+    --action-min: 56px;
+    --action-r: var(--r-sm);
+    --action-fs: 12px;
+    --action-lh: 22px;
+  }
+
+  /* Close buttons and other single-glyph controls */
+  .action--xs {
+    --action-h: 24px;
+    --action-r: var(--r-sm);
+  }
+
+  /* Transport steps keep the mono digits and the pill shape */
+  .action--mono {
+    --action-min: 40px;
+    --action-fs: 12px;
+    --action-lh: 16px;
+    font-family: var(--font-mono);
+  }
+
+  .action--pill {
+    --action-r: var(--r-full);
+  }
+
+  /* Square: width follows the height, so one number sizes the whole box */
+  .action--square {
+    --action-px: 0px;
+    aspect-ratio: 1;
+  }
+
+  /* The one filled action on a row: the chapter the player holds */
+  .action--on {
+    color: var(--on-danger);
+    background: var(--danger-fill);
+    border-color: rgb(255 180 171 / 0.24);
+  }
+
+  .action--on:hover:not(:disabled) {
+    color: var(--on-danger);
+    background: var(--danger-fill-hover);
+  }
+}

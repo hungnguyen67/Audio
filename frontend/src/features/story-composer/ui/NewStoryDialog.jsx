@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FileUp, X } from "lucide-react";
 import { GENERATE_RATES, VOICES, usePlayer } from "../../audio-player";
-import { Select } from "../../../shared/ui";
+import { Segmented, Select } from "../../../shared/ui";
 import { useComposer } from "../model/useComposer";
 import "./composer.css";
 
@@ -68,20 +68,13 @@ export function NewStoryDialog({ onClose }) {
 
         <div className="composer-body">
           <div className="cwrite">
-            <div className="ctabs" role="tablist" aria-label="Where the text comes from">
-              {tabs.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  className="ctab"
-                  aria-selected={tab === item.id}
-                  onClick={() => setTab(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              className="ctabs"
+              label="Where the text comes from"
+              value={tab}
+              options={tabs}
+              onChange={setTab}
+            />
 
             {tab === "paste" && (
               <div className="cpanel" role="tabpanel">
