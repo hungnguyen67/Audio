@@ -52,7 +52,7 @@ Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one 
 
 **Library**
 
-- Card grid, four wide on a 1440 px window — five once the player rail is put away — collapsing to an auto-fill grid on smaller screens. Each card draws a single-hue cover from its shelf position and carries the chapter count and audio readiness.
+- Card grid, three wide on a 1440 px window — four once the player rail is put away — collapsing to an auto-fill grid on smaller screens. Each card draws a single-hue cover from its shelf position and carries the chapter count, audio readiness, and its slug.
 - Search across titles and slugs, `/` focuses the field. There is no filter bar and no sort control: the server's recency order stands, with the story in the rail pinned on top and marked *Listening*.
 - The card menu holds *Play from start* and *Delete story*; deleting asks once and takes the chapters and their audio with it.
 
@@ -196,6 +196,6 @@ The cache is per chapter, not global: two chapters with identical text are still
 
 ## Not in this build
 
-Deliberately absent, and removed rather than left half-working: cover editing, audio download/merge, and a Settings page (the sidebar entry stays a placeholder). Two choices are load-bearing, not gaps: **the chapter row itself is the play button** (no per-row dial), and **voice lives in the composer**, so the rail holds only speed and volume.
+Deliberately absent, and removed rather than left half-working: cover editing, audio download/merge, and a Settings page. Two choices are load-bearing, not gaps: **the chapter row itself is the play button** (no per-row dial), and **voice lives in the composer**, so the rail holds only speed and volume.
 
 There is no licence file yet — treat the code as private until one is added.

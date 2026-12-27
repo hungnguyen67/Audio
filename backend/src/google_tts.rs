@@ -228,9 +228,11 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
         "1".into(),
     ]);
     args.push(output.to_string_lossy().into_owned());
-    crate::audio::run_ffmpeg(ffmpeg, &args)
-        .await
-        .map_err(|error| format!("Could not join the Google TTS pieces: {error}"))?;
+    if crate::audio::run_ffmpeg(ffmpeg, &args).await.is_err() {
+        // A join that FFmpeg cannot build must not fail the chapter: raw frame concatenation
+        // still reads correctly, it only keeps Google's own irregular gaps.
+        return Ok(blobs.concat());
+    }
     tokio::fs::read(&output)
         .await
         .map_err(|error| format!("Could not read the joined Google TTS audio: {error}"))
@@ -291,6 +293,12 @@ fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<(String, boo
     let mut size = 0;
     for (unit, hard) in units {
         if unit.is_empty() {
+            continue;
+        }
+        // A piece of bare punctuation (a lone `"`, `!` or `】` sitting on its own line) is spoken
+        // as pure silence by Google; after the trims such an input carries no frames at all and
+        // `concat` aborts the whole chunk with "Invalid data found". Drop it before it is asked.
+        if !unit.chars().any(char::is_alphanumeric) {
             continue;
         }
         let width = unit.chars().count();

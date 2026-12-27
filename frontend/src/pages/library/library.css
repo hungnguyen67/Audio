@@ -80,8 +80,8 @@
     display: none;
   }
 
-  /* Card grid: the window decides the tracks; from 1440px the count is fixed at four
-     while the rail holds its 320px and five once the rail is put away. */
+  /* Card grid: the window decides the tracks; from 1440px the count is fixed at three
+     while the rail holds its 320px and four once the rail is put away. */
   .grid {
     display: grid;
     gap: var(--g-lg);
@@ -90,11 +90,11 @@
 
   @media (min-width: 1440px) {
     .grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .app.is-plain .grid {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 
@@ -215,9 +215,25 @@
   .card-foot {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--g-sm);
     margin-top: auto;
+  }
+
+  /* The slug anchors the foot on the left, so the menu keeps to the right edge */
+  .slug {
+    overflow: hidden;
+    min-width: 0;
+    flex: 1;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card.is-active .slug {
+    color: var(--on-variant);
   }
 
   .card.is-leaving {

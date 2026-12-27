@@ -115,10 +115,6 @@
     fill: none;
   }
 
-  .nav-item[aria-disabled="true"] {
-    cursor: default;
-  }
-
   .nav-item:hover {
     color: var(--on-surface);
     background: var(--surface-c);
