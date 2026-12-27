@@ -7,47 +7,35 @@ use tokio::process::Command;
 use crate::log_line;
 
 const FFMPEG_TIMEOUT_SECS: u64 = 1800;
-/// Longest pause we let a sentence keep, in seconds (`AUDIO_PAUSE_SECONDS`).
+/// Longest pause a chunk may keep, in seconds (`AUDIO_PAUSE_SECONDS`).
 ///
-/// Google's own joins already set the pacing (`SENTENCE_GAP_SECS` in
-/// `google_tts.rs` keeps ~0.45 s between sentences), so this is only a safety net
-/// for the ~0.9 s gaps that Edge leaves behind and for any stray long silence.
-const DEFAULT_PAUSE_SECONDS: f64 = 0.45;
-/// A pause must be at least this much longer than the kept part before it is cut,
-/// so only the long sentence gaps are touched and short breaths stay natural.
-const PAUSE_HEADROOM_SECONDS: f64 = 0.16;
+/// Both engines leave their own silence behind punctuation: Edge up to 0.9 s at a
+/// sentence end, Google's own joins 0.3-0.9 s inside a piece. The clamp keeps the
+/// reading at an audiobook pace without touching the comma-length breaths, which
+/// sit far below this ceiling.
+const DEFAULT_PAUSE_SECONDS: f64 = 0.75;
 
-const EDGE_TRIM: &str = "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.05,\
-areverse,asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:start_silence=0.08,\
-areverse,asetpts=PTS-STARTPTS";
+/// Leading silence is trimmed to a short edge so no consonant is clipped.
+const EDGE_TRIM_LEAD: &str = "silenceremove=start_periods=1:start_duration=0.1:start_threshold=-50dB:\
+start_silence=0.05,asetpts=PTS-STARTPTS";
 
-/// Outer-edge trim plus pause shaping.
+/// Lead trim plus the pause ceiling.
 ///
-/// Both engines leave ~0.9 s of silence at every sentence end, which makes the
-/// narration sound halting: one second out of four in a chapter was silence.
-/// The trailing `silenceremove` clamps every pause longer than
-/// `keep + headroom` down to `keep`, so sentences flow at a normal audiobook
-/// pace while commas and short breaths are untouched. Only silence is cut:
-/// speech samples are preserved.
+/// Two `silenceremove` instances is the limit: FFmpeg silently ignores a third one
+/// in the same chain, which is why the old three-instance graph (lead trim, tail
+/// trim, clamp) never clamped anything — chapters kept Edge's 0.9 s sentence gaps.
+/// The clamp also settles the tail of a chunk, so seams no longer collapse to the
+/// trimmed edge, and it is the last filter that shapes the silence.
 fn trim_filter() -> &'static str {
     static FILTER: OnceLock<String> = OnceLock::new();
     FILTER.get_or_init(|| {
         let keep = std::env::var("AUDIO_PAUSE_SECONDS")
             .ok()
             .and_then(|value| value.trim().parse::<f64>().ok())
-            .filter(|value| value.is_finite())
+            .filter(|value| value.is_finite() && *value > 0.0)
             .unwrap_or(DEFAULT_PAUSE_SECONDS)
-            .clamp(0.0, 0.6);
-        let mut filter = EDGE_TRIM.to_string();
-        if keep > 0.0 {
-            filter.push_str(&format!(
-                ",silenceremove=stop_periods=-1:stop_duration={:.2}:stop_threshold=-45dB:stop_silence={:.2}",
-                keep + PAUSE_HEADROOM_SECONDS,
-                keep
-            ));
-        }
-        filter.push_str(",asetpts=PTS-STARTPTS");
-        filter
+            .clamp(0.1, 1.5);
+        format!("{EDGE_TRIM_LEAD},silenceremove=stop_periods=-1:stop_threshold=-40dB:stop_silence={keep:.2}")
     })
 }
 

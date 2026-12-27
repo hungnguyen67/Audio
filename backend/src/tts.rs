@@ -1,7 +1,7 @@
 use futures_util::{SinkExt, StreamExt};
 use std::fmt;
 use std::sync::atomic::{AtomicI64, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -437,7 +437,7 @@ impl Tts {
         let ssml = format!(
             "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='{}'><prosody pitch='+0Hz' rate='{percent:+}%' volume='+0%'>{}</prosody></voice></speak>",
             speech_voice_name(EDGE_VOICE.trim_start_matches("edge:")),
-            escape_xml(text)
+            ssml_body(text)
         );
         let request_id = uuid::Uuid::new_v4().simple().to_string();
         let ssml_message = format!(
@@ -523,8 +523,66 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|window| window == needle)
 }
 
-fn escape_xml(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+/// Breath inserted after a comma, semicolon or colon, in milliseconds
+/// (`TTS_CLAUSE_BREAK_MS`, 0 to switch the breaks off).
+///
+/// Edge carries the punctuation on its own: a comma gets whatever 40-350 ms it
+/// chooses, a sentence end up to 900 ms. The break gives every comma the same
+/// small lift so clauses stop running together, and the pause ceiling in
+/// `audio.rs` keeps the sentence ends at an audiobook length.
+fn clause_break_ms() -> u64 {
+    static BREAK: OnceLock<u64> = OnceLock::new();
+    *BREAK.get_or_init(|| {
+        std::env::var("TTS_CLAUSE_BREAK_MS")
+            .ok()
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .unwrap_or(150)
+            .min(600)
+    })
+}
+
+fn push_escaped(out: &mut String, character: char) {
+    match character {
+        '&' => out.push_str("&amp;"),
+        '<' => out.push_str("&lt;"),
+        '>' => out.push_str("&gt;"),
+        _ => out.push(character),
+    }
+}
+
+/// SSML body for a chunk: the text escaped, with a `<break>` after every clause
+/// mark that closes a word.
+///
+/// A mark only earns a break when a space (or the end) follows it, so `3,5`,
+/// `12:30` and `TP.HCM` stay whole, and the quotes that trail a comma are read
+/// before the silence starts: `"xin chào,"` breaks after the closing quote.
+fn ssml_body(text: &str) -> String {
+    ssml_body_with(text, clause_break_ms())
+}
+
+fn ssml_body_with(text: &str, break_ms: u64) -> String {
+    let mut out = String::with_capacity(text.len() + 64);
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        push_escaped(&mut out, character);
+        if break_ms == 0 || !matches!(character, ',' | ';' | ':' | '，' | '；' | '：') {
+            continue;
+        }
+        while let Some(next) = characters.peek().copied() {
+            if matches!(next, '"' | '\'' | '”' | '’' | ')' | ']' | '»') {
+                push_escaped(&mut out, next);
+                characters.next();
+            } else {
+                break;
+            }
+        }
+        match characters.peek() {
+            None => out.push_str(&format!("<break time=\"{break_ms}ms\"/>")),
+            Some(next) if next.is_whitespace() => out.push_str(&format!("<break time=\"{break_ms}ms\"/>")),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Expands a short voice name (`vi-VN-HoaiMyNeural`) into the full service name the
@@ -562,6 +620,30 @@ fn date_string() -> String {
 #[cfg(test)]
 mod tests {
     use super::speech_voice_name;
+
+    #[test]
+    fn clause_marks_take_a_break_but_numbers_do_not() {
+        let body = super::ssml_body_with("Giá là 3,5 triệu, lúc 12:30 chiều; thôi.", 150);
+        assert_eq!(body.matches("<break time=\"150ms\"/>").count(), 2, "{body}");
+        assert!(body.contains("3,5 triệu"), "a decimal comma must stay whole: {body}");
+        assert!(body.contains("12:30"), "a clock time must stay whole: {body}");
+        assert!(body.starts_with("Giá là 3,5 triệu,<break"), "{body}");
+    }
+
+    #[test]
+    fn breaks_wait_for_the_closing_quote_and_escape_markup() {
+        let body = super::ssml_body_with("Anh ấy nói: \"Ừ, đúng.\" & cười <to>.", 150);
+        assert!(body.contains("nói:<break time=\"150ms\"/>"), "{body}");
+        assert!(body.contains("Ừ,<break time=\"150ms\"/> đúng."), "{body}");
+        assert!(body.contains("&amp;") && body.contains("&lt;to&gt;"), "{body}");
+        assert!(body.contains("đúng.\"") , "the sentence period is left to the pause ceiling: {body}");
+    }
+
+    #[test]
+    fn a_zero_break_leaves_the_text_untouched() {
+        let text = "Một, hai; ba: bốn.";
+        assert_eq!(super::ssml_body_with(text, 0), text);
+    }
 
     #[tokio::test]
     #[ignore]

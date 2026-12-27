@@ -150,12 +150,16 @@ pub fn split_tts_content(content: &str, max_words: usize, max_bytes: Option<usiz
         .collect())
 }
 
+/// Fingerprint of one chunk's audio. It carries the assembly version because that
+/// version also covers how the text is rendered (SSML breaks), so a change in the
+/// pacing re-renders the chunks instead of reusing audio cut by the old rules.
 pub fn hash_chunk(chunk: &Chunk) -> String {
     let fingerprint = [
         chunk.text.as_str(),
         chunk.replacement.as_str(),
         if chunk.is_isolated { "1" } else { "0" },
         if chunk.is_isolated { "no-silence-v2" } else { "" },
+        AUDIO_ASSEMBLY_VERSION,
     ]
     .join("\0");
     hex::encode(Sha256::digest(fingerprint.as_bytes()))

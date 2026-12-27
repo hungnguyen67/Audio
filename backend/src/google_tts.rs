@@ -50,13 +50,13 @@ impl GoogleTts {
     }
 
     pub async fn synthesize(&self, text: &str) -> Result<Vec<u8>, String> {
-        let pieces = split_text(text, self.max_chars);
-        if pieces.is_empty() {
+        let blocks = split_text_blocks(text, self.max_chars);
+        if blocks.is_empty() {
             return Err("The text is empty, nothing to read with Google TTS.".into());
         }
-        let mut blobs = Vec::with_capacity(pieces.len());
-        for batch in pieces.chunks(TTS_FALLBACK_BATCH) {
-            let results = join_all(batch.iter().map(|piece| self.fetch(piece))).await;
+        let mut blobs = Vec::with_capacity(blocks.len());
+        for batch in blocks.chunks(TTS_FALLBACK_BATCH) {
+            let results = join_all(batch.iter().map(|(piece, _)| self.fetch(piece))).await;
             for result in results {
                 blobs.push(result?);
             }
@@ -64,7 +64,7 @@ impl GoogleTts {
         if blobs.len() == 1 {
             return Ok(blobs.remove(0));
         }
-        join_pieces(&pieces, blobs).await
+        join_pieces(&blocks, blobs).await
     }
 
     async fn fetch(&self, piece: &str) -> Result<Vec<u8>, String> {
@@ -107,20 +107,28 @@ fn is_mp3(body: &[u8]) -> bool {
 ///
 /// Every piece still keeps `LEAD_SILENCE_SECS` at the head and `TAIL_SILENCE_SECS`
 /// at the tail, so the total pause after joining is:
-/// - end of sentence: 0.04 + 0.36 + 0.05 = 0.45 s (≈ 0.22 s at 2x) — an unhurried
-///   reading with room to breathe, not the abrupt 0.86 s Google defaults to;
-/// - after a comma/semicolon/colon: 0.04 + 0.06 + 0.05 = 0.15 s (≈ 75 ms at 2x),
-///   enough to keep the two halves apart;
+/// - end of a paragraph: 0.05 + 0.78 + 0.04 = 0.87 s — the ear needs a longer
+///   breath there than at a sentence, or two paragraphs run into each other;
+/// - end of a sentence: 0.05 + 0.50 + 0.04 = 0.59 s (≈ 0.24 s at 2x) — an
+///   unhurried reading with room to breathe, not the abrupt 0.86 s Google
+///   defaults to;
+/// - after a comma/semicolon/colon: 0.05 + 0.18 + 0.04 = 0.27 s (≈ 0.11 s at 2x),
+///   the small lift that keeps two clauses from running together;
 /// - a cut inside a clause (only for clauses longer than the character limit):
 ///   0 s, so the words run on instead of producing a fake break.
-const SENTENCE_GAP_SECS: f64 = 0.36;
-const CLAUSE_GAP_SECS: f64 = 0.06;
+const SENTENCE_GAP_SECS: f64 = 0.50;
+const CLAUSE_GAP_SECS: f64 = 0.18;
+const PARAGRAPH_GAP_SECS: f64 = 0.78;
 const LEAD_SILENCE_SECS: f64 = 0.05;
 const TAIL_SILENCE_SECS: f64 = 0.04;
 const FADE_IN_SECS: f64 = 0.008;
 
-/// Silence to insert after a piece, decided by its trailing punctuation.
-fn join_gap_secs(piece: &str) -> f64 {
+/// Silence to insert after a piece, decided by its trailing punctuation and by
+/// whether the next piece opens a new paragraph.
+fn join_gap_secs(piece: &str, ends_paragraph: bool) -> f64 {
+    if ends_paragraph {
+        return PARAGRAPH_GAP_SECS;
+    }
     let last = piece
         .trim_end()
         .trim_end_matches(['"', '\'', '”', '’', ')', ']'])
@@ -142,7 +150,7 @@ fn join_gap_secs(piece: &str) -> f64 {
 ///    drifts. Here each piece is trimmed at both ends and then given **silence
 ///    that follows the punctuation** (`join_gap_secs`), which keeps the rhythm
 ///    steady at any playback speed.
-async fn join_pieces(pieces: &[String], blobs: Vec<Vec<u8>>) -> Result<Vec<u8>, String> {
+async fn join_pieces(blocks: &[(String, bool)], blobs: Vec<Vec<u8>>) -> Result<Vec<u8>, String> {
     let Some(ffmpeg) = crate::audio::ffmpeg_path() else {
         return Ok(blobs.concat());
     };
@@ -180,7 +188,8 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
             fade = FADE_IN_SECS,
         ));
         if index < last_index {
-            let gap = join_gap_secs(&pieces[index]);
+            let ends_paragraph = blocks.get(index + 1).is_some_and(|(_, opens)| *opens);
+            let gap = join_gap_secs(&blocks[index].0, ends_paragraph);
             if gap > 0.0 {
                 filter.push_str(&format!(",apad=pad_dur={gap:.3}"));
             }
@@ -239,7 +248,10 @@ areverse,asetpts=PTS-STARTPTS,afade=t=in:st=0:d={fade:.3}",
 /// Every piece is `trim()`-ed and whitespace-collapsed, so no `\n`, tab or double
 /// space reaches Google's `q=` — those are exactly the characters that used to
 /// insert phantom breaks when the audio was joined.
-pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
+///
+/// Each piece is paired with whether it *opens* a paragraph, which is what tells
+/// the join how long the pause after the previous piece should be.
+pub fn split_text_blocks(text: &str, max_chars: usize) -> Vec<(String, bool)> {
     let mut units: Vec<(String, bool)> = Vec::new();
     for block in text.split('\n') {
         let mut parts = Vec::new();
@@ -262,13 +274,20 @@ pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     merge_units(units, max_chars)
 }
 
+/// The piece texts on their own, for the tests that only care about where the cuts land.
+#[cfg(test)]
+pub fn split_text(text: &str, max_chars: usize) -> Vec<String> {
+    split_text_blocks(text, max_chars).into_iter().map(|(piece, _)| piece).collect()
+}
+
 /// Merges the small units back into pieces close to the limit, which means fewer
 /// seams and more context for Google to read naturally. A unit flagged `hard`
 /// (the start of a paragraph, i.e. right after `\n`) always opens a new piece, so
 /// a paragraph boundary is never merged away.
-fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<String> {
-    let mut pieces: Vec<String> = Vec::new();
+fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<(String, bool)> {
+    let mut pieces: Vec<(String, bool)> = Vec::new();
     let mut current = String::new();
+    let mut opens_paragraph = false;
     let mut size = 0;
     for (unit, hard) in units {
         if unit.is_empty() {
@@ -278,18 +297,20 @@ fn merge_units(units: Vec<(String, bool)>, max_chars: usize) -> Vec<String> {
         if current.is_empty() {
             size = width;
             current = unit;
+            opens_paragraph = hard;
         } else if !hard && size + 1 + width <= max_chars {
             current.push(' ');
             current.push_str(&unit);
             size += 1 + width;
         } else {
-            pieces.push(std::mem::take(&mut current));
+            pieces.push((std::mem::take(&mut current), opens_paragraph));
             size = width;
             current = unit;
+            opens_paragraph = hard;
         }
     }
     if !current.is_empty() {
-        pieces.push(current);
+        pieces.push((current, opens_paragraph));
     }
     pieces
 }
@@ -373,7 +394,7 @@ fn split_at_whitespace(clause: &str, max_chars: usize) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{join_gap_secs, split_text, CLAUSE_GAP_SECS, SENTENCE_GAP_SECS};
+    use super::{join_gap_secs, split_text, split_text_blocks, CLAUSE_GAP_SECS, PARAGRAPH_GAP_SECS, SENTENCE_GAP_SECS};
 
     #[test]
     fn keeps_pieces_under_the_limit() {
@@ -459,10 +480,28 @@ mod tests {
 
     #[test]
     fn gap_follows_the_trailing_punctuation() {
-        assert_eq!(join_gap_secs("The cat sits on the porch."), SENTENCE_GAP_SECS);
-        assert_eq!(join_gap_secs("It stretches!\""), SENTENCE_GAP_SECS);
-        assert_eq!(join_gap_secs("in the kitchen,"), CLAUSE_GAP_SECS);
-        assert_eq!(join_gap_secs("She said:"), CLAUSE_GAP_SECS);
-        assert_eq!(join_gap_secs("as if washed"), 0.0);
+        assert_eq!(join_gap_secs("The cat sits on the porch.", false), SENTENCE_GAP_SECS);
+        assert_eq!(join_gap_secs("It stretches!\"", false), SENTENCE_GAP_SECS);
+        assert_eq!(join_gap_secs("in the kitchen,", false), CLAUSE_GAP_SECS);
+        assert_eq!(join_gap_secs("She said:", false), CLAUSE_GAP_SECS);
+        assert_eq!(join_gap_secs("as if washed", false), 0.0);
+    }
+
+    #[test]
+    fn a_paragraph_end_outranks_the_sentence_pause() {
+        assert_eq!(join_gap_secs("The cat sits on the porch.", true), PARAGRAPH_GAP_SECS);
+        assert_eq!(join_gap_secs("in the kitchen,", true), PARAGRAPH_GAP_SECS);
+        assert!(PARAGRAPH_GAP_SECS > SENTENCE_GAP_SECS && SENTENCE_GAP_SECS > CLAUSE_GAP_SECS);
+    }
+
+    #[test]
+    fn marks_the_piece_that_opens_a_paragraph() {
+        let blocks = split_text_blocks("First paragraph here.\nSecond paragraph here.", 190);
+        assert_eq!(blocks.len(), 2);
+        assert!(!blocks[1].0.is_empty() && blocks[1].1, "the second piece opens a paragraph");
+        assert!(blocks[0].1, "the very first piece opens the first paragraph");
+        // Two sentences inside one paragraph stay in one piece, so no paragraph flag floats.
+        let joined = split_text_blocks("One sentence. Two sentence.", 190);
+        assert_eq!(joined.len(), 1);
     }
 }
