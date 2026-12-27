@@ -189,7 +189,6 @@ export function LibraryPage() {
               </div>
 
               <div className="card-foot">
-                <span className="slug">{slugOf(story)}</span>
                 <ActionButton
                   square
                   className="card-manage"

@@ -247,24 +247,9 @@
   .card-foot {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--g-sm);
     margin-top: auto;
-  }
-
-  .slug {
-    overflow: hidden;
-    min-width: 0;
-    flex: 1;
-    color: var(--outline);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 16px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .card.is-active .slug {
-    color: var(--on-variant);
   }
 
   .card.is-leaving {
