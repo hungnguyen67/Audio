@@ -1,6 +1,5 @@
-import { useParams } from "react-router-dom";
-import { useSelector } from "react-redux";
-import { selectStoryById } from "../../../entities/story";
+import { useParams } from "../../../app/router";
+import { useStory } from "../../../entities/story";
 import { usePlayer } from "./usePlayer";
 
 /**
@@ -11,8 +10,8 @@ import { usePlayer } from "./usePlayer";
 export function useActiveStory() {
   const { current, loaded, isPlaying } = usePlayer();
   const { storyId } = useParams();
-  const playing = useSelector(selectStoryById(current?.storyId));
-  const routed = useSelector(selectStoryById(storyId));
+  const playing = useStory(current?.storyId);
+  const routed = useStory(storyId);
   const live = loaded || isPlaying ? playing : null;
   return live ?? routed ?? playing ?? null;
 }

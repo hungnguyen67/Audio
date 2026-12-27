@@ -5,8 +5,8 @@ export const STORAGE_KEYS = {
   playbackRate: "audio-playback-rate",
   generateRate: "audio-generate-rate",
   volume: "audio-volume",
-  importUrl: "audio-story:lastChapterImportUrl",
   lastPlayed: "audio-story:lastChapterPlayed",
+  railOpen: "audio-story:railOpen",
 };
 
 /** The chapter the app reopens on. Plain JSON helpers: no React, never throw. */

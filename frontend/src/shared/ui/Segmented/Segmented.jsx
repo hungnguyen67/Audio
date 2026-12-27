@@ -1,7 +1,7 @@
 import "./segmented.css";
 
 /**
- * One row of mutually exclusive tabs — the composer's source picker, the import panel's File/Link.
+ * One row of mutually exclusive tabs — the composer's source picker today.
  * The strip and the tab are sized only by the variables in segmented.css, so both places follow
  * `size` and never drift; anything page-specific (where the strip sits) comes in through className.
  */

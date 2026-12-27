@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { FileUp } from "lucide-react";
+import { FileUp } from "../../../shared/ui/icons";
 import { useEditorContext } from "../model/EditorContext";
 import { useEpubImport } from "./useEpubImport";
 import { useTxtImport } from "./useTxtImport";

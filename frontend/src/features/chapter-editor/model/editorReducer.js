@@ -4,7 +4,6 @@ const emptyPending = {
   mergedFrom: 0,
   fromTxt: false,
   fromEpub: false,
-  fromUrl: false,
 };
 
 export const initialEditorState = {

@@ -1,6 +1,5 @@
-import { NavLink } from "react-router-dom";
-import { useSelector } from "react-redux";
-import { selectStories } from "../../entities/story";
+import { Link, useRouter } from "../../app/router";
+import { useStories } from "../../entities/story";
 import { AccountBadge } from "./AccountBadge";
 import "./sidebar.css";
 
@@ -17,7 +16,8 @@ const ITEMS = [
 ];
 
 export function Sidebar() {
-  const stories = useSelector(selectStories);
+  const { items: stories } = useStories();
+  const { pathname } = useRouter();
 
   return (
     <aside className="sidebar">
@@ -47,9 +47,15 @@ export function Sidebar() {
             </>
           );
           return to ? (
-            <NavLink key={key} to={to} className="nav-item" title={label}>
+            <Link
+              key={key}
+              to={to}
+              className="nav-item"
+              title={label}
+              aria-current={pathname.startsWith(to) ? "page" : undefined}
+            >
               {body}
-            </NavLink>
+            </Link>
           ) : (
             /* The config's rows are all live, so they all take a hover; ours have
                no page yet, which `aria-disabled` says without killing the hover. */

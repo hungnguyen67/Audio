@@ -123,12 +123,11 @@
     line-height: 16px;
   }
 
-  /* Voice + speed: two native selects, 34px tall */
+  /* Speed alone at the top of the control column */
   .fields {
     display: grid;
     gap: var(--g-sm);
     margin-top: var(--g-lg);
-    grid-template-columns: 1fr 1fr;
   }
 
   .field {
@@ -138,7 +137,7 @@
     gap: var(--g-xs);
   }
 
-  /* Only the field's own caption: the select renders a span value of its own */
+  /* Only the field's own caption */
   .field > span {
     color: var(--outline);
     font-size: 10px;
@@ -148,12 +147,8 @@
     text-transform: uppercase;
   }
 
-  .field .select {
-    display: flex;
-  }
-
-  /* Volume: a bordered speaker button and one hairline track, the same 34px tall as the selects
-     above so the three controls read as one column */
+  /* Volume: a bordered speaker button and one hairline track, the same 34px tall as the gauge
+     above so the two controls read as one column */
   .field-volume {
     margin-top: var(--g-sm);
   }
@@ -164,6 +159,7 @@
     gap: var(--g-md);
   }
 
+  /* Bare glyph, no chrome: a 34px hit area whose icon sits on the track's centre line */
   .vol-mute {
     display: grid;
     width: var(--control-h);
@@ -173,17 +169,14 @@
     padding: 0;
     color: var(--on-variant);
     background: none;
-    border: 1px solid var(--outline-v);
+    border: 0;
     border-radius: var(--r-sm);
     cursor: pointer;
-    transition:
-      color var(--dur-state) var(--ease-state),
-      border-color var(--dur-state) var(--ease-state);
+    transition: color var(--dur-state) var(--ease-state);
   }
 
   .vol-mute:hover {
     color: var(--on-surface);
-    border-color: var(--line-strong);
   }
 
   /* Press flashes, nothing stays lit behind it */
@@ -199,62 +192,6 @@
   /* Muted keeps the pale accent on the glyph only: no filled block */
   .vol-mute.is-muted {
     color: var(--primary);
-    border-color: rgb(255 180 171 / 0.4);
-  }
-
-  /* The track is painted by the runnable track, so the 34px box still meets the button's height */
-  .vol-range {
-    flex: 1 1 auto;
-    height: 16px;
-    min-width: 0;
-    margin: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    background: none;
-    cursor: pointer;
-  }
-
-  .vol-range::-webkit-slider-runnable-track {
-    height: 4px;
-    background: linear-gradient(90deg, rgb(255 180 171 / 0.75) var(--vol), #262a33 var(--vol));
-    border-radius: var(--r-full);
-  }
-
-  .vol-range::-webkit-slider-thumb {
-    width: 12px;
-    height: 12px;
-    margin-top: -4px;
-    -webkit-appearance: none;
-    appearance: none;
-    background: var(--on-surface);
-    border: 0;
-    border-radius: var(--r-full);
-  }
-
-  .vol-range::-moz-range-track {
-    height: 4px;
-    background: #262a33;
-    border-radius: var(--r-full);
-  }
-
-  .vol-range::-moz-range-progress {
-    height: 4px;
-    background: rgb(255 180 171 / 0.75);
-    border-radius: var(--r-full);
-  }
-
-  .vol-range::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    background: var(--on-surface);
-    border: 0;
-    border-radius: var(--r-full);
-  }
-
-  .vol-range:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 4px;
-    border-radius: var(--r-full);
   }
 
   /* Nothing playing and nothing routed: the rail states that instead of guessing */
@@ -458,8 +395,32 @@
       gap: var(--g-xs);
     }
 
-    .fields .field > span {
-      display: none;
+    /* Docked, Speed runs on one line: caption, gauge, track, value */
+    .fields .speed {
+      display: flex;
+      align-items: center;
+      gap: var(--g-sm);
+    }
+
+    .fields .speed-head,
+    .fields .speed-row {
+      display: contents;
+    }
+
+    .fields .speed-caption {
+      order: 0;
+    }
+
+    .fields .speed-gauge {
+      order: 1;
+    }
+
+    .fields .speed .slider {
+      order: 2;
+    }
+
+    .fields .speed-value {
+      order: 3;
     }
 
     /* Docked, the volume keeps only the button and a short track */

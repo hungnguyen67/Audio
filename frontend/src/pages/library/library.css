@@ -80,54 +80,22 @@
     display: none;
   }
 
-  /* Filter chips + sort */
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--g-sm);
-    flex-wrap: wrap;
-    margin-bottom: var(--g-lg);
-  }
-
-  .toolbar-spacer {
-    flex: 1;
-  }
-
-  .chip {
-    display: inline-flex;
-    height: var(--control-h-sm);
-    align-items: center;
-    justify-content: center;
-    padding: 0 var(--g-md);
-    color: var(--on-variant);
-    background: transparent;
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-full);
-    font-family: var(--font-body);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 18px;
-    transition:
-      background-color var(--dur-state) var(--ease-state),
-      color var(--dur-state) var(--ease-state);
-  }
-
-  .chip:hover {
-    color: var(--on-surface);
-    background: var(--surface-c);
-  }
-
-  .chip[aria-pressed="true"] {
-    color: var(--on-danger);
-    background: var(--danger-fill);
-    border-color: rgb(255 180 171 / 0.22);
-  }
-
-  /* Card grid: 232px tracks, 16px gutters */
+  /* Card grid: the window decides the tracks; from 1500px the count is fixed at five
+     while the rail holds its 320px and six once the rail is put away. */
   .grid {
     display: grid;
     gap: var(--g-lg);
     grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  }
+
+  @media (min-width: 1500px) {
+    .grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .app.is-plain .grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
 
   .card {
@@ -329,10 +297,6 @@
     .content-head h1 {
       font-size: 24px;
       line-height: 32px;
-    }
-
-    .toolbar {
-      flex-wrap: wrap;
     }
 
     .grid {

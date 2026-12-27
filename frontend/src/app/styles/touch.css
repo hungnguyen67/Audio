@@ -53,17 +53,6 @@
       background: var(--surface-c);
     }
 
-    .chip:active {
-      color: var(--on-surface);
-      background: var(--surface-c);
-    }
-
-    /* The selected chip keeps its own fill while the finger is down */
-    .chip[aria-pressed="true"]:active {
-      color: var(--on-danger);
-      background: var(--danger-fill);
-    }
-
     .card:active {
       background: var(--surface-c);
       border-color: var(--line-strong);

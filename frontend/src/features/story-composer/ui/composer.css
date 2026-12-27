@@ -156,41 +156,6 @@
     line-height: 18px;
   }
 
-  .clink {
-    display: flex;
-    gap: var(--g-sm);
-  }
-
-  /* The fetch action takes the field's height, so the pair reads as one row */
-  .clink .btn {
-    --btn-h: var(--control-h);
-    flex: 0 0 auto;
-  }
-
-  .cinput {
-    min-width: 0;
-    height: var(--control-h);
-    flex: 1;
-    padding: 0 var(--g-md);
-    color: var(--on-surface);
-    background: var(--surface-c);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r);
-    outline: 0;
-    font-family: var(--font-body);
-    font-size: 13px;
-    line-height: 20px;
-    transition: border-color var(--dur-state) var(--ease-state);
-  }
-
-  .cinput:focus {
-    border-color: var(--outline);
-  }
-
-  .cinput::placeholder {
-    color: var(--outline);
-  }
-
   /* What the source resolved to, under the control that fetched it */
   .cnote {
     color: var(--outline);

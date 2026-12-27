@@ -53,21 +53,6 @@
     border-color: var(--line-strong);
   }
 
-  /* Chapter rows: the smallest text button in the app */
-  .action--sm {
-    --action-h: 26px;
-    --action-min: 56px;
-    --action-r: var(--r-sm);
-    --action-fs: 12px;
-    --action-lh: 22px;
-  }
-
-  /* Close buttons and other single-glyph controls */
-  .action--xs {
-    --action-h: 24px;
-    --action-r: var(--r-sm);
-  }
-
   /* Transport steps keep the mono digits and the pill shape */
   .action--mono {
     --action-min: 40px;

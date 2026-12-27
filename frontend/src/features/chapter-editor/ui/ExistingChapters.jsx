@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "../../../shared/ui/icons";
 import { ConfirmDialog } from "../../../shared/ui";
 import { slugOf } from "../../../shared/lib/slug";
 import { useEditorContext } from "../model/EditorContext";

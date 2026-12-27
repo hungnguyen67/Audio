@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { FileUp, X } from "lucide-react";
+import { FileUp, X } from "../../../shared/ui/icons";
 import { GENERATE_RATES, VOICES, usePlayer } from "../../audio-player";
 import { Segmented, Select } from "../../../shared/ui";
 import { useComposer } from "../model/useComposer";
@@ -20,7 +20,7 @@ export function NewStoryDialog({ onClose }) {
   const composer = useComposer({ onClose });
   const {
     tabs, tab, setTab, title, setTitle, titleRef, text, setText, imported,
-    link, setLink, pickFile, fetchLink, fileRef, rows, characters, minutes,
+    pickFile, fileRef, rows, characters, minutes,
     busy, reading, create,
   } = composer;
 
@@ -114,32 +114,6 @@ export function NewStoryDialog({ onClose }) {
                     event.target.value = "";
                   }}
                 />
-              </div>
-            )}
-
-            {tab === "link" && (
-              <div className="cpanel" role="tabpanel">
-                <div className="clink">
-                  <input
-                    type="url"
-                    className="cinput"
-                    value={link}
-                    onChange={(event) => setLink(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") fetchLink();
-                    }}
-                    placeholder="https://truyen.vn/…/chuong-1"
-                    aria-label="Story URL"
-                  />
-                  <button type="button" className="btn" onClick={fetchLink} disabled={reading}>
-                    {reading ? "Fetching…" : "Fetch"}
-                  </button>
-                </div>
-                {imported?.note && (
-                  <p className="cnote">
-                    <b>Fetched</b> · {imported.note}
-                  </p>
-                )}
               </div>
             )}
           </div>

@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import { chaptersApi, saveChapter } from "../../../entities/chapter";
-import { createStory, fetchStories } from "../../../entities/story";
+import { chaptersApi } from "../../../entities/chapter";
+import { useRouter } from "../../../app/router";
+import { useStories } from "../../../entities/story";
 import {
   ESTIMATED_CHARACTERS_PER_MINUTE,
   splitTextIntoEpisodes,
@@ -12,7 +11,6 @@ import { toast } from "../../../shared/ui";
 const TABS = [
   { id: "file", label: "Upload file" },
   { id: "paste", label: "Paste text" },
-  { id: "link", label: "From a link" },
 ];
 
 const count = (text) => text.trim().length;
@@ -21,8 +19,8 @@ const minutesOf = (characters) =>
 
 /** Everything the composer knows: the source, the plan it implies, and the create call. */
 export function useComposer({ onClose }) {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
+  const { create: createStory, refresh } = useStories();
+  const { navigate } = useRouter();
   const titleRef = useRef(null);
   const fileRef = useRef(null);
 
@@ -30,7 +28,7 @@ export function useComposer({ onClose }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [imported, setImported] = useState(null); // { text, note }
-  const [link, setLink] = useState("");
+
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
 
@@ -98,28 +96,6 @@ export function useComposer({ onClose }) {
     }
   };
 
-  const fetchLink = async () => {
-    const url = link.trim();
-    if (!url) {
-      toast.error("Paste a link first", "The chapter link is empty.");
-      return;
-    }
-    setReading(true);
-    try {
-      const result = await chaptersApi.importFromUrl(url);
-      adopt(
-        result.content ?? "",
-        `${hostOf(url)} · ${count(result.content ?? "").toLocaleString("en-US")} characters fetched`,
-      );
-      if (!title.trim() && result.storyTitle) setTitle(result.storyTitle.trim());
-    } catch (error) {
-      setImported(null);
-      toast.error("Could not fetch that link", error.message);
-    } finally {
-      setReading(false);
-    }
-  };
-
   const create = async () => {
     const name = title.trim();
     if (!name) {
@@ -128,22 +104,22 @@ export function useComposer({ onClose }) {
       return;
     }
     if (!episodes.length || busy) {
-      toast.error("Nothing to read yet", "Paste a text, pick a file or fetch a link first.");
+      toast.error("Nothing to read yet", "Paste a text or pick a file first.");
       return;
     }
 
     setBusy(true);
     try {
-      const created = await dispatch(createStory(name)).unwrap();
+      const created = await createStory(name);
       try {
         await chaptersApi.createMany(created.id, episodes);
       } catch (error) {
         if (error?.status !== 404) throw error;
         for (const episode of episodes) {
-          await dispatch(saveChapter({ storyId: created.id, ...episode })).unwrap();
+          await chaptersApi.create({ storyId: created.id, ...episode });
         }
       }
-      await dispatch(fetchStories()).unwrap();
+      await refresh();
       toast.success(
         `“${name}” created`,
         `${episodes.length} ${episodes.length === 1 ? "chapter" : "chapters"} · ${characters.toLocaleString("en-US")} characters`,
@@ -167,10 +143,7 @@ export function useComposer({ onClose }) {
     text,
     setText,
     imported,
-    link,
-    setLink,
     pickFile,
-    fetchLink,
     fileRef,
     rows,
     characters,
@@ -181,10 +154,3 @@ export function useComposer({ onClose }) {
   };
 }
 
-function hostOf(url) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return "that link";
-  }
-}

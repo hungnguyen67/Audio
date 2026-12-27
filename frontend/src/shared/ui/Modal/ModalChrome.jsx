@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X } from "../icons";
 import "./modal.css";
 import "../Button/button.css";
 import "../FormField/form-field.css";

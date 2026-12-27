@@ -59,6 +59,8 @@
     gap: var(--g-sm);
   }
 
+  /* Speed with the player put away sits on the button row; the control brings its own sizes */
+
   /* Chapter shelf: labelled hairline, then a table of hairline-separated rows */
   .shelf-head {
     display: flex;
@@ -94,7 +96,7 @@
   .chapters-head,
   .chapters-row {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) 132px 128px;
+    grid-template-columns: 34px minmax(0, 1fr) 132px;
     align-items: center;
     gap: var(--g-md);
   }
@@ -110,10 +112,17 @@
     text-transform: uppercase;
   }
 
+  /* The row itself is the transport, so it is a full-width button that keeps the grid layout */
   .chapters-row {
-    position: relative;
+    width: 100%;
     padding: 10px 12px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
     border-bottom: 1px solid var(--outline-v);
+    cursor: pointer;
     transition: background-color var(--dur-state) var(--ease-state);
   }
 
@@ -121,23 +130,20 @@
     background: var(--surface-low);
   }
 
-  .chapters-row.is-live {
-    background: var(--surface-c);
+  .chapters-row:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
   }
 
-  /* How far into this chapter the listener got: the row's own rule tinted from the left, one pixel
-     tall, so the table reads at a glance without a second line or a taller row. */
-  .row-progress {
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    height: 1px;
-    background: var(--primary);
-    opacity: 0.55;
-    pointer-events: none;
+  /* The chapter on air carries a faint wash of the accent instead of a plain lift, so a playing row
+     reads as warm at the edge of the eye without competing with the title */
+  .chapters-row.is-live {
+    background: color-mix(in srgb, var(--primary) 5.5%, var(--surface));
   }
 
   .cell-no {
+    display: flex;
+    align-items: center;
     color: var(--outline);
     font-family: var(--font-mono);
     font-size: 11px;
@@ -145,14 +151,19 @@
     line-height: 16px;
   }
 
-  .chapters-row.is-live .cell-no {
+  /* The row that is on air keeps its place but shows a level meter instead of the number */
+  .cell-live {
+    display: flex;
     color: var(--primary);
   }
 
-  /* The bookmark row: where the story was left off. The number and the title carry the accent and
-     nothing else is added, so it reads at a glance without a second mark or a wash. */
-  .chapters-row.is-resume .cell-no,
-  .chapters-row.is-resume .cell-title {
+  .cell-live svg {
+    display: block;
+  }
+
+  /* The bookmark row: where the story was left off. The number carries the accent, the title stays
+     white so the chapter name reads the same everywhere. */
+  .chapters-row.is-resume .cell-no {
     color: var(--primary);
   }
 
@@ -192,12 +203,6 @@
     background: var(--success);
   }
 
-  .cell-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--g-xs);
-  }
-
   .shelf-empty {
     padding: var(--g-2xl) 0;
     color: var(--outline);
@@ -207,7 +212,7 @@
   @media (max-width: 720px) {
     .chapters-head,
     .chapters-row {
-      grid-template-columns: 30px minmax(0, 1fr) auto;
+      grid-template-columns: 30px minmax(0, 1fr);
     }
 
     .chapters-head span:nth-child(3),

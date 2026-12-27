@@ -29,7 +29,8 @@ export function Select({ value, options, onChange, ariaLabel, className = "", di
     if (disabled || !options.length) return;
     const rect = wrap.current?.getBoundingClientRect();
     if (!rect) return;
-    const height = Math.min(options.length * 32 + 12, 264);
+    // Nine rows (the speed ladder) must fit without a scrollbar; longer lists still cap here.
+    const height = Math.min(options.length * 32 + 12, 320);
     const { left, top } = placeBox(rect, { width: rect.width, height, align: "start" });
     setBox({ left, top, width: rect.width, maxHeight: height });
     setCursor(Math.max(0, options.findIndex((option) => option.value === value)));

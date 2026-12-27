@@ -1,9 +1,2 @@
-export * from "./selectors";
 export { storiesApi } from "./api";
-export {
-  createStory,
-  deleteStory,
-  fetchStories,
-  storiesReducer,
-  updateStory,
-} from "./slice";
+export { StoriesProvider, useStories, useStory } from "./Provider";

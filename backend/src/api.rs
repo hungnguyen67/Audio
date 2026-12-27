@@ -55,10 +55,6 @@ impl ApiError {
         ApiError { status: StatusCode::NOT_FOUND, message: message.into() }
     }
 
-    pub fn bad_gateway(message: impl Into<String>) -> Self {
-        ApiError { status: StatusCode::BAD_GATEWAY, message: message.into() }
-    }
-
     pub fn internal(message: impl Into<String>) -> Self {
         ApiError { status: StatusCode::INTERNAL_SERVER_ERROR, message: message.into() }
     }
@@ -103,7 +99,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/chapters/bulk", post(save_chapters_bulk))
         .route("/api/chapters/:id", get(get_chapter).put(update_chapter).delete(delete_chapter))
         .route("/api/chapters/:id/audio-jobs", post(start_audio_job))
-        .route("/api/import-chapter", post(import_chapter))
         .route("/api/import-epub", post(import_epub))
         .layer(DefaultBodyLimit::max(MAX_EPUB_UPLOAD_BYTES + 2 * 1024 * 1024))
         .fallback_service(statics)
@@ -672,18 +667,6 @@ async fn stream_audio(
 }
 
 // --------------------------------------------------------------- importers ---
-
-async fn import_chapter(State(_state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
-    let payload = read_json(body, 4096, "Invalid chapter link.").await?;
-    if !payload.is_object() {
-        return Err(ApiError::bad_request("Invalid request data."));
-    }
-    let url = text_field(&payload, "url");
-    match import::fetch_chapter(&url).await {
-        Ok(chapter) => Ok(Json(chapter).into_response()),
-        Err(error) => Err(error.into()),
-    }
-}
 
 async fn import_epub(State(_state): State<Arc<AppState>>, mut multipart: Multipart) -> Result<Response, ApiError> {
     let mut upload: Option<(String, Vec<u8>)> = None;

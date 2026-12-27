@@ -1,8 +1,6 @@
-import { useDispatch } from "react-redux";
 import { toast } from "../../../shared/ui";
 import { chaptersApi } from "../../../entities/chapter";
-import { saveChapter, updateChapter } from "../../../entities/chapter";
-import { createStory, fetchStories, updateStory } from "../../../entities/story";
+import { useStories } from "../../../entities/story";
 import { EPISODE_TARGET_MINUTES } from "../../../shared/lib/textChapters";
 
 const isDuplicateChapterNumber = (error) =>
@@ -10,19 +8,19 @@ const isDuplicateChapterNumber = (error) =>
 const isUnsupportedBulkEndpoint = (error) => error?.status === 404;
 
 export function useSaveChapters(editor) {
-  const dispatch = useDispatch();
+  const { create, rename, refresh } = useStories();
   const { state, story, dispatch: editorDispatch } = editor;
   const { form, storyId, editing, pending } = state;
 
   /** Creates a new story or renames the existing one when needed; returns the story id. */
   const ensureStory = async (title) => {
     if (!storyId) {
-      const created = await dispatch(createStory(title)).unwrap();
+      const created = await create(title);
       editorDispatch({ type: "SET_STORY_ID", storyId: created.id });
       return created.id;
     }
     if (story && title !== story.title) {
-      await dispatch(updateStory({ id: storyId, title })).unwrap();
+      await rename(storyId, title);
     }
     return storyId;
   };
@@ -36,7 +34,7 @@ export function useSaveChapters(editor) {
     const isMergedEpisode = pending.mergedFrom > 0 && pending.chapters.length === 1;
     const items = pending.chapters.map((chapter) => ({
       number: chapter.chapterNumber,
-      title: pending.fromTxt || pending.fromEpub || pending.fromUrl
+      title: pending.fromTxt || pending.fromEpub
         ? `Episode ${chapter.chapterNumber}`
         : isMergedEpisode
           ? chapter.title || `Chapter ${chapter.chapterNumber}`
@@ -62,7 +60,7 @@ export function useSaveChapters(editor) {
     }
 
     const label =
-      pending.fromTxt || pending.fromEpub || pending.fromUrl || pending.mergedFrom
+      pending.fromTxt || pending.fromEpub || pending.mergedFrom
         ? "episodes"
         : "chapters";
     const existing = new Set((story?.chapters || []).map((chapter) => chapter.number));
@@ -103,12 +101,12 @@ export function useSaveChapters(editor) {
         if (!bulkSupported) {
           for (const item of batch) {
             try {
-              await dispatch(saveChapter({
+              await chaptersApi.create({
                 storyId: id,
                 chapterNumber: item.number,
                 title: item.title,
                 content: item.content,
-              })).unwrap();
+              });
               saved += 1;
             } catch (error) {
               if (!isDuplicateChapterNumber(error)) throw error;
@@ -130,9 +128,9 @@ export function useSaveChapters(editor) {
         });
       }
 
-      await dispatch(fetchStories());
+      await refresh();
       const skippedMessage = skipped ? ` Skipped ${skipped} duplicate-numbered ${label}.` : "";
-      const mergedNote = pending.fromTxt || pending.fromEpub || pending.fromUrl
+      const mergedNote = pending.fromTxt || pending.fromEpub
         ? ` (split by characters, about ${EPISODE_TARGET_MINUTES} minutes per episode)`
         : pending.mergedFrom
           ? ` (merged from ${pending.mergedFrom} source chapters)`
@@ -141,7 +139,7 @@ export function useSaveChapters(editor) {
         type: "SAVE_SUCCESS",
         status: `Saved ${saved} ${label}.${skippedMessage}${mergedNote}`,
       });
-      const successMessage = pending.fromTxt || pending.fromEpub || pending.fromUrl
+      const successMessage = pending.fromTxt || pending.fromEpub
         ? `${saved} episodes split by characters, about ${EPISODE_TARGET_MINUTES} minutes each.${skippedMessage}`
         : pending.mergedFrom
           ? `${saved} episodes merged from ${pending.mergedFrom} source chapters were added to the story.${skippedMessage}`
@@ -181,26 +179,21 @@ export function useSaveChapters(editor) {
       }
 
       if (editing) {
-        await dispatch(
-          updateChapter({
-            id: editing.id,
-            chapterNumber: editing.number,
-            title: editing.title || `Chapter ${editing.number}`,
-            content: form.content.trim(),
-          }),
-        ).unwrap();
+        await chaptersApi.update(editing.id, {
+          chapterNumber: editing.number,
+          title: editing.title || `Chapter ${editing.number}`,
+          content: form.content.trim(),
+        });
       } else {
         const nextNumber = (story?.chapters || []).reduce((max, c) => Math.max(max, c.number), 0) + 1;
-        await dispatch(
-          saveChapter({
-            storyId: id,
-            chapterNumber: nextNumber,
-            title: `Chapter ${nextNumber}`,
-            content: form.content.trim(),
-          }),
-        ).unwrap();
+        await chaptersApi.create({
+          storyId: id,
+          chapterNumber: nextNumber,
+          title: `Chapter ${nextNumber}`,
+          content: form.content.trim(),
+        });
       }
-      await dispatch(fetchStories());
+      await refresh();
       editorDispatch({ type: "SAVE_SUCCESS", status: "Saved." });
       return toast.success(
         "Saved",

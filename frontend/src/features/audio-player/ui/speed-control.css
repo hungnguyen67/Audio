@@ -1,0 +1,71 @@
+@layer components {
+  /* Speed is Volume's sibling: a mono caps caption with the live value above a boxed gauge and one
+     hairline track, so the rail's controls read as a single column. */
+  .speed {
+    display: grid;
+    gap: var(--g-xs);
+    min-width: 0;
+  }
+
+  .speed-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--g-sm);
+    min-width: 0;
+  }
+
+  .speed-caption {
+    color: var(--outline);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    line-height: 14px;
+    text-transform: uppercase;
+  }
+
+  .speed-value {
+    color: var(--on-variant);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    line-height: 14px;
+  }
+
+  .speed-row {
+    display: flex;
+    align-items: center;
+    gap: var(--g-md);
+  }
+
+  /* Bare glyph, no chrome: a 34px hit area whose icon sits on the track's centre line */
+  .speed-gauge {
+    display: grid;
+    width: var(--control-h);
+    height: var(--control-h);
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    color: var(--on-variant);
+    background: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: color var(--dur-state) var(--ease-state);
+  }
+
+  .speed-gauge:hover {
+    color: var(--on-surface);
+  }
+
+  /* Press flashes, nothing stays lit behind it */
+  .speed-gauge:active {
+    background: var(--surface-high);
+  }
+
+  .speed-gauge:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useDispatch } from "react-redux";
-import { deleteChapter } from "../../../entities/chapter";
-import { fetchStories } from "../../../entities/story";
+import { chaptersApi } from "../../../entities/chapter";
+import { useStories } from "../../../entities/story";
 import { toast } from "../../../shared/ui";
 
 export function useDeleteChapters({ state, story, editorDispatch }) {
-  const dispatch = useDispatch();
+  const { refresh } = useStories();
   const [deleting, setDeleting] = useState(false);
 
   const deleteSelected = async (targets) => {
@@ -17,7 +16,7 @@ export function useDeleteChapters({ state, story, editorDispatch }) {
     try {
       for (const chapter of targets) {
         try {
-          await dispatch(deleteChapter(chapter.id)).unwrap();
+          await chaptersApi.remove(chapter.id);
           deletedIds.push(chapter.id);
         } catch (error) {
           failures.push({ chapter, error });
@@ -31,7 +30,7 @@ export function useDeleteChapters({ state, story, editorDispatch }) {
       if (state.editing && deletedIds.includes(state.editing.id)) {
         editorDispatch({ type: "EDIT_DELETED" });
       }
-      await dispatch(fetchStories()).unwrap();
+      await refresh();
 
       if (failures.length) {
         const [first] = failures;

@@ -1,8 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { audioApi, progressApi } from "../../../entities/playback";
-import { fetchStories, selectStoryById } from "../../../entities/story";
-import { readLastPlayed, rememberLastPlayed } from "../../../shared/lib/storage";
+import { useStories, useStory } from "../../../entities/story";
+import { readLastPlayed, rememberLastPlayed, STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
 import { resolveAudioUrl, waitForAudioUrl } from "../lib/audioJob";
 import { IDLE_STATUS } from "../config";
 import { usePlaybackPersistence } from "./usePlaybackPersistence";
@@ -61,13 +60,14 @@ export function PlayerProvider({ children }) {
   const [loaded, setLoaded] = useState(false); // the <audio> really holds `current`
   const [status, setStatus] = useState(IDLE_STATUS);
   const [isPlaying, setIsPlaying] = useState(false);
-  // The rail can be put away; only an explicit play or the topbar's player button brings it back.
-  const [railOpen, setRailOpen] = useState(true);
+  // The rail can be put away, and that choice outlives a reload: a rejected player must not come
+  // back on its own. Only an explicit play or the topbar's player button brings it back.
+  const [railOpen, setRailOpen] = usePersistentState(STORAGE_KEYS.railOpen, true);
   const settings = usePlaybackSettings(audio);
 
-  const story = useSelector(selectStoryById(current?.storyId));
+  const story = useStory(current?.storyId);
   const chapter = story?.chapters.find((item) => item.id === current?.chapterId) ?? null;
-  const dispatch = useDispatch();
+  const { refresh: refreshStories } = useStories();
 
   const requestRef = useRef(null);
   const nextTimerRef = useRef(null);
@@ -133,7 +133,7 @@ export function PlayerProvider({ children }) {
           // Making the audio is not the same as asking to hear it: the chapter is armed and the
           // user presses play when they want it.
           rememberLastPlayed(storyId, target.id, target.number);
-          dispatch(fetchStories()); // the list still says "No audio yet" for this chapter
+          refreshStories(); // the list still says "No audio yet" for this chapter
           setStatus("Audio ready. Press play to start this chapter.");
           return !!url;
         }
@@ -160,7 +160,7 @@ export function PlayerProvider({ children }) {
         return false;
       }
     },
-    [audio, cancelPending, persistence, dispatch],
+    [audio, cancelPending, persistence, refreshStories],
   );
 
   const stop = useCallback(() => {

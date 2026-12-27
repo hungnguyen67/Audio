@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
-import { Plus } from "lucide-react";
-import { fetchStories, selectStories, selectStoryById } from "../../entities/story";
+import { Link, useParams } from "../../app/router";
+import { Plus } from "../../shared/ui/icons";
+import { useStories, useStory } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
-import { ActionButton, Pagination } from "../../shared/ui";
+import { Pagination } from "../../shared/ui";
 import "./story.css";
 
 const PAGE_SIZE = 6;
@@ -57,11 +56,10 @@ const pageOfIndex = (index) => (index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 
 
 export function StoryPage() {
   const { storyId } = useParams();
-  const story = useSelector(selectStoryById(storyId));
-  const stories = useSelector(selectStories);
+  const story = useStory(storyId);
+  const { items: stories, refresh } = useStories();
   const editor = useChapterEditor();
   const { current, loaded, play, audio, isPlaying, openRail } = usePlayer();
-  const dispatch = useDispatch();
 
   const [liveSeconds, setLiveSeconds] = useState(0);
 
@@ -85,8 +83,8 @@ export function StoryPage() {
   // Pull the saved truth back in whenever the page opens or the playing chapter changes (auto
   // advance included), so a finished chapter flips to "Listened" instead of keeping an old number.
   useEffect(() => {
-    dispatch(fetchStories());
-  }, [dispatch, storyId, current?.chapterId]);
+    refresh();
+  }, [refresh, storyId, current?.chapterId]);
 
   const ready = useMemo(() => chapters.filter((chapter) => chapter.audioUrl), [chapters]);
 
@@ -98,11 +96,11 @@ export function StoryPage() {
     if (!waiting) return;
     // A hidden tab has nobody to show the new rows to, so it stops asking until it is looked at.
     const beat = () => {
-      if (!document.hidden) dispatch(fetchStories());
+      if (!document.hidden) refresh();
     };
     const timer = setInterval(beat, AUDIO_POLL_MS);
     return () => clearInterval(timer);
-  }, [dispatch, waiting]);
+  }, [refresh, waiting]);
 
   // A chapter can vanish under the current page (delete, re-import), so clamp before slicing.
   const pageCount = Math.max(1, Math.ceil(chapters.length / PAGE_SIZE));
@@ -157,6 +155,7 @@ export function StoryPage() {
         </div>
 
         <div className="head-actions">
+          {/* Speed lives in the rail alone, next to Volume */}
           <button type="button" className="btn btn-primary" onClick={() => editor.actions.openStory(story)}>
             <Plus strokeWidth={1.7} aria-hidden="true" />
             Add chapter
@@ -180,7 +179,6 @@ export function StoryPage() {
                 <span>#</span>
                 <span>Chapter</span>
                 <span>Status</span>
-                <span />
               </div>
 
               {visible.map((chapter) => {
@@ -194,11 +192,40 @@ export function StoryPage() {
                 // plus the number in the status cell, so a glance tells listened from unheard.
                 const progress = progressOf(chapter, isLive ? liveSeconds : undefined);
                 return (
-                  <div
+                  <button
                     key={chapter.id}
+                    type="button"
                     className={`chapters-row${isLive ? " is-live" : ""}${isResume ? " is-resume" : ""}`}
+                    /* The whole row is the transport: no separate dial to aim at */
+                    aria-label={`${isLive && isPlaying ? "Pause" : "Play"} ${chapter.title}`}
+                    onClick={() => {
+                      if (!isLive) {
+                        play(story.id, chapter);
+                        return;
+                      }
+                      // The live chapter toggles in place: reloading it would jump back to the
+                      // last saved position and swallow the seconds listened since.
+                      if (isPlaying) audio.pause();
+                      else {
+                        openRail(); // sound must come with a visible player
+                        audio.play().catch(() => {});
+                      }
+                    }}
                   >
-                    <span className="cell-no">{String(chapter.number).padStart(2, "0")}</span>
+                    <span className="cell-no">
+                      {isLive ? (
+                        /* The chapter that is on air trades its number for a level meter */
+                        <span className="cell-live" aria-hidden="true">
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                            <rect x="0" y="3" width="2" height="6" rx="1" />
+                            <rect x="5" y="0" width="2" height="12" rx="1" />
+                            <rect x="10" y="4" width="2" height="4" rx="1" />
+                          </svg>
+                        </span>
+                      ) : (
+                        String(chapter.number).padStart(2, "0")
+                      )}
+                    </span>
 
                     <span className="cell-title">{chapter.title}</span>
 
@@ -206,39 +233,7 @@ export function StoryPage() {
                       <i aria-hidden="true" />
                       {stateLabel(chapter, progress)}
                     </span>
-
-                    <span className="cell-actions">
-                      <ActionButton
-                        size="sm"
-                        outline
-                        on={isLive}
-                        onClick={() => {
-                          if (!isLive) {
-                            play(story.id, chapter);
-                            return;
-                          }
-                          // The live chapter toggles in place: reloading it would jump back to the
-                          // last saved position and swallow the seconds listened since.
-                          if (isPlaying) audio.pause();
-                          else {
-                            openRail(); // sound must come with a visible player
-                            audio.play().catch(() => {});
-                          }
-                        }}
-                        aria-label={`${isLive && isPlaying ? "Pause" : "Play"} ${chapter.title}`}
-                      >
-                        {isLive && isPlaying ? "Pause" : "Play"}
-                      </ActionButton>
-                    </span>
-
-                    {progress > 0 && (
-                      <span
-                        className="row-progress"
-                        style={{ width: `${progress}%` }}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
+                  </button>
                 );
               })}
             </div>

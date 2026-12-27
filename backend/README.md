@@ -59,7 +59,7 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `DB_NAME` | `audio_story` |
 | `TTS_CONCURRENCY` | `5` (clamped to `1..=10`, also sizes the MySQL pool) |
 | `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `190` |
-| `FFMPEG_PATH` | auto-detected on `PATH` |
+| `FFMPEG_PATH` | auto-detected on `PATH`; `start-local.ps1` exports the binary it finds so a background restart keeps it |
 | `AUDIO_PAUSE_SECONDS` | `0.45` (safety net: pauses longer than this + 0.16 s are clamped to it, clamped to `0..=0.6`, `0` disables it) |
 | `AUDIO_ROOT` | detected from the executable location |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |

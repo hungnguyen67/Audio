@@ -4,7 +4,7 @@ import { ModalFooter } from "../../../shared/ui";
 function getSaveLabel({ saving, pending, creating }) {
   const count = pending.chapters.length;
   if (saving) return "Saving...";
-  if (pending.fromTxt || pending.fromEpub || pending.fromUrl) return `Save ${count} episodes`;
+  if (pending.fromTxt || pending.fromEpub) return `Save ${count} episodes`;
   if (pending.mergedFrom) return count === 1 ? "Save 1 merged episode" : `Save ${count} merged episodes`;
   return count ? `Save ${count} chapters` : creating ? "Save story" : "Save";
 }

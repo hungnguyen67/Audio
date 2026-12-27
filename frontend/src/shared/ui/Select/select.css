@@ -64,21 +64,6 @@
     white-space: nowrap;
   }
 
-  /* Compact variant: the library's sort field sits in a 30px toolbar and keeps
-     the config's fixed 142px, so picking a shorter label never resizes it. */
-  .select--sm {
-    width: 142px;
-  }
-
-  .select--sm .select-trigger {
-    height: var(--control-h-sm);
-    color: var(--on-variant);
-    border-radius: var(--r-sm);
-    background-position:
-      calc(100% - 14px) 12px,
-      calc(100% - 10px) 12px;
-  }
-
   /* The panel is a step lighter than both the rail and the card it drops from,
      so a dark theme still reads as a layer instead of vanishing. It is portalled
      to the body, so its place comes from the trigger's rect, not from the flow. */

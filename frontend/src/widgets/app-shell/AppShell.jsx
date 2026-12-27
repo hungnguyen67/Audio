@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useRouter } from "../../app/router";
 import { usePlayer } from "../../features/audio-player";
 import { NewStoryProvider } from "../../features/story-composer";
 import { useStoriesInitialLoad } from "../../features/stories-initial-load";
@@ -10,7 +10,8 @@ import "./app-shell.css";
 
 export function AppShell() {
   const { audio, railOpen, openRail } = usePlayer();
-  const { pathname } = useLocation();
+  const { view: View } = useRouter();
+
 
   // One fetch for every route: the sidebar count, the rail and the pages share it
   useStoriesInitialLoad();
@@ -32,8 +33,8 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [audio, openRail]);
 
-  // The admin table owns the full width; every player route keeps the rail, unless it was put away
-  const showRail = !pathname.startsWith("/admin") && railOpen;
+  // The rail stays while it is open; putting it away hands the width back to the page
+  const showRail = railOpen;
 
   return (
     <NewStoryProvider>
@@ -43,7 +44,7 @@ export function AppShell() {
           <TopNavigation />
           <div className="app-body">
             <main className="content">
-              <Outlet />
+              <View />
             </main>
             {showRail && <PlayerRail />}
           </div>

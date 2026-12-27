@@ -1,9 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
 import "./app/styles/index.css";
-import { StoreProvider } from "./app/providers/StoreProvider";
+import { StoriesProvider } from "./entities/story";
+import { ToastHost } from "./shared/ui";
 import { App } from "./app/App";
 
 // Safari only paints `:active` on touch when a touch listener exists; the listener
@@ -12,11 +11,9 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <StoreProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-      <Toaster position="top-right" reverseOrder={false} />
-    </StoreProvider>
+    <StoriesProvider>
+      <App />
+      <ToastHost />
+    </StoriesProvider>
   </StrictMode>,
 );

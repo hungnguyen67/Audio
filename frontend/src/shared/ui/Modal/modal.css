@@ -8,8 +8,9 @@
     justify-content: center;
     padding: var(--gap-5);
     overflow-y: auto;
+    /* No backdrop-filter here: any paint above a blurred backdrop re-blurs the whole viewport,
+       which cost ~5 dropped frames every time a dropdown opened inside a dialog. */
     background: var(--scrim);
-    backdrop-filter: blur(6px);
   }
 
   .form-modal-backdrop .form-panel {

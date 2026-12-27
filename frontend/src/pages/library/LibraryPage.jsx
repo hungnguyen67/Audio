@@ -1,11 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
-import { deleteStory, fetchStories, selectStories, selectStoriesStatus } from "../../entities/story";
+import { Link } from "../../app/router";
+import { useStories } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { VOICES } from "../../features/audio-player/config";
-import { ActionButton, ConfirmDialog, Select, toast } from "../../shared/ui";
+import { ActionButton, ConfirmDialog, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import { StoryMenu } from "./StoryMenu";
@@ -13,24 +12,13 @@ import "./library.css";
 
 const chaptersOf = (story) => story.chapters.length;
 const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioUrl).length;
-const isLongest = (left, right) => chaptersOf(right) - chaptersOf(left);
-
-const SORT_OPTIONS = [
-  { value: "recent", label: "Recently updated" },
-  { value: "title", label: "Title A–Z" },
-  { value: "longest", label: "Longest first" },
-];
 
 export function LibraryPage() {
-  const stories = useSelector(selectStories);
-  const status = useSelector(selectStoriesStatus);
+  const { items: stories, status, refresh, remove } = useStories();
   const { settings, play } = usePlayer();
   const active = useActiveStory();
-  const dispatch = useDispatch();
 
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [order, setOrder] = useState("recent");
   const [menu, setMenu] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -47,21 +35,10 @@ export function LibraryPage() {
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return stories
-      .filter((story) => {
-        if (filter === "listening" && active?.id !== story.id) return false;
-        if (filter === "audio" && readyOf(story) === 0) return false;
-        if (!needle) return true;
-        return `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle);
-      })
-      .sort((left, right) => {
-        // The story being listened to stays on top, whatever the chosen order
-        const pin = (left.id === active?.id ? 0 : 1) - (right.id === active?.id ? 0 : 1);
-        if (pin) return pin;
-        if (order === "title") return left.title.localeCompare(right.title);
-        if (order === "longest") return isLongest(left, right);
-        return 0;
-      });
-  }, [stories, query, filter, order, active]);
+      .filter((story) => !needle || `${story.title} ${slugOf(story)}`.toLowerCase().includes(needle))
+      // The story being listened to stays on top; the rest keep the server's recency order
+      .sort((left, right) => (left.id === active?.id ? 0 : 1) - (right.id === active?.id ? 0 : 1));
+  }, [stories, query, active]);
 
   // Cover colours follow the shelf order, so sorting the grid never recolours it
   const shelf = useMemo(() => new Map(stories.map((story, index) => [story.id, index])), [stories]);
@@ -85,14 +62,14 @@ export function LibraryPage() {
     play(story.id, first);
   };
 
-  const removeStory = async () => {
+  const deleteStory = async () => {
     const { id, title } = pendingDelete;
     setDeleting(true);
     try {
-      await dispatch(deleteStory(id)).unwrap();
+      await remove(id);
       setLeavingId(id);
       await new Promise((resolve) => setTimeout(resolve, 150));
-      await dispatch(fetchStories()).unwrap();
+      await refresh();
       toast.success(`Deleted "${title}"`, "The story and its chapters are gone.");
     } catch (error) {
       toast.error("Could not delete the story", error.message);
@@ -126,38 +103,6 @@ export function LibraryPage() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-      </div>
-
-      <div className="toolbar">
-        <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-          All · {stories.length}
-        </button>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={filter === "listening"}
-          onClick={() => setFilter("listening")}
-        >
-          Listening
-        </button>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={filter === "audio"}
-          onClick={() => setFilter("audio")}
-        >
-          With audio
-        </button>
-
-        <span className="toolbar-spacer" />
-
-        <Select
-          className="select--sm"
-          value={order}
-          options={SORT_OPTIONS}
-          onChange={setOrder}
-          ariaLabel="Sort stories"
-        />
       </div>
 
       <div className="grid">
@@ -226,11 +171,7 @@ export function LibraryPage() {
         <p>
           {stories.length === 0
             ? "Create your first story to start listening."
-            : query
-              ? "Clear the search or switch back to “All”."
-              : filter === "listening"
-                ? "Play a chapter and it shows up here."
-                : "Switch back to “All” to see every story."}
+            : "Clear the search to see every story."}
         </p>
       </div>
 
@@ -265,7 +206,7 @@ export function LibraryPage() {
           note="This cannot be undone"
           confirmLabel="Delete story"
           busy={deleting}
-          onConfirm={removeStory}
+          onConfirm={deleteStory}
           onCancel={() => {
             if (!deleting) setPendingDelete(null);
           }}

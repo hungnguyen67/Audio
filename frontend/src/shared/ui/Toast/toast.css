@@ -1,4 +1,17 @@
 @layer components {
+  .toast-host {
+    position: fixed;
+    top: var(--gap-4);
+    right: var(--gap-4);
+    z-index: 500;
+    display: flex;
+    width: 320px;
+    max-width: 88vw;
+    flex-direction: column;
+    gap: var(--gap-2);
+    pointer-events: none;
+  }
+
   .app-toast {
     position: relative;
     display: flex;

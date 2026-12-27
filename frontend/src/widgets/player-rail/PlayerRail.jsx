@@ -1,16 +1,12 @@
-import { useSelector } from "react-redux";
-import { Volume1, Volume2, VolumeX, X } from "lucide-react";
-import { AudioControls, IDLE_STATUS, SPEEDS, VOICES } from "../../features/audio-player";
+import { Volume1, Volume2, VolumeX, X } from "../../shared/ui/icons";
+import { AudioControls, IDLE_STATUS, SpeedControl, VOICES } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
-import { selectStories, selectStoryById } from "../../entities/story";
-import { ActionButton, Select } from "../../shared/ui";
+import { useStories, useStory } from "../../entities/story";
+import { ActionButton, Slider } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
-
-const VOICE_OPTIONS = VOICES.map(({ value, label }) => ({ value, label }));
-const SPEED_OPTIONS = SPEEDS.map(({ value, label }) => ({ value, label }));
 
 /** One strip for both states: the label and the way out of the rail. */
 function RailStrip({ onClose }) {
@@ -31,11 +27,10 @@ function RailStrip({ onClose }) {
 }
 
 export function PlayerRail() {
-  const { current, chapter, loaded, status, settings, isPlaying, play, changeVoice, closeRail } =
-    usePlayer();
+  const { current, chapter, loaded, status, settings, isPlaying, play, closeRail } = usePlayer();
   const story = useActiveStory();
-  const stories = useSelector(selectStories);
-  const playing = useSelector(selectStoryById(current?.storyId));
+  const { items: stories } = useStories();
+  const playing = useStory(current?.storyId);
   // Silence reads as silence: the slider drops to zero and its fill empties with it.
   const silent = settings.muted || settings.volume === 0;
   const level = settings.muted ? 0 : Math.round(settings.volume * 100);
@@ -101,20 +96,7 @@ export function PlayerRail() {
       {status && status !== IDLE_STATUS && <p className="rail-status">{status}</p>}
 
       <div className="fields">
-        <label className="field">
-          <span>Voice</span>
-          <Select value={settings.voice} options={VOICE_OPTIONS} onChange={changeVoice} ariaLabel="Voice" />
-        </label>
-
-        <label className="field">
-          <span>Speed</span>
-          <Select
-            value={settings.speed}
-            options={SPEED_OPTIONS}
-            onChange={settings.setSpeed}
-            ariaLabel="Speed"
-          />
-        </label>
+        <SpeedControl value={settings.speed} onChange={settings.setSpeed} />
       </div>
 
       <div className="field field-volume">
@@ -128,18 +110,14 @@ export function PlayerRail() {
             aria-pressed={silent}
             title={silent ? "Unmute" : "Mute"}
           >
-            <SpeakerGlyph size={17} strokeWidth={1.7} aria-hidden="true" />
+            <SpeakerGlyph size={15} strokeWidth={1.6} aria-hidden="true" />
           </button>
 
-          <input
-            type="range"
-            className="vol-range"
-            min="0"
-            max="100"
-            step="1"
+          <Slider
+            min={0}
+            max={100}
             value={level}
-            style={{ "--vol": `${level}%` }}
-            onChange={(event) => settings.setVolume(Number(event.target.value) / 100)}
+            onChange={(next) => settings.setVolume(next / 100)}
             aria-label="Volume"
             aria-valuetext={silent ? "Muted" : `${level}%`}
           />

@@ -1,5 +1,5 @@
 @layer components {
-  /* Import block: mono section label, segmented File/Link control, dashed drop zone */
+  /* Import block: mono section label over the dashed drop zone */
   .chapter-import-panel {
     margin-bottom: var(--g-lg);
   }
@@ -25,12 +25,6 @@
     text-transform: uppercase;
   }
 
-  .chapter-import-heading-actions {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: var(--g-sm);
-  }
 
   .chapter-import-count {
     color: var(--success);
@@ -40,9 +34,7 @@
     white-space: nowrap;
   }
 
-  .chapter-import-tabs {
-    flex: 0 0 auto;
-  }
+
 
   /* Drop zone */
   .chapter-import-file-button {
@@ -113,34 +105,6 @@
     white-space: nowrap;
   }
 
-  /* Link tab: one field, one action */
-  .admin-import-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--g-sm);
-  }
-
-  .admin-import-url {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .admin-import-controls .form-input {
-    height: 34px;
-    min-height: 34px;
-    padding: 0 11px;
-    background: var(--surface-low);
-    border-color: var(--outline-v);
-    border-radius: var(--r-sm);
-    font-size: 13px;
-  }
-
-  /* Fetch sits on the field's baseline, so it borrows the field height */
-  .admin-import-controls .btn {
-    --btn-h: var(--control-h);
-    flex: 0 0 auto;
-  }
-
   @media (max-width: 640px) {
     .chapter-import-heading {
       align-items: flex-start;
@@ -148,9 +112,6 @@
       gap: var(--g-sm);
     }
 
-    .chapter-import-heading-actions {
-      width: 100%;
-      justify-content: space-between;
-    }
+
   }
 }

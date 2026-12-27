@@ -1,12 +1,11 @@
 import { useMemo, useReducer, useRef } from "react";
-import { useSelector } from "react-redux";
 import { chaptersApi } from "../../../entities/chapter";
-import { selectStoryById } from "../../../entities/story";
+import { useStory } from "../../../entities/story";
 import { editorReducer, initialEditorState } from "./editorReducer";
 
 export function useChapterEditor() {
   const [state, dispatch] = useReducer(editorReducer, initialEditorState);
-  const story = useSelector(selectStoryById(state.storyId));
+  const story = useStory(state.storyId);
   const openToken = useRef(0); // drops a stale chapter load when something else opened or closed
 
   const actions = useMemo(
