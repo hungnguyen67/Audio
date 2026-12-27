@@ -80,21 +80,21 @@
     display: none;
   }
 
-  /* Card grid: the window decides the tracks; from 1500px the count is fixed at five
-     while the rail holds its 320px and six once the rail is put away. */
+  /* Card grid: the window decides the tracks; from 1440px the count is fixed at four
+     while the rail holds its 320px and five once the rail is put away. */
   .grid {
     display: grid;
     gap: var(--g-lg);
     grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
   }
 
-  @media (min-width: 1500px) {
+  @media (min-width: 1440px) {
     .grid {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
     .app.is-plain .grid {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
 

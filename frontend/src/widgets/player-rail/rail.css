@@ -1,13 +1,12 @@
 @layer components {
-  /* 320px player column: one cover, one progress strip, one set of controls.
-     Blocks carry their own margins so the vertical rhythm matches the config. */
+  /* 320px player column, editorial layout: no cover and no frames. Rules, mono captions and one
+     accent line do the dividing, so the rail reads like a now-playing page. */
   .rail {
     display: flex;
     min-height: 0;
     flex-direction: column;
-    padding: var(--g-xl) var(--g-lg);
+    padding: 24px 16px 20px;
     overflow-y: auto;
-    /* Keeps the config's 277px inner width now that the queue is gone */
     scrollbar-gutter: stable;
     background: var(--surface-low);
     border-left: 1px solid var(--outline-v);
@@ -18,7 +17,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--g-sm);
-    margin-bottom: var(--g-md);
   }
 
   .eyebrow {
@@ -30,115 +28,120 @@
     text-transform: uppercase;
   }
 
-  /* Cover sits above the meta in the 320px column, beside it when stacked */
-  .rail-core {
+  /* Header stays up, settings stay down, the transport takes the slack between */
+  .rail-body {
     display: flex;
+    flex: 1;
+    min-height: 0;
     flex-direction: column;
+    justify-content: flex-start;
+    gap: clamp(16px, 2.2vh, 30px);
   }
 
-  .rail-meta {
+  /* --- head: type only, a rule instead of artwork --- */
+  .rail-head {
+    padding-top: var(--g-md);
+  }
+
+  .rail-chapter {
     display: flex;
-    min-width: 0;
-    flex-direction: column;
-  }
-
-  /* Cover: one hue in two tones, no image assets */
-  .art {
-    position: relative;
-    width: 100%;
-    flex: 0 0 auto;
-    aspect-ratio: 1;
-    margin: 0;
-    overflow: hidden;
-    max-width: 248px;
-    background:
-      radial-gradient(110% 80% at 22% 14%, hsl(var(--art-a, 172) 46% 23%), transparent 64%),
-      linear-gradient(165deg, hsl(var(--art-a, 172) 42% 15%), hsl(var(--art-a, 172) 48% 8%));
-    border-radius: var(--r-lg);
-    /* No halo: the cover is cut into the panel, its edge a hairline instead of a glow */
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
-  }
-
-  .art::after {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, transparent 55%, rgb(13 14 17 / 0.5));
-    content: "";
-  }
-
-  .now {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .now-title {
-    margin: var(--g-lg) 0 0;
-    color: var(--on-surface);
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.2px;
-    line-height: 28px;
-    overflow-wrap: anywhere;
-  }
-
-  .now-by {
-    color: var(--on-variant);
-    font-size: 14px;
-    line-height: 20px;
-  }
-
-  .now-tags {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--g-sm);
-    margin-top: var(--g-md);
-  }
-
-  .tag {
     overflow: hidden;
-    max-width: 100%;
-    padding: 2px var(--g-sm);
-    color: var(--on-variant);
-    border: 1px solid var(--outline-v);
-    border-radius: var(--r-sm);
+    color: var(--primary);
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
+    letter-spacing: 0.14em;
     line-height: 16px;
     text-overflow: ellipsis;
+    text-transform: uppercase;
     white-space: nowrap;
   }
 
-  .tag.is-hi {
-    color: var(--primary);
-    border-color: rgb(255 180 171 / 0.4);
+  /* The one stroke of colour: a 14px dash opening the chapter line */
+  .rail-chapter::before {
+    width: 14px;
+    height: 1px;
+    flex: 0 0 auto;
+    background: currentColor;
+    content: "";
   }
 
-  .rail-status {
+  .rail-title {
+    margin-top: 10px;
+    color: var(--on-surface);
+    font-family: var(--font-head);
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    line-height: 31px;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .rail-by {
     margin-top: var(--g-sm);
     color: var(--on-variant);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13.5px;
+    line-height: 20px;
   }
 
-  /* Speed alone at the top of the control column */
-  .fields {
-    display: grid;
-    gap: var(--g-sm);
+  .rail-by i {
+    color: var(--outline);
+    font-style: normal;
+  }
+
+  .rail-rule {
+    height: 1px;
     margin-top: var(--g-lg);
+    background: var(--outline-v);
   }
 
-  .field {
+  .rail-state {
+    margin-top: 10px;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    line-height: 16px;
+    text-transform: uppercase;
+  }
+
+  /* --- the waveform, the hero of the column --- */
+  .clock {
     display: flex;
-    min-width: 0;
+    min-height: 0;
     flex-direction: column;
-    gap: var(--g-xs);
+    margin: auto 0;
   }
 
-  /* Only the field's own caption */
-  .field > span {
+  .rail .wave-bars {
+    height: clamp(42px, 8vh, 72px);
+  }
+
+  .rail .transport {
+    gap: var(--g-xl);
+    margin-top: var(--g-md);
+  }
+
+  /* --- settings: caption with its number, the track, then both ends spelled out --- */
+  .mix {
+    display: flex;
+    flex-direction: column;
+    gap: var(--g-lg);
+  }
+
+  .mix-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .mix-cap {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
     color: var(--outline);
     font-size: 10px;
     font-weight: 500;
@@ -147,51 +150,57 @@
     text-transform: uppercase;
   }
 
-  /* Volume: a bordered speaker button and one hairline track, the same 34px tall as the gauge
-     above so the two controls read as one column */
-  .field-volume {
-    margin-top: var(--g-sm);
+  .mix-cap b {
+    color: var(--primary);
+    /* The value keeps its own case: 2.4x reads better than 2.4X */
+    text-transform: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
   }
 
-  .volume {
-    display: flex;
-    align-items: center;
-    gap: var(--g-md);
-  }
-
-  /* Bare glyph, no chrome: a 34px hit area whose icon sits on the track's centre line */
-  .vol-mute {
-    display: grid;
-    width: var(--control-h);
-    height: var(--control-h);
-    flex: 0 0 auto;
-    place-items: center;
+  /* The caption is also the mute hit area: the design keeps no glyph chip, so the word carries it */
+  .mix-mute {
     padding: 0;
-    color: var(--on-variant);
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
     background: none;
     border: 0;
-    border-radius: var(--r-sm);
     cursor: pointer;
     transition: color var(--dur-state) var(--ease-state);
   }
 
-  .vol-mute:hover {
+  .mix-mute:hover {
     color: var(--on-surface);
   }
 
-  /* Press flashes, nothing stays lit behind it */
-  .vol-mute:active {
-    background: var(--surface-high);
-  }
-
-  .vol-mute:focus-visible {
+  .mix-mute:focus-visible {
     outline: 2px solid var(--primary);
-    outline-offset: 2px;
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 
-  /* Muted keeps the pale accent on the glyph only: no filled block */
-  .vol-mute.is-muted {
+  .mix-mute.is-muted {
     color: var(--primary);
+  }
+
+  .mix-ends {
+    display: flex;
+    justify-content: space-between;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 14px;
+  }
+
+  .rail-status {
+    margin-top: var(--g-sm);
+    color: var(--on-variant);
+    font-size: 12px;
+    line-height: 16px;
   }
 
   /* Nothing playing and nothing routed: the rail states that instead of guessing */
@@ -232,67 +241,14 @@
     line-height: 18px;
   }
 
-  /* A short window cannot hold a 248px cover above the transport. The cover steps aside instead of
-     scrolling out of reach: it becomes a 96px thumbnail with the title beside it, the same shape the
-     docked rail uses, and the whole column fits down to a 520px window with no scrollbar. */
-  @media (max-height: 760px) {
-    .rail {
-      padding: var(--g-lg);
-    }
-
-    .rail-strip {
-      margin-bottom: var(--g-sm);
-    }
-
-    .rail-core {
-      flex-direction: row;
-      align-items: center;
-      gap: var(--g-md);
-    }
-
-    .rail-core .art {
-      width: 96px;
-      max-width: 96px;
-      margin: 0;
-    }
-
-    .now-title {
-      margin: 0;
-      font-size: 18px;
-      line-height: 24px;
-    }
-
-    .now-by {
-      font-size: 13px;
-      line-height: 18px;
-    }
-
-    .now-tags {
-      margin-top: var(--g-sm);
-    }
-
-    .wave {
-      margin-top: var(--g-md);
-    }
-
-    .transport {
-      margin-top: var(--g-sm);
-    }
-
-    .fields {
-      margin-top: var(--g-md);
-    }
-  }
-
-  /* Stacked under the content: the rail turns into a dock that stays in reach */
+  /* Docked under the content: the head flattens to one line and the sliders sit side by side */
   @media (max-width: 1200px) {
     .rail {
       position: sticky;
       bottom: 0;
       z-index: 6;
-      display: flex;
-      flex: 0 0 auto;
       flex-flow: row wrap;
+      flex: 0 0 auto;
       align-items: center;
       gap: var(--g-sm) var(--g-lg);
       padding: var(--g-sm) var(--page);
@@ -312,8 +268,81 @@
       display: none;
     }
 
-    .now-tags {
+    .rail-body {
+      flex: 1 1 0;
+      flex-flow: row nowrap;
+      align-items: center;
+      gap: var(--g-md);
+    }
+
+    .rail-head {
+      flex: 1 1 150px;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .rail-chapter,
+    .rail-by,
+    .rail-rule,
+    .rail-state {
       display: none;
+    }
+
+    .rail-title {
+      overflow: hidden;
+      margin: 0;
+      font-size: 14px;
+      line-height: 18px;
+      letter-spacing: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .clock {
+      flex: 1 1 190px;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .rail .wave-bars {
+      height: 26px;
+    }
+
+    .rail .times {
+      margin-top: 2px;
+      font-size: 10px;
+    }
+
+    .rail .transport {
+      gap: var(--g-md);
+      margin-top: 2px;
+    }
+
+    .rail .play {
+      width: 36px;
+      height: 36px;
+    }
+
+    .mix {
+      flex: 0 0 auto;
+      flex-direction: row;
+      gap: 14px;
+    }
+
+    .mix-field {
+      flex: 0 1 132px;
+      min-width: 0;
+      gap: 4px;
+    }
+
+    /* The ends are what the dock gives up to stay one row tall */
+    .mix-ends {
+      display: none;
+    }
+
+    .rail-status {
+      flex-basis: 100%;
+      margin: 0;
     }
 
     /* Docked to the bottom edge the empty state keeps to one compact row */
@@ -333,113 +362,12 @@
     .rail-empty-hint {
       display: none;
     }
+  }
 
-    .rail-core {
-      flex: 1 1 160px;
-      flex-direction: row;
-      align-items: center;
-      gap: var(--g-md);
-    }
-
-    .rail-core .art {
-      width: 48px;
-      max-width: 48px;
-      margin: 0;
-    }
-
-    .now-title {
-      margin: 0;
-      overflow: hidden;
-      font-size: 15px;
-      line-height: 20px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .now-by {
-      overflow: hidden;
-      font-size: 12px;
-      line-height: 16px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .wave {
-      flex: 1 1 160px;
-      margin: 0;
-    }
-
-    .wave-bars {
-      height: 26px;
-    }
-
-    .times {
-      margin-top: 2px;
-      font-size: 10px;
-    }
-
-    .transport {
-      gap: var(--g-md);
-      margin: 0;
-    }
-
-    .play {
-      width: 40px;
-      height: 40px;
-    }
-
-    .fields {
-      flex: 0 0 auto;
-      width: 216px;
-      margin: 0 0 0 auto;
-      gap: var(--g-xs);
-    }
-
-    /* Docked, Speed runs on one line: caption, gauge, track, value */
-    .fields .speed {
-      display: flex;
-      align-items: center;
-      gap: var(--g-sm);
-    }
-
-    .fields .speed-head,
-    .fields .speed-row {
-      display: contents;
-    }
-
-    .fields .speed-caption {
-      order: 0;
-    }
-
-    .fields .speed-gauge {
-      order: 1;
-    }
-
-    .fields .speed .slider {
-      order: 2;
-    }
-
-    .fields .speed-value {
-      order: 3;
-    }
-
-    /* Docked, the volume keeps only the button and a short track */
-    .field-volume {
-      flex: 0 1 150px;
-      margin: 0;
-    }
-
-    .field-volume > span {
+  /* A narrow dock drops the numbers before it drops the captions */
+  @media (max-width: 900px) {
+    .mix-cap b {
       display: none;
-    }
-
-    .volume {
-      gap: var(--g-sm);
-    }
-
-    .rail-status {
-      flex-basis: 100%;
-      margin: 0;
     }
   }
 }

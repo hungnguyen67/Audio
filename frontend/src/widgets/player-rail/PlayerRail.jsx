@@ -1,10 +1,9 @@
-import { Volume1, Volume2, VolumeX, X } from "../../shared/ui/icons";
-import { AudioControls, IDLE_STATUS, SpeedControl, VOICES } from "../../features/audio-player";
+import { X } from "../../shared/ui/icons";
+import { AudioControls, IDLE_STATUS, VOICES, formatTime } from "../../features/audio-player";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { useStories, useStory } from "../../entities/story";
 import { ActionButton, Slider } from "../../shared/ui";
-import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
 import "./rail.css";
 
@@ -26,15 +25,13 @@ function RailStrip({ onClose }) {
   );
 }
 
+const formatSpeed = (speed) => `${Number(speed.toFixed(2))}x`;
+
 export function PlayerRail() {
   const { current, chapter, loaded, status, settings, isPlaying, play, closeRail } = usePlayer();
   const story = useActiveStory();
   const { items: stories } = useStories();
   const playing = useStory(current?.storyId);
-  // Silence reads as silence: the slider drops to zero and its fill empties with it.
-  const silent = settings.muted || settings.volume === 0;
-  const level = settings.muted ? 0 : Math.round(settings.volume * 100);
-  const SpeakerGlyph = silent ? VolumeX : level < 50 ? Volume1 : Volume2;
 
   if (!story) {
     return (
@@ -57,72 +54,98 @@ export function PlayerRail() {
   }
 
   const chapters = story.chapters ?? [];
-  const rank = stories.findIndex((item) => item.id === story.id);
   const active = playing?.id === story.id ? chapter : null;
   const target = active ?? chapters[0] ?? null;
   const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
   const state = !current || !loaded ? "Ready" : isPlaying ? "Playing" : "Paused";
+  const count = `${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`;
+  // Silence reads as silence: the slider drops to zero and its value spells it out
+  const silent = settings.muted || settings.volume === 0;
+  const level = settings.muted ? 0 : Math.round(settings.volume * 100);
+  const speed = Math.min(3, Math.max(1, settings.speed));
 
   return (
     <aside className="rail" aria-label="Player">
       <RailStrip onClose={closeRail} />
 
-      <div className="rail-core">
-        <div className="art" style={coverStyle(rank)} aria-hidden="true" />
+      {/* Header stays up, settings stay down, the transport takes the slack between */}
+      <div className="rail-body">
+        <div className="rail-head">
+          <p className="rail-chapter">{target ? target.title : "No chapter"}</p>
+          <h2 className="rail-title">{story.title}</h2>
+          <p className="rail-by">
+            {voice} · Vietnamese <i>·</i>{" "}
+            {target?.durationSeconds ? formatTime(target.durationSeconds) : "--:--"}
+          </p>
+          <div className="rail-rule" />
+          <p className="rail-state">
+            {state} · {count}
+          </p>
+        </div>
 
-        <div className="rail-meta">
-          <div className="now">
-            <h2 className="now-title">{story.title}</h2>
-            <p className="now-by">
-              {voice} · Vietnamese · {target ? target.title : "no chapter yet"}
-            </p>
+        <div className="clock">
+          <AudioControls
+            seed={slugOf(story).length + chapters.length}
+            durationSeconds={target?.durationSeconds}
+            onStart={target ? () => play(story.id, target) : undefined}
+          />
+        </div>
+
+        {/* No frames and no glyph chips: the caption carries the number, the ends spell the range */}
+        <div className="mix">
+          <div className="mix-field">
+            <span className="mix-cap">
+              Speed <b>{formatSpeed(speed)}</b>
+            </span>
+            <Slider
+              min={1}
+              max={3}
+              step={0.05}
+              value={speed}
+              onChange={settings.setSpeed}
+              aria-label="Playback speed"
+              aria-valuetext={formatSpeed(speed)}
+            />
+            <span className="mix-ends">
+              <span>1x</span>
+              <span>3x</span>
+            </span>
           </div>
 
-          <div className="now-tags">
-            <span className={`tag${target?.audioUrl ? " is-hi" : ""}`}>{state}</span>
-            <span className="tag">
-              {chapters.length} chapter{chapters.length === 1 ? "" : "s"}
+          <div className="mix-field">
+            <span className="mix-cap">
+              <button
+                type="button"
+                className={`mix-mute${silent ? " is-muted" : ""}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  settings.toggleMute();
+                }}
+                aria-pressed={silent}
+                aria-label={silent ? "Unmute" : "Mute"}
+                title={silent ? "Unmute" : "Mute"}
+              >
+                Volume
+              </button>
+              <b>{level}%</b>
+            </span>
+            <Slider
+              min={0}
+              max={100}
+              value={level}
+              onChange={(next) => settings.setVolume(next / 100)}
+              aria-label="Volume"
+              aria-valuetext={silent ? "Muted" : `${level}%`}
+            />
+            <span className="mix-ends">
+              <span>0</span>
+              <span>100</span>
             </span>
           </div>
         </div>
       </div>
 
-      <AudioControls
-        seed={slugOf(story).length + chapters.length}
-        durationSeconds={target?.durationSeconds}
-        onStart={target ? () => play(story.id, target) : undefined}
-      />
-
       {status && status !== IDLE_STATUS && <p className="rail-status">{status}</p>}
-
-      <div className="fields">
-        <SpeedControl value={settings.speed} onChange={settings.setSpeed} />
-      </div>
-
-      <div className="field field-volume">
-        <span>Volume</span>
-        <div className="volume">
-          <button
-            type="button"
-            className={`vol-mute${silent ? " is-muted" : ""}`}
-            onClick={settings.toggleMute}
-            aria-label={silent ? "Unmute" : "Mute"}
-            aria-pressed={silent}
-            title={silent ? "Unmute" : "Mute"}
-          >
-            <SpeakerGlyph size={15} strokeWidth={1.6} aria-hidden="true" />
-          </button>
-
-          <Slider
-            min={0}
-            max={100}
-            value={level}
-            onChange={(next) => settings.setVolume(next / 100)}
-            aria-label="Volume"
-            aria-valuetext={silent ? "Muted" : `${level}%`}
-          />
-        </div>
-      </div>
     </aside>
   );
 }

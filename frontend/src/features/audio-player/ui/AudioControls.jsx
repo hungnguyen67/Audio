@@ -56,7 +56,7 @@ function useAudioClock(audio) {
   return [clock, setClock];
 }
 
-function formatTime(seconds) {
+export function formatTime(seconds) {
   const total = Math.max(0, Math.round(seconds));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -64,12 +64,13 @@ function formatTime(seconds) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-/* The config's generator: a story keeps one silhouette, bars run 6–38px tall */
+/* The config's generator: a story keeps one silhouette. Heights are relative, so the bars fill
+   whatever box the rail gives them instead of being locked to one strip height. */
 function barHeights(seed) {
   let state = seed * 9301 + 49297;
   return Array.from({ length: BARS }, () => {
     state = (state * 9301 + 49297) % 233280;
-    return 6 + Math.round((state / 233280) * 32);
+    return 18 + Math.round((state / 233280) * 82);
   });
 }
 
@@ -153,7 +154,7 @@ export function AudioControls({ seed, durationSeconds, onStart }) {
             <i
               key={index}
               className={index < playedBars ? "on" : undefined}
-              style={{ height: `${height}px` }}
+              style={{ height: `${height}%` }}
             />
           ))}
         </div>

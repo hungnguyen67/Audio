@@ -96,7 +96,7 @@ export function NewStoryDialog({ onClose }) {
                   </span>
                   <span>
                     <b>{reading ? "Reading the file…" : "Choose a text file"}</b>
-                    <small>.txt or .epub · up to 20 MB · nothing leaves this device</small>
+                    <small>.txt or .epub · up to 50 MB · nothing leaves this device</small>
                   </span>
                 </button>
                 {imported?.note && (

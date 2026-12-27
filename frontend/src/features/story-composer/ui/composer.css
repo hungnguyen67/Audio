@@ -7,10 +7,10 @@
      the right column says what will be made. Ported from the studio prototype. */
   .composer {
     display: flex;
-    width: min(100%, 940px);
-    /* A fixed frame: swapping tabs or listing chapters must not resize the dialog,
-       so the tallest panel (paste) sets the height and the rest live inside it. */
-    height: min(520px, 88vh);
+    width: min(100%, 960px);
+    /* A fixed frame, sized like the chapter editor's panel: swapping tabs or listing chapters
+       must not resize the dialog, so the tallest panel (paste) sets the height. */
+    height: min(580px, 88vh);
     flex-direction: column;
     overflow: hidden;
     background: var(--surface);
@@ -60,7 +60,7 @@
 
   .composer-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     min-height: 0;
     flex: 1;
     border-top: 1px solid var(--outline-v);
@@ -108,6 +108,8 @@
   .cdrop {
     display: flex;
     width: 100%;
+    min-height: 96px;
+    flex: 1;
     align-items: center;
     gap: var(--g-md);
     padding: var(--g-lg);
