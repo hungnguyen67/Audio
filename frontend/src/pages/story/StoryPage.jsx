@@ -80,6 +80,18 @@ export function StoryPage() {
     setPage(pageOfIndex(resumeIndex));
   }, [chapters.length, resumeIndex, storyId]);
 
+  // The chapter on air is the deepest layer, so the pager must name the page it sits on: play
+  // episode 7 from the rail and the list turns to "Page 2 of 3" instead of leaving that row behind
+  // on another page. One follow per chapter — flipping pages by hand afterwards is left alone.
+  const followed = useRef(null);
+  useEffect(() => {
+    if (!current || current.storyId !== storyId || !chapters.length) return;
+    if (followed.current === current.chapterId) return;
+    followed.current = current.chapterId;
+    const index = chapters.findIndex((chapter) => chapter.id === current.chapterId);
+    if (index >= 0) setPage(pageOfIndex(index));
+  }, [chapters, current, storyId]);
+
   // Pull the saved truth back in whenever the page opens or the playing chapter changes (auto
   // advance included), so a finished chapter flips to "Listened" instead of keeping an old number.
   useEffect(() => {

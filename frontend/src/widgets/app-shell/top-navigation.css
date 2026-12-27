@@ -34,6 +34,12 @@
     white-space: nowrap;
   }
 
+  /* The deepest crumb: the chapter that is actually open, one shade brighter than its parent */
+  .crumbs .crumb-deep {
+    max-width: 260px;
+    color: var(--on-surface);
+  }
+
   .top-actions {
     display: flex;
     flex: 0 0 auto;
@@ -48,9 +54,14 @@
       gap: var(--g-sm);
     }
 
-    .crumbs b,
+    /* Keep the icons, drop the words — but the open chapter stays: it is the depth marker */
+    .crumbs b:not(.crumb-deep),
     .crumbs span {
       display: none;
+    }
+
+    .crumbs .crumb-deep {
+      max-width: 180px;
     }
 
     /* Keep the icons, drop the words */

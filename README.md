@@ -58,7 +58,7 @@ Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one 
 
 **Chapter list**
 
-- Six chapters per page. Opening a story lands on the page holding your bookmark, and that row carries the accent on its number.
+- Six chapters per page. Opening a story lands on the page holding your bookmark, and that row carries the accent on its number. The pager follows the audio: a chapter that starts on another page turns the list to *Page 2 of 3*, and flipping pages by hand afterwards is left alone.
 - **The whole row is the transport** — no per-row button. Clicking a row plays it; clicking the row already on air pauses it in place, so the seconds since the last save are not thrown away.
 - The chapter on air swaps its number for a level meter and a faint accent wash; the title stays white. Status runs `No audio yet` → `Generating audio` → `Audio ready` → `42% listened` → `Listened`, and *Listened* latches at 98 %.
 - While a chapter is still generating, the list re-reads itself every 8 s (paused in a hidden tab) so a finished chapter appears on its own.
