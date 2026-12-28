@@ -33,11 +33,11 @@ pub const EDGE_FAILURE_THRESHOLD: u32 = 2;
 /// How long Edge TTS stays suspended after consecutive failures (seconds).
 pub const EDGE_COOLDOWN_SECS: u64 = 600;
 
-/// How far ahead of the listener audio is built.
+/// Whether audio is built ahead of the click.
 ///
-/// Audio is always built on demand for the chapter that is opened. `Prefetch` only adds the
-/// next few chapters of the story being listened to, so a finished chapter can hand over
-/// without a wait; the rest of the library is never touched in the background.
+/// Audio is always built on demand for the chapter that is opened, but that first click then waits
+/// for a whole chapter to be spoken. `Prefetch` builds the story the listener is in ahead of time so
+/// the click is instant; the rest of the library is still never touched.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum AutoAudio {
     Off,
@@ -48,6 +48,7 @@ pub enum AutoAudio {
 pub struct Config {
     pub host: String,
     pub auto_audio: AutoAudio,
+    /// `0` builds the whole story around the listener; a number limits the look-ahead.
     pub prefetch_chapters: usize,
     pub port: u16,
     pub wait_for_port: bool,
@@ -81,8 +82,8 @@ impl Config {
             AutoAudio::Prefetch => env::var("AUTO_AUDIO_PREFETCH_CHAPTERS")
                 .ok()
                 .and_then(|value| value.trim().parse::<usize>().ok())
-                .unwrap_or(2)
-                .clamp(1, 5),
+                .unwrap_or(0)
+                .min(200),
         };
         Config {
             host: env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),

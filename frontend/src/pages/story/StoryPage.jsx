@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "../../app/router";
 import { Plus } from "../../shared/ui/icons";
-import { useStories, useStory } from "../../entities/story";
+import { useStories, useStory, storiesApi } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
@@ -79,6 +79,17 @@ export function StoryPage() {
     jumped.current = storyId;
     setPage(pageOfIndex(resumeIndex));
   }, [chapters.length, resumeIndex, storyId]);
+
+  // Opening the story is the earliest sign of what is about to be played, so it starts the server
+  // building this story's audio ahead of the click — one chapter at a time, and nothing else in the
+  // library. Sent once per story; the resume chapter is only a hint about where to start.
+  const prefetched = useRef(null);
+  const resumeId = resume?.id ?? null;
+  useEffect(() => {
+    if (prefetched.current === storyId || !chapters.length) return;
+    prefetched.current = storyId;
+    storiesApi.prefetch(storyId, resumeId).catch(() => {});
+  }, [chapters.length, resumeId, storyId]);
 
   // The chapter on air is the deepest layer, so the pager must name the page it sits on: play
   // episode 7 from the rail and the list turns to "Page 2 of 3" instead of leaving that row behind

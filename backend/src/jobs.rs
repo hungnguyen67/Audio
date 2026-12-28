@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use crate::api::{normalize_voice, ApiError, AppState};
 use crate::audio;
 use crate::config::{
-    PREFETCH_INTERVAL_SECS, GENERATION_LEASE_MINUTES, PREFETCH_RETRY_MINUTES, CHUNK_JOB_RETENTION_SECS,
-    CHUNK_WORD_LIMIT, EDGE_VOICE, MAX_CHUNK_BYTES, TTS_MAX_ATTEMPTS,
+    AutoAudio, CHUNK_JOB_RETENTION_SECS, CHUNK_WORD_LIMIT, EDGE_VOICE, GENERATION_LEASE_MINUTES, MAX_CHUNK_BYTES,
+    PREFETCH_INTERVAL_SECS, PREFETCH_RETRY_MINUTES, TTS_MAX_ATTEMPTS,
 };
 use crate::log_line;
 use crate::text::{self, Chunk};
@@ -750,22 +750,20 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
     Ok(Some(job))
 }
 
-/// How long after the last progress save a chapter still counts as "being listened to".
-const LISTENING_ANCHOR_TTL: Duration = Duration::from_secs(900);
+/// How long after the last signal a story still counts as "the one being listened to".
+const LISTENING_ANCHOR_TTL: Duration = Duration::from_secs(6 * 3600);
 
-/// Builds the next few chapters of the story in front of the listener, one at a time, and nothing
-/// else. The old loop walked the whole library and pre-generated every chapter it found, which is
-/// what filled the database with chunk blobs and made `DELETE` crawl. Here the work is bounded by
-/// the anchor set on playback autosave: no listener, no work.
+/// Builds the story the listener is in, one chapter at a time, and nothing else. The old loop walked
+/// the whole library and pre-generated every chapter it found, which is what filled the database with
+/// chunk blobs and made `DELETE` crawl. Here the work is bounded by one story: no listener, no work.
 pub async fn prefetch_loop(state: Arc<AppState>) {
-    let window = state.cfg.prefetch_chapters;
-    if window == 0 {
+    if state.cfg.auto_audio == AutoAudio::Off {
         log_line!("[prefetch] Background generation is off; a chapter is built when it is opened.");
         return;
     }
-    log_line!(
-        "[prefetch] Building up to {window} chapter(s) ahead of the one being listened to; idle check every {PREFETCH_INTERVAL_SECS}s."
-    );
+    let window = state.cfg.prefetch_chapters;
+    let reach = if window == 0 { "the whole story".to_string() } else { format!("{window} chapter(s) of the story") };
+    log_line!("[prefetch] Building {reach} around the listener; idle check every {PREFETCH_INTERVAL_SECS}s.");
     loop {
         tokio::select! {
             _ = state.wake.notified() => {}
@@ -787,9 +785,18 @@ pub async fn prefetch_loop(state: Arc<AppState>) {
         match next_unbuilt_chapter(&state, &anchor_chapter_id, window).await {
             Ok(Some((chapter_id, number, title, rate))) => {
                 match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string()), rate).await {
-                    Ok(_) => log_line!(
-                        "[prefetch] Queued chapter {number} \"{title}\" (ID: {chapter_id}) at {rate}x, {window} chapter(s) ahead of the listener."
-                    ),
+                    Ok(_) => {
+                        // A long story is built one chapter per pass, so the anchor has to stay alive
+                        // while the work it requested is still going.
+                        if let Ok(mut anchor) = state.listening.lock() {
+                            if let Some(anchor) = anchor.as_mut() {
+                                anchor.at = Instant::now();
+                            }
+                        }
+                        log_line!(
+                            "[prefetch] Queued chapter {number} \"{title}\" (ID: {chapter_id}) at {rate}x."
+                        )
+                    }
                     Err(error) => {
                         log_line!("[prefetch] Could not queue chapter {chapter_id}: {}", error.message)
                     }
@@ -801,9 +808,9 @@ pub async fn prefetch_loop(state: Arc<AppState>) {
     }
 }
 
-/// The nearest chapter after `anchor_chapter_id` inside the prefetch window that has no finished
-/// audio yet. Editing a chapter changes its text, so its old audio stops counting and it comes back
-/// here like any other missing one.
+/// The nearest chapter of `anchor_chapter_id`'s story that has no finished audio yet: the ones after
+/// the anchor first, then the ones before it. Editing a chapter changes its text, so its old audio
+/// stops counting and it comes back here like any other missing one.
 async fn next_unbuilt_chapter(
     state: &AppState,
     anchor_chapter_id: &str,
@@ -814,27 +821,31 @@ async fn next_unbuilt_chapter(
         .await?
         .unwrap_or(1.0)
         .clamp(0.75, 3.0);
+    // `window` of 0 means the story to its end, so the distance clause is left out entirely.
+    let reach = if window == 0 {
+        String::new()
+    } else {
+        format!("AND ABS(c.chapter_number - anchor.chapter_number) <= {window} ")
+    };
     let sql = format!(
         "SELECT c.id, c.chapter_number, c.title \
          FROM chapters anchor JOIN chapters c ON c.story_id = anchor.story_id \
          LEFT JOIN chapter_audios ca ON ca.chapter_id = c.id AND ca.voice = ? AND ca.rate = ? \
            AND ca.content_hash = SHA2(c.content, 256) AND ca.status = 'ready' AND ca.audio_id IS NOT NULL \
          WHERE anchor.id = ? AND ca.id IS NULL \
-           AND c.chapter_number > anchor.chapter_number \
-           AND c.chapter_number <= anchor.chapter_number + ? \
+           {reach}\
            AND NOT EXISTS (SELECT 1 FROM chapter_audios busy WHERE busy.chapter_id = c.id \
              AND busy.voice = ? AND busy.rate = ? AND busy.status = 'generating' \
              AND busy.updated_at >= NOW() - INTERVAL {GENERATION_LEASE_MINUTES} MINUTE) \
            AND NOT EXISTS (SELECT 1 FROM chapter_audios failed_ca WHERE failed_ca.chapter_id = c.id \
              AND failed_ca.voice = ? AND failed_ca.rate = ? AND failed_ca.status = 'error' \
              AND failed_ca.updated_at >= NOW() - INTERVAL {PREFETCH_RETRY_MINUTES} MINUTE) \
-         ORDER BY c.chapter_number LIMIT 1"
+         ORDER BY (c.chapter_number < anchor.chapter_number), c.chapter_number LIMIT 1"
     );
     let row = sqlx::query_as::<_, (String, i64, String)>(&sql)
         .bind(EDGE_VOICE)
         .bind(rate)
         .bind(anchor_chapter_id)
-        .bind(window as i64)
         .bind(EDGE_VOICE)
         .bind(rate)
         .bind(EDGE_VOICE)

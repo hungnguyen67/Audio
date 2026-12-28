@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `GET` / `POST` | `/api/stories` | List with chapter and audio counts; create |
 | `PUT` / `DELETE` | `/api/stories/{id}` | Rename / delete (cascades to chapters and audio) |
+| `POST` | `/api/stories/{id}/prefetch` | Build this story's audio ahead of the click; optional `chapterId` says where the listener left off |
 | `GET` / `PUT` / `DELETE` | `/api/chapters/{id}` | One chapter with its content |
 | `POST` | `/api/chapters` | Create or replace one chapter |
 | `POST` | `/api/chapters/bulk` | Save many chapters in one request |
@@ -22,4 +23,5 @@ Anything else falls back to `frontend/dist/index.html`, so client routes survive
 
 - Errors are JSON `{ "message": "…" }` with a status the UI renders directly: `400` for an unusable voice or reading speed, `404` for a missing story or chapter.
 - `voice` must be `edge:vi-VN-HoaiMyNeural`; `rate` must be one of `1`, `0.9`, `1.15`, `1.3`. Anything else is rejected before a job starts.
+- `/api/stories/{id}/prefetch` answers `{ "status": "queued" | "empty" | "off", "chapterId": "…" }` immediately; the work itself runs one chapter at a time in the background, so the call never blocks.
 - `/api/runtime-info` is for the launcher (`start-local.ps1` claims the port with it), not for the UI.

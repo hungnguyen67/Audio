@@ -100,6 +100,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/.well-known/appspecific/com.chrome.devtools.json", get(no_content))
         .route("/api/stories", get(list_stories).post(create_story))
         .route("/api/stories/:id", put(update_story).delete(delete_story))
+        .route("/api/stories/:id/prefetch", post(prefetch_story))
         .route("/api/runtime-info", get(runtime_info))
         .route("/api/audio-jobs/:id", get(get_audio_job))
         .route("/api/playback-state/:id", get(get_playback_state).put(save_playback_state))
@@ -311,6 +312,51 @@ async fn delete_story(State(state): State<Arc<AppState>>, Path(story_id): Path<S
     Ok(Json(json!({ "message": "Story and its audio chapters have been deleted." })).into_response())
 }
 
+/// Opening a story is the earliest sign of what the listener is about to press play on, so it is
+/// what starts the prefetch — waiting for the first autosave would leave that first click as slow as
+/// before. The body may name the chapter the bookmark sits on; without it the database decides.
+async fn prefetch_story(
+    State(state): State<Arc<AppState>>,
+    Path(story_id): Path<String>,
+    body: Body,
+) -> Result<Response, ApiError> {
+    if state.cfg.auto_audio == AutoAudio::Off {
+        return Ok(Json(json!({ "status": "off" })).into_response());
+    }
+    ensure_row(&state.pool, "SELECT id FROM stories WHERE id = ?", &story_id, "Story not found.").await?;
+    // An empty body is the normal call, so a parse failure only means "no chapterId was offered".
+    let payload = read_json(body, 4 * 1024, "Invalid request data.").await.unwrap_or(Value::Null);
+    let requested = text_field(&payload, "chapterId");
+    let chapter_id: Option<String> = if requested.is_empty() {
+        // The chapter a bookmark points at: the first one started but not finished, else the first
+        // untouched one, else the first chapter. Listening order, not shelf order.
+        sqlx::query_scalar(
+            "SELECT c.id FROM chapters c LEFT JOIN chapter_progress p ON p.chapter_id = c.id \
+             WHERE c.story_id = ? \
+             ORDER BY COALESCE(p.listened, FALSE), (p.position_seconds IS NULL), c.chapter_number LIMIT 1",
+        )
+        .bind(&story_id)
+        .fetch_optional(&state.pool)
+        .await?
+    } else {
+        // Only a chapter that really belongs to this story may move the anchor.
+        sqlx::query_scalar("SELECT id FROM chapters WHERE id = ? AND story_id = ?")
+            .bind(&requested)
+            .bind(&story_id)
+            .fetch_optional(&state.pool)
+            .await?
+    };
+    let Some(chapter_id) = chapter_id else {
+        return Ok(Json(json!({ "status": "empty" })).into_response());
+    };
+    match state.listening.lock() {
+        Ok(mut anchor) => *anchor = Some(ListeningAnchor { chapter_id: chapter_id.clone(), at: std::time::Instant::now() }),
+        Err(_) => return Err(ApiError::internal("The prefetch anchor is unavailable.")),
+    }
+    state.wake.notify_one();
+    Ok(Json(json!({ "status": "queued", "chapterId": chapter_id })).into_response())
+}
+
 
 async fn runtime_info(State(state): State<Arc<AppState>>) -> Response {
     Json(json!({
@@ -318,6 +364,7 @@ async fn runtime_info(State(state): State<Arc<AppState>>) -> Response {
         "maxChunkBytes": MAX_CHUNK_BYTES,
         "chunkConcurrency": state.cfg.tts_concurrency,
         "prefetchChapters": state.cfg.prefetch_chapters,
+        "autoAudio": if state.cfg.auto_audio == AutoAudio::Off { "off" } else { "prefetch" },
         "ttsStats": state.tts.stats_json(),
     }))
     .into_response()
@@ -592,6 +639,17 @@ async fn start_audio_job(
     axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<Response, ApiError> {
     let rate = normalize_rate(query.get("rate").map(String::as_str))?;
+    // A click on "play" also says where the listener is: the rest of that story can be built while
+    // this chapter is being spoken, so the next click does not wait for a spinner.
+    if state.cfg.auto_audio == AutoAudio::Prefetch {
+        if let Ok(mut anchor) = state.listening.lock() {
+            let moved = anchor.as_ref().map(|current| current.chapter_id != chapter_id).unwrap_or(true);
+            *anchor = Some(ListeningAnchor { chapter_id: chapter_id.clone(), at: std::time::Instant::now() });
+            if moved {
+                state.wake.notify_one();
+            }
+        }
+    }
     jobs::start(state, chapter_id, query.get("voice").cloned(), rate).await
 }
 
