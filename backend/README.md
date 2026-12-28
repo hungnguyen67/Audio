@@ -41,7 +41,7 @@ Prerequisites on this machine (already installed):
 ```powershell
 $env:PATH = "$env:USERPROFILE\mingw\w64devkit\bin;$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained;" + $env:PATH
 & "$env:USERPROFILE\.cargo\bin\cargo.exe" build --release   # target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
-& "$env:USERPROFILE\.cargo\bin\cargo.exe" test              # 10 unit tests
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" test              # 21 unit tests
 ```
 
 ## Run
@@ -67,9 +67,11 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `AUTO_AUDIO_PREFETCH_CHAPTERS` | `0` = the whole story; a number caps the chapters built around the listener |
 
 On startup it creates `playback_settings` / `chapter_progress` if missing, adds
-the newer `audio_chunks` columns, resets interrupted `generating` rows, drops the chunk rows of
-chapters that already have their MP3, then starts the prefetch loop (the story the listener opened
-or played, one chapter at a time). Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
+the newer `audio_chunks` / `chapter_audios` / `audios` columns, adds the `chapters.content_digest`
+generated column, measures the size of stored audio that predates `audios.audio_bytes`, resets
+interrupted `generating` rows, drops the chunk rows of chapters that already have their MP3, then
+starts the prefetch loop (the story the listener opened or played, one chapter at a time). Runtime
+logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
 
 ## API
 

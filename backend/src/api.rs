@@ -191,6 +191,11 @@ async fn ensure_row(pool: &MySqlPool, statement: &'static str, id: &str, message
     Ok(())
 }
 
+/// True when MySQL refused a write because the row it points at does not exist.
+fn missing_parent_row(error: &sqlx::Error) -> bool {
+    error.as_database_error().map(|failure| failure.is_foreign_key_violation()).unwrap_or(false)
+}
+
 // ---------------------------------------------------------------- stories ---
 
 async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
@@ -217,14 +222,13 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
          cp.listened, latest.status AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
-         LEFT JOIN LATERAL (SELECT SHA2(c.content, 256) AS digest) hashed ON TRUE \
          LEFT JOIN LATERAL (SELECT state_ca.status FROM chapter_audios state_ca \
-          WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = hashed.digest \
+          WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = c.content_digest \
           ORDER BY state_ca.updated_at DESC LIMIT 1) latest ON TRUE \
          LEFT JOIN LATERAL (SELECT ready_audio.id AS audio_id, ready_ca.duration_seconds AS duration_seconds \
           FROM chapter_audios ready_ca JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
           WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
-          AND ready_ca.content_hash = hashed.digest \
+          AND ready_ca.content_hash = c.content_digest \
           ORDER BY ready_ca.updated_at DESC LIMIT 1) ready ON TRUE \
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
@@ -573,17 +577,10 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
         .await?;
     }
 
-    ensure_row(
-        &state.pool,
-        "SELECT id FROM chapters WHERE id = ?",
-        &chapter_id,
-        "Chapter not found, the progress was not saved.",
-    )
-    .await?;
     // Reaching the end latches `listened`; it is never cleared, so replaying a finished chapter
     // rewinds the position without taking the "Listened" mark away. The length is read by the same
     // statement: autosave runs every few seconds, so it is worth one round trip instead of two.
-    sqlx::query(
+    let written = sqlx::query(
         "INSERT INTO chapter_progress (chapter_id, position_seconds, listened) \
          VALUES (?, ?, COALESCE((SELECT ? >= ready_ca.duration_seconds * 0.98 FROM chapter_audios ready_ca \
           WHERE ready_ca.chapter_id = ? AND ready_ca.status = 'ready' AND ready_ca.duration_seconds > 0 \
@@ -596,7 +593,16 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     .bind(position_seconds)
     .bind(&chapter_id)
     .execute(&state.pool)
-    .await?;
+    .await;
+    // `chapter_progress` points at `chapters`, so a save for a chapter that no longer exists fails
+    // here. That is one round trip for the common case instead of a lookup in front of every write.
+    if let Err(error) = written {
+        return Err(if missing_parent_row(&error) {
+            ApiError::not_found("Chapter not found, the progress was not saved.")
+        } else {
+            ApiError::from(error)
+        });
+    }
     // Autosave is the only signal saying "someone is listening right here": prefetch follows it.
     // A repeat save of the same chapter only refreshes the timestamp, so the loop is not woken
     // every few seconds for nothing.
@@ -653,6 +659,20 @@ async fn start_audio_job(
     jobs::start(state, chapter_id, query.get("voice").cloned(), rate).await
 }
 
+/// Length of an audio row written before `audio_bytes` was stored. The size column is filled at
+/// startup, so this only covers rows that arrive without it.
+async fn stored_audio_length(state: &Arc<AppState>, audio_id: &str) -> Result<usize, ApiError> {
+    let measured: Option<(i64,)> =
+        sqlx::query_as("SELECT CAST(OCTET_LENGTH(audio_data) AS SIGNED) FROM audios WHERE id = ?")
+            .bind(audio_id)
+            .fetch_optional(&state.pool)
+            .await?;
+    match measured {
+        Some((bytes,)) => Ok(bytes.max(0) as usize),
+        None => Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found.")),
+    }
+}
+
 async fn stream_audio(
     State(state): State<Arc<AppState>>,
     Path(audio_id): Path<String>,
@@ -660,18 +680,24 @@ async fn stream_audio(
 ) -> Result<Response, ApiError> {
     // The browser used to keep the first copy of a chapter for a year, so audio that was rendered by
     // an older build never reached the player again. Now the row's hash is the validator: the file is
-    // revalidated on every play and a stale copy can never outlive a regenerated one. The validator
-    // is read without the payload, so a revalidation no longer drags the whole chapter out of MySQL.
-    let row: Option<(i64, String)> = sqlx::query_as(
-        "SELECT CAST(OCTET_LENGTH(audio_data) AS SIGNED), content_hash FROM audios WHERE id = ?",
+    // revalidated on every play and a stale copy can never outlive a regenerated one. Both the
+    // validator and the length are short columns, so a revalidation answers without touching the
+    // megabytes stored beside them.
+    let row: Option<(Option<i64>, String)> = sqlx::query_as(
+        "SELECT CAST(audio_bytes AS SIGNED), content_hash FROM audios WHERE id = ?",
     )
     .bind(&audio_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((total, content_hash)) = row else {
+    let Some((audio_bytes, content_hash)) = row else {
         return Err(ApiError::message_only(StatusCode::NOT_FOUND, "Audio not found."));
     };
-    let total = total.max(0) as usize;
+    // Audio written before the size was stored falls back to measuring it once, so an old row still
+    // streams.
+    let total = match audio_bytes.filter(|bytes| *bytes > 0) {
+        Some(bytes) => bytes as usize,
+        None => stored_audio_length(&state, &audio_id).await?,
+    };
     let etag = format!("\"{content_hash}\"");
     if headers.get(header::IF_NONE_MATCH).and_then(|value| value.to_str().ok()) == Some(etag.as_str()) {
         return Response::builder()

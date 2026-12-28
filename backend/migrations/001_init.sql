@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS chapters (
   chapter_number INT NOT NULL,
   title VARCHAR(160) NOT NULL,
   content LONGTEXT NOT NULL,
+  -- Digest of the text, computed on write: the library list and the cache checks compare against
+  -- this instead of hashing every chapter on every read.
+  content_digest CHAR(64) GENERATED ALWAYS AS (SHA2(content, 256)) STORED,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_chapters_story FOREIGN KEY (story_id) REFERENCES stories(id) ON DELETE CASCADE,
@@ -30,6 +33,8 @@ CREATE TABLE IF NOT EXISTS audios (
   content_hash CHAR(64) NOT NULL UNIQUE,
   preview VARCHAR(180) NOT NULL,
   audio_data LONGBLOB NOT NULL,
+  -- Size of the file, so revalidation answers without reading the blob.
+  audio_bytes INT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_audios_chapter FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE SET NULL
 );
@@ -42,6 +47,8 @@ CREATE TABLE IF NOT EXISTS chapter_audios (
   status ENUM('none', 'generating', 'ready', 'error') NOT NULL DEFAULT 'none',
   error_message VARCHAR(500) NULL,
   audio_id CHAR(32) NULL,
+  -- How many chunks the run splits the text into, counted once when it starts.
+  total_chunks INT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_chapter_audios_chapter FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE CASCADE,

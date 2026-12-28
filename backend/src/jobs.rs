@@ -178,9 +178,16 @@ pub async fn start(
     };
 
     // Only a run needs the split: a cache hit returned above without touching the text, and the
-    // split itself is a full pass over a whole chapter.
-    text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
-        .map_err(ApiError::bad_request)?;
+    // split itself is a full pass over a whole chapter. The count it yields is stored with the row,
+    // so watching the job no longer re-walks the text on every poll.
+    let total_chunks = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
+        .map_err(ApiError::bad_request)?
+        .len() as i64;
+    sqlx::query("UPDATE chapter_audios SET total_chunks = ? WHERE id = ?")
+        .bind(total_chunks)
+        .bind(&cache_id)
+        .execute(&mut *transaction)
+        .await?;
     transaction.commit().await?;
 
     prune(&state);
@@ -642,6 +649,7 @@ async fn assemble(
     let (merged, duration) = merged;
 
     let audio_hash = text::content_hash(voice, content, rate);
+    let audio_bytes = merged.len() as i64;
     let preview: String = content.chars().take(180).collect();
     let title = format!("Audio {voice}");
 
@@ -655,12 +663,13 @@ async fn assemble(
         .map_err(|error| error.to_string())?;
     let audio_id = match own.and_then(|(audio_id,)| audio_id) {
         Some(audio_id) => {
-            sqlx::query("UPDATE audios SET chapter_id = ?, title = ?, preview = ?, content_hash = ?, audio_data = ? WHERE id = ?")
+            sqlx::query("UPDATE audios SET chapter_id = ?, title = ?, preview = ?, content_hash = ?, audio_data = ?, audio_bytes = ? WHERE id = ?")
                 .bind(chapter_id)
                 .bind(&title)
                 .bind(&preview)
                 .bind(&audio_hash)
                 .bind(&merged)
+                .bind(audio_bytes)
                 .bind(&audio_id)
                 .execute(&mut *transaction)
                 .await
@@ -670,7 +679,7 @@ async fn assemble(
         None => {
             let audio_id = uuid::Uuid::new_v4().simple().to_string();
             sqlx::query(
-                "INSERT INTO audios (id, chapter_id, title, content_hash, preview, audio_data) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO audios (id, chapter_id, title, content_hash, preview, audio_data, audio_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&audio_id)
             .bind(chapter_id)
@@ -678,6 +687,7 @@ async fn assemble(
             .bind(&audio_hash)
             .bind(&preview)
             .bind(&merged)
+            .bind(audio_bytes)
             .execute(&mut *transaction)
             .await
             .map_err(|error| error.to_string())?;
@@ -706,27 +716,29 @@ async fn assemble(
 }
 
 pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Value>, ApiError> {
-    let cache: Option<(String, Option<String>, String, String)> = sqlx::query_as(
-        "SELECT ca.status, ca.audio_id, ca.voice, c.content FROM chapter_audios ca \
-         JOIN chapters c ON c.id = ca.chapter_id WHERE ca.id = ?",
+    // The count was written when the run started; reading it keeps a poll to one short row instead of
+    // pulling the chapter text and splitting it again on every tick.
+    let cache: Option<(String, Option<String>, String, Option<i64>)> = sqlx::query_as(
+        "SELECT status, audio_id, voice, CAST(total_chunks AS SIGNED) FROM chapter_audios WHERE id = ?",
     )
     .bind(cache_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((status, audio_id, voice, content)) = cache else { return Ok(None) };
+    let Some((status, audio_id, voice, stored_total)) = cache else { return Ok(None) };
     let mapped = match status.as_str() {
         "generating" => "processing",
         "ready" => "completed",
         "error" => "failed",
         _ => return Ok(None),
     };
-    let total = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
-        .map(|chunks| chunks.len())
-        .unwrap_or(0);
+    let total = match stored_total.filter(|value| *value > 0) {
+        Some(total) => total,
+        None => remember_chunk_count(state, cache_id).await?,
+    };
     // A finished chapter keeps no chunk rows any more, so a resumed "completed" job reports the
     // whole file as done instead of counting to zero.
     let completed: i64 = if mapped == "completed" {
-        total as i64
+        total
     } else {
         sqlx::query_scalar("SELECT COUNT(*) FROM audio_chunks WHERE chapter_audio_id = ?")
             .bind(cache_id)
@@ -748,6 +760,29 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
         job["message"] = json!("Audio generation failed. Check the backend log for details.");
     }
     Ok(Some(job))
+}
+
+/// Counts the chunks of a row written before `total_chunks` existed, and stores the answer so the
+/// next poll is a plain read.
+async fn remember_chunk_count(state: &AppState, cache_id: &str) -> Result<i64, ApiError> {
+    let content: Option<(String,)> = sqlx::query_as(
+        "SELECT c.content FROM chapter_audios ca JOIN chapters c ON c.id = ca.chapter_id WHERE ca.id = ?",
+    )
+    .bind(cache_id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((content,)) = content else { return Ok(0) };
+    let total = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
+        .map(|chunks| chunks.len())
+        .unwrap_or(0) as i64;
+    if total > 0 {
+        let _ = sqlx::query("UPDATE chapter_audios SET total_chunks = ? WHERE id = ?")
+            .bind(total)
+            .bind(cache_id)
+            .execute(&state.pool)
+            .await;
+    }
+    Ok(total)
 }
 
 /// How long after the last signal a story still counts as "the one being listened to".
@@ -831,7 +866,7 @@ async fn next_unbuilt_chapter(
         "SELECT c.id, c.chapter_number, c.title \
          FROM chapters anchor JOIN chapters c ON c.story_id = anchor.story_id \
          LEFT JOIN chapter_audios ca ON ca.chapter_id = c.id AND ca.voice = ? AND ca.rate = ? \
-           AND ca.content_hash = SHA2(c.content, 256) AND ca.status = 'ready' AND ca.audio_id IS NOT NULL \
+           AND ca.content_hash = c.content_digest AND ca.status = 'ready' AND ca.audio_id IS NOT NULL \
          WHERE anchor.id = ? AND ca.id IS NULL \
            {reach}\
            AND NOT EXISTS (SELECT 1 FROM chapter_audios busy WHERE busy.chapter_id = c.id \

@@ -39,7 +39,14 @@ const PROGRESS_COLUMNS: &[(&str, &str)] = &[("listened", "BOOLEAN NOT NULL DEFAU
 const CHAPTER_AUDIO_COLUMNS: &[(&str, &str)] = &[
     ("rate", "DECIMAL(3,2) NOT NULL DEFAULT 1.00"),
     ("duration_seconds", "DECIMAL(10,3) NULL"),
+    // Counted once, when the run starts. Polling a job used to re-split the whole chapter text just
+    // to say how many chunks there are.
+    ("total_chunks", "INT UNSIGNED NULL"),
 ];
+
+/// The size of the finished file, so a revalidation answers from a short row instead of loading the
+/// blob. `OCTET_LENGTH(audio_data)` made every play read the megabytes behind it.
+const AUDIO_COLUMNS: &[(&str, &str)] = &[("audio_bytes", "INT UNSIGNED NULL")];
 
 pub async fn connect(cfg: &Config) -> Result<MySqlPool, sqlx::Error> {
     let options = MySqlConnectOptions::new()
@@ -62,8 +69,41 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     ensure_columns(pool, "audio_chunks", CHUNK_COLUMNS).await?;
     ensure_columns(pool, "chapter_audios", CHAPTER_AUDIO_COLUMNS).await?;
     ensure_columns(pool, "chapter_progress", PROGRESS_COLUMNS).await?;
+    ensure_columns(pool, "audios", AUDIO_COLUMNS).await?;
+    ensure_digest_column(pool).await?;
+    backfill_audio_bytes(pool).await?;
     ensure_rate_in_cache_key(pool).await?;
     ensure_audio_owned_by_chapter(pool).await
+}
+
+/// A chapter's digest is what every list and every cache lookup compares against, so it is computed
+/// once on write and stored, instead of hashing the whole text each time the library is read. MySQL
+/// keeps a generated column in sync with `content` itself — no write path has to remember it.
+async fn ensure_digest_column(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    if columns(pool, "chapters").await?.contains("content_digest") {
+        return Ok(());
+    }
+    sqlx::query(
+        "ALTER TABLE chapters ADD COLUMN content_digest CHAR(64) \
+         GENERATED ALWAYS AS (SHA2(content, 256)) STORED",
+    )
+    .execute(pool)
+    .await?;
+    log_line!("[db] Added the chapters.content_digest column; chapter text is now hashed on write.");
+    Ok(())
+}
+
+/// Rows written before `audios.audio_bytes` existed get their size measured once here, so the
+/// streaming path can always read it without touching the payload.
+async fn backfill_audio_bytes(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    let filled = sqlx::query("UPDATE audios SET audio_bytes = OCTET_LENGTH(audio_data) WHERE audio_bytes IS NULL")
+        .execute(pool)
+        .await?
+        .rows_affected();
+    if filled > 0 {
+        log_line!("[db] Measured the size of {filled} stored chapter audio file(s).");
+    }
+    Ok(())
 }
 
 /// Chunks are a cache, not a record. Once a chapter's MP3 exists they are dead weight — hundreds of
