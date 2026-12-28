@@ -16,7 +16,7 @@ Environment variables with working defaults; anything not listed is a constant i
 | `AUDIO_ROOT` | next to the executable | Project root to assume: `frontend/dist` and `backend/logs` are looked up under it |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | off | `1` retries `bind` 30 × 1 s while the port is still busy |
 | `AUTO_AUDIO` | `prefetch` | `off` builds nothing ahead of playback; `prefetch` builds the story being listened to so the click is instant |
-| `AUTO_AUDIO_PREFETCH_CHAPTERS` | `0` | `0` builds the whole story, a number caps how many chapters around the listener are built (`0..=200`); ignored when `AUTO_AUDIO=off` |
+| `AUTO_AUDIO_PREFETCH_CHAPTERS` | `3` | How many chapters around the listener are built (`0..=200`); `0` means the whole story; ignored when `AUTO_AUDIO=off` |
 
 Logs go to `backend/logs/backend.log`, rotated at 5 MB × 3.
 

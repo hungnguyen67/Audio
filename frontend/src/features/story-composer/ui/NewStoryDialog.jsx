@@ -19,7 +19,7 @@ export function NewStoryDialog({ onClose }) {
   const {
     tabs, tab, setTab, title, setTitle, titleRef, text, setText, imported,
     pickFile, fileRef, rows, characters, minutes,
-    busy, reading, create,
+    busy, progress, reading, create,
   } = composer;
 
   useEffect(() => {
@@ -168,11 +168,13 @@ export function NewStoryDialog({ onClose }) {
 
         <footer className="composer-foot">
           <span className="cstat">
-            {characters
-              ? `${thousands(characters)} characters · ~${minutes} min · ${rows.length} ${
-                  rows.length === 1 ? "chapter" : "chapters"
-                }`
-              : "0 characters · 0 chapters"}
+            {busy && progress
+              ? progress
+              : characters
+                ? `${thousands(characters)} characters · ~${minutes} min · ${rows.length} ${
+                    rows.length === 1 ? "chapter" : "chapters"
+                  }`
+                : "0 characters · 0 chapters"}
           </span>
           <div className="cfoot-actions">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>

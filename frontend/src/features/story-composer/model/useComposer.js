@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { chaptersApi } from "../../../entities/chapter";
 import { useRouter } from "../../../app/router";
-import { useStories } from "../../../entities/story";
+import { storiesApi, useStories } from "../../../entities/story";
 import {
   ESTIMATED_CHARACTERS_PER_MINUTE,
   splitTextIntoEpisodes,
@@ -17,6 +17,37 @@ const count = (text) => text.trim().length;
 const minutesOf = (characters) =>
   Math.max(1, Math.round(characters / ESTIMATED_CHARACTERS_PER_MINUTE));
 
+/** The server takes 100 chapters and 10 MB of JSON per save; a big book is sent in slices of both. */
+const BULK_MAX_CHAPTERS = 100;
+const BULK_MAX_BYTES = 6 * 1024 * 1024;
+
+const encoder = new TextEncoder();
+const bytesOf = (episode) =>
+  encoder.encode(episode.content).length + encoder.encode(episode.title).length + 64;
+
+/**
+ * Cuts the plan into save-sized slices. A 600-chapter book is ~60 MB of JSON, and one request that
+ * large never reaches the handler: the connection dies while the client is still uploading, which the
+ * browser reports as a bare "Failed to fetch". Slicing keeps every request small.
+ */
+function inBatches(episodes) {
+  const batches = [];
+  let batch = [];
+  let bytes = 0;
+  for (const episode of episodes) {
+    const size = bytesOf(episode);
+    if (batch.length && (batch.length >= BULK_MAX_CHAPTERS || bytes + size > BULK_MAX_BYTES)) {
+      batches.push(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(episode);
+    bytes += size;
+  }
+  if (batch.length) batches.push(batch);
+  return batches;
+}
+
 /** Everything the composer knows: the source, the plan it implies, and the create call. */
 export function useComposer({ onClose }) {
   const { create: createStory, refresh } = useStories();
@@ -30,6 +61,7 @@ export function useComposer({ onClose }) {
   const [imported, setImported] = useState(null); // { text, note }
 
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [reading, setReading] = useState(false);
 
   const source = tab === "paste" ? text : imported?.text ?? "";
@@ -109,15 +141,24 @@ export function useComposer({ onClose }) {
     }
 
     setBusy(true);
+    setProgress("Creating the story…");
+    let created = null;
     try {
-      const created = await createStory(name);
-      try {
-        await chaptersApi.createMany(created.id, episodes);
-      } catch (error) {
-        if (error?.status !== 404) throw error;
-        for (const episode of episodes) {
-          await chaptersApi.create({ storyId: created.id, ...episode });
+      created = await createStory(name);
+      const batches = inBatches(episodes);
+      let saved = 0;
+      for (const batch of batches) {
+        setProgress(`Saving ${Math.min(saved + 1, episodes.length)}–${saved + batch.length} of ${episodes.length} chapters…`);
+        try {
+          await chaptersApi.createMany(created.id, batch);
+        } catch (error) {
+          if (error?.status !== 404) throw error;
+          // An older backend has no bulk route: fall back to one chapter per request.
+          for (const episode of batch) {
+            await chaptersApi.create({ storyId: created.id, ...episode });
+          }
         }
+        saved += batch.length;
       }
       await refresh();
       toast.success(
@@ -127,9 +168,12 @@ export function useComposer({ onClose }) {
       onClose();
       navigate(`/story/${created.id}`);
     } catch (error) {
-      toast.error("Could not create the story", error.message);
+      // Half a story is worse than none: a retry would have to be told which chapters are already in.
+      if (created) await storiesApi.remove(created.id).catch(() => {});
+      toast.error("Could not create the story", `${error.message} Nothing was saved.`);
     } finally {
       setBusy(false);
+      setProgress("");
     }
   };
 
@@ -149,6 +193,7 @@ export function useComposer({ onClose }) {
     characters,
     minutes,
     busy,
+    progress,
     reading,
     create,
   };
