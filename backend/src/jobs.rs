@@ -851,11 +851,15 @@ async fn next_unbuilt_chapter(
     anchor_chapter_id: &str,
     window: usize,
 ) -> Result<Option<(String, i64, String, f64)>, ApiError> {
-    let rate: f64 = sqlx::query_scalar::<_, f64>("SELECT CAST(playback_rate AS DOUBLE) FROM playback_settings WHERE id = 1")
-        .fetch_optional(&state.pool)
-        .await?
-        .unwrap_or(1.0)
-        .clamp(0.75, 3.0);
+    // The listening speed is a stretch applied in the browser; baking it into the files would both
+    // double the tempo on playback and leave the cache holding readings nothing ever asks for.
+    let rate = sqlx::query_scalar::<_, f64>(
+        "SELECT CAST(generate_rate AS DOUBLE) FROM playback_settings WHERE id = 1",
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    .unwrap_or(1.0);
+    let rate = crate::api::snap_generate_rate(rate);
     // `window` of 0 means the story to its end, so the distance clause is left out entirely.
     let reach = if window == 0 {
         String::new()

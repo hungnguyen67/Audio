@@ -10,7 +10,7 @@
 | `audios` | The MP3 itself (`audio_data`), its hash and its size (`audio_bytes`) |
 | `audio_chunks` | Scratch chunks of a chapter that is still being spoken; emptied as soon as its MP3 exists |
 | `chapter_progress` | Position per chapter and the `listened` latch |
-| `playback_settings` | Single row: last voice, playback rate, volume |
+| `playback_settings` | Single row: last voice, playback rate (listening speed), reading speed (`generate_rate`, the speed TTS renders at), volume |
 
 The cache is per chapter, not global: two chapters with identical text are still generated separately. `001_init.sql` creates exactly these seven tables; the backend's `ensure_schema()` adds columns and indexes that arrived later (such as `chapter_audios.rate`), so a fresh database and an upgraded one converge on the same shape. The `douyin_*` tables in the same schema belong to a sibling project and are never touched.
 

@@ -104,6 +104,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/runtime-info", get(runtime_info))
         .route("/api/audio-jobs/:id", get(get_audio_job))
         .route("/api/playback-state/:id", get(get_playback_state).put(save_playback_state))
+.route("/api/playback-settings", put(save_settings))
         .route("/api/audio/:id", get(stream_audio))
         .route("/api/chapters", post(save_chapter))
         .route("/api/chapters/bulk", post(save_chapters_bulk))
@@ -139,6 +140,16 @@ pub fn normalize_rate(value: Option<&str>) -> Result<f64, ApiError> {
         .copied()
         .find(|rate| (rate - requested).abs() < 0.005)
         .ok_or_else(|| ApiError::bad_request("Unsupported reading speed. Use 1, 0.9, 1.15 or 1.3."))
+}
+
+/// Rounds any number onto the nearest speed a chapter can actually be read at, so a stray value (an
+/// old profile, a hand-edited row) can never ask the cache for a reading that will not exist.
+pub fn snap_generate_rate(value: f64) -> f64 {
+    GENERATE_RATES
+        .iter()
+        .copied()
+        .min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
+        .unwrap_or(1.0)
 }
 
 fn iso(timestamp: NaiveDateTime) -> String {
@@ -222,13 +233,18 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
          cp.listened, latest.status AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
+         CROSS JOIN (SELECT COALESCE(MAX(cfg_ps.voice), 'edge:vi-VN-HoaiMyNeural') AS voice, \
+          COALESCE(MAX(cfg_ps.generate_rate), 1.00) AS rate \
+          FROM playback_settings cfg_ps WHERE cfg_ps.id = 1) cfg \
          LEFT JOIN LATERAL (SELECT state_ca.status FROM chapter_audios state_ca \
           WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = c.content_digest \
+          AND state_ca.voice = cfg.voice AND state_ca.rate = cfg.rate \
           ORDER BY state_ca.updated_at DESC LIMIT 1) latest ON TRUE \
          LEFT JOIN LATERAL (SELECT ready_audio.id AS audio_id, ready_ca.duration_seconds AS duration_seconds \
           FROM chapter_audios ready_ca JOIN audios ready_audio ON ready_audio.id = ready_ca.audio_id \
           WHERE ready_ca.chapter_id = c.id AND ready_ca.status = 'ready' \
           AND ready_ca.content_hash = c.content_digest \
+          AND ready_ca.voice = cfg.voice AND ready_ca.rate = cfg.rate \
           ORDER BY ready_ca.updated_at DESC LIMIT 1) ready ON TRUE \
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
@@ -521,13 +537,14 @@ async fn delete_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Pa
 // --------------------------------------------------------------- playback ---
 
 async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>) -> Result<Response, ApiError> {
-    let settings: Option<(String, f64, f64)> = sqlx::query_as(
-        "SELECT voice, CAST(playback_rate AS DOUBLE), CAST(volume AS DOUBLE) FROM playback_settings WHERE id = 1",
+    let settings: Option<(String, f64, f64, f64)> = sqlx::query_as(
+        "SELECT voice, CAST(playback_rate AS DOUBLE), CAST(volume AS DOUBLE), \
+         CAST(generate_rate AS DOUBLE) FROM playback_settings WHERE id = 1",
     )
     .fetch_optional(&state.pool)
     .await?;
-    let (stored_voice, playback_rate, volume) =
-        settings.unwrap_or_else(|| (EDGE_VOICE.to_string(), 1.0, 1.0));
+    let (stored_voice, playback_rate, volume, generate_rate) =
+        settings.unwrap_or_else(|| (EDGE_VOICE.to_string(), 1.0, 1.0, 1.0));
     let voice = match normalize_voice(Some(&stored_voice)) {
         Some(voice) => voice,
         None => {
@@ -549,10 +566,47 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
     Ok(Json(json!({
         "voice": voice,
         "playbackRate": playback_rate,
+        "generateRate": generate_rate,
         "volume": volume,
         "positionSeconds": position_seconds,
     }))
     .into_response())
+}
+
+/// Writes the shared settings without touching any chapter's position. The composer changes the
+/// reading speed before a chapter is open, and the prefetch queue has to follow it immediately.
+async fn save_settings(State(state): State<Arc<AppState>>, body: Body) -> Result<Response, ApiError> {
+    let payload = read_json(body, 64 * 1024, "The request body must be UTF-8.").await?;
+    write_settings(&state.pool, &payload).await?;
+    Ok(Json(json!({ "message": "Settings saved." })).into_response())
+}
+
+/// The one place the settings row is written: shared by the chapter autosave and the settings route.
+async fn write_settings(pool: &MySqlPool, settings: &Value) -> Result<(), ApiError> {
+    let voice = normalize_voice(settings.get("voice").and_then(Value::as_str))
+        .ok_or_else(|| ApiError::bad_request("Invalid playback settings: unsupported voice. Only Hoai My is available."))?;
+    let playback_rate = number_field(settings, "playbackRate", 1.0).clamp(0.75, 3.0);
+    // Absent means "no opinion": an older client that has never heard of the reading speed must not
+    // reset the one the composer chose back to 1.0 on every autosave.
+    let generate_rate = settings
+        .get("generateRate")
+        .and_then(Value::as_f64)
+        .map(snap_generate_rate);
+    let volume = number_field(settings, "volume", 1.0).clamp(0.0, 1.0);
+    sqlx::query(
+        "INSERT INTO playback_settings (id, voice, playback_rate, generate_rate, volume) \
+         VALUES (1, ?, ?, COALESCE(?, 1.00), ?) \
+         ON DUPLICATE KEY UPDATE voice = VALUES(voice), playback_rate = VALUES(playback_rate), \
+         generate_rate = COALESCE(?, generate_rate), volume = VALUES(volume)",
+    )
+    .bind(&voice)
+    .bind(playback_rate)
+    .bind(generate_rate)
+    .bind(volume)
+    .bind(generate_rate)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>, body: Body) -> Result<Response, ApiError> {
@@ -562,19 +616,7 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     // The client only sends `settings` when they changed, so a running playback stops rewriting the
     // single settings row on every autosave.
     if let Some(settings) = payload.get("settings") {
-        let voice = normalize_voice(settings.get("voice").and_then(Value::as_str))
-            .ok_or_else(|| ApiError::bad_request("Invalid playback settings: unsupported voice. Only Hoai My is available."))?;
-        let playback_rate = number_field(settings, "playbackRate", 1.0).clamp(0.75, 3.0);
-        let volume = number_field(settings, "volume", 1.0).clamp(0.0, 1.0);
-        sqlx::query(
-            "INSERT INTO playback_settings (id, voice, playback_rate, volume) VALUES (1, ?, ?, ?) \
-             ON DUPLICATE KEY UPDATE voice = VALUES(voice), playback_rate = VALUES(playback_rate), volume = VALUES(volume)",
-        )
-        .bind(&voice)
-        .bind(playback_rate)
-        .bind(volume)
-        .execute(&state.pool)
-        .await?;
+        write_settings(&state.pool, settings).await?;
     }
 
     // Reaching the end latches `listened`; it is never cleared, so replaying a finished chapter

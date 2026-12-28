@@ -20,4 +20,6 @@ export const progressApi = {
   getPlaybackState: (chapterId) => requestJson(`/api/playback-state/${chapterId}`),
   savePlaybackState: (chapterId, body, { keepalive = false } = {}) =>
     requestJson(`/api/playback-state/${chapterId}`, jsonRequest("PUT", body, { keepalive })),
+  /** Shared settings without a chapter: the reading speed matters before any chapter is open. */
+  saveSettings: (settings) => requestJson("/api/playback-settings", jsonRequest("PUT", settings)),
 };

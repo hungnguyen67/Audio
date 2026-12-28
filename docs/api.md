@@ -14,6 +14,7 @@
 | `GET` | `/api/audio-jobs/{id}` | Job status for the polling UI |
 | `GET` | `/api/audio/{id}` | Stream the MP3 (`Range`, `ETag`) |
 | `GET` / `PUT` | `/api/playback-state/{id}` | Stored position for a chapter |
+| `PUT` | `/api/playback-settings` | Voice, listening speed, reading speed and volume without a chapter open |
 | `POST` | `/api/import-epub` | Parse an uploaded EPUB into text chapters |
 | `GET` | `/api/runtime-info` | Edge breaker state, fallback state, chunk counters |
 

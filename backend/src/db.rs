@@ -33,6 +33,13 @@ const CHUNK_COLUMNS: &[(&str, &str)] = &[
 /// but the chapter stays "listened" in the list.
 const PROGRESS_COLUMNS: &[(&str, &str)] = &[("listened", "BOOLEAN NOT NULL DEFAULT FALSE")];
 
+/// The speed the voice is rendered at — not the speed it is played at. Playback is a stretch on the
+/// <audio> element in the browser; this one decides what TTS produces, so the cache, the prefetch
+/// queue and the "audio ready" flag all have to read the same value or they disagree about which
+/// readings exist.
+const SETTINGS_COLUMNS: &[(&str, &str)] =
+    &[("generate_rate", "DECIMAL(3,2) NOT NULL DEFAULT 1.00")];
+
 /// The reading speed the audio was rendered at; 1.00 is what every older row is.
 /// `duration_seconds` is measured once the file is assembled, so lists can show progress bars
 /// without every client downloading a chapter header to find its length.
@@ -69,6 +76,7 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     ensure_columns(pool, "audio_chunks", CHUNK_COLUMNS).await?;
     ensure_columns(pool, "chapter_audios", CHAPTER_AUDIO_COLUMNS).await?;
     ensure_columns(pool, "chapter_progress", PROGRESS_COLUMNS).await?;
+    ensure_columns(pool, "playback_settings", SETTINGS_COLUMNS).await?;
     ensure_columns(pool, "audios", AUDIO_COLUMNS).await?;
     ensure_digest_column(pool).await?;
     backfill_audio_bytes(pool).await?;

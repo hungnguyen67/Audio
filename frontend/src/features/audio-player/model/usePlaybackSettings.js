@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
+import { progressApi } from "../../../entities/playback";
 import { DEFAULT_VOICE } from "../config";
 
 /** Voice, speeds, volume and mute are synchronized with the shared audio element. */
@@ -29,6 +30,17 @@ export function usePlaybackSettings(audio) {
   useEffect(() => {
     audio.muted = muted;
   }, [audio, muted]);
+
+  /**
+   * The reading speed decides which cached reading a chapter plays from, so the server has to know
+   * it before a chapter is open: its prefetch queue and its "audio ready" flag both read this row.
+   * Every change is pushed, including the first one — this browser's choice is the source of truth.
+   */
+  useEffect(() => {
+    progressApi
+      .saveSettings({ voice, playbackRate: speed, generateRate, volume })
+      .catch(() => {});
+  }, [voice, speed, generateRate, volume]);
 
   /** Raising the slider is an audible request, so it also lifts a mute. */
   const setVolume = useCallback(
@@ -60,11 +72,14 @@ export function usePlaybackSettings(audio) {
       if (untouched(STORAGE_KEYS.playbackRate) && Number.isFinite(saved.playbackRate)) {
         setSpeed(saved.playbackRate);
       }
+      if (untouched(STORAGE_KEYS.generateRate) && Number.isFinite(saved.generateRate)) {
+        setGenerateRate(saved.generateRate);
+      }
       if (untouched(STORAGE_KEYS.volume) && Number.isFinite(saved.volume)) {
         setVolume(saved.volume);
       }
     },
-    [setSpeed, setVolume],
+    [setSpeed, setGenerateRate, setVolume],
   );
 
   return useMemo(

@@ -23,13 +23,13 @@ export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) 
     ({ keepalive = false } = {}) => {
       const chapterId = loadedChapterIdRef.current;
       if (!chapterId) return;
-      const { voice, speed, volume } = settingsRef.current;
+      const { voice, speed, generateRate, volume } = settingsRef.current;
       lastSavedAt.current = Date.now();
-      const signature = `${voice}|${speed}|${volume}`;
+      const signature = `${voice}|${speed}|${generateRate}|${volume}`;
       const body = { positionSeconds: audio.currentTime || 0 };
       if (signature !== savedSettings.current) {
         savedSettings.current = signature;
-        body.settings = { voice, playbackRate: speed, volume };
+        body.settings = { voice, playbackRate: speed, generateRate, volume };
       }
       progressApi.savePlaybackState(chapterId, body, { keepalive }).catch(() => {});
     },
@@ -53,11 +53,11 @@ export function usePlaybackPersistence({ audio, loadedChapterIdRef, settings }) 
     };
   }, [audio, save]);
 
-  const { voice, speed, volume } = settings;
+  const { voice, speed, generateRate, volume } = settings;
   useEffect(() => {
     const timer = setTimeout(() => save(), SETTINGS_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [voice, speed, volume, save]);
+  }, [voice, speed, generateRate, volume, save]);
 
   return useMemo(() => ({ flush: () => save({ keepalive: true }) }), [save]);
 }
