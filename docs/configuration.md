@@ -1,0 +1,21 @@
+# Configuration
+
+← [Back to the README](../README.md)
+
+Environment variables with working defaults; anything not listed is a constant in `backend/src/config.rs`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `HOST` / `PORT` | `127.0.0.1` / `50001` | Bind address of the API |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | MySQL location |
+| `DB_USER` / `DB_PASSWORD` | `root` / `123456` | MySQL credentials |
+| `DB_NAME` | `audio_story` | Database name |
+| `TTS_CONCURRENCY` | `5` | Parallel chunks, clamped `1..=10`; also sizes the DB pool |
+| `AUDIO_PAUSE_SECONDS` | `0.75` | Longest pause kept between sentences, clamped `0.1..=1.5` |
+| `FFMPEG_PATH` | auto-detect | Explicit FFmpeg binary; required for assembly |
+| `AUDIO_ROOT` | next to the executable | Project root to assume: `frontend/dist` and `backend/logs` are looked up under it |
+| `AUDIO_BACKEND_WAIT_FOR_PORT` | off | `1` retries `bind` 30 × 1 s while the port is still busy |
+
+Logs go to `backend/logs/backend.log`, rotated at 5 MB × 3.
+
+`backend/.env` is read if present; only `.env.example` ships in the repository. The launcher exports `FFMPEG_PATH` itself, so a normal `.\start-local.ps1` needs no variables set by hand.
