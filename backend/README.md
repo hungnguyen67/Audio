@@ -65,8 +65,9 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
 
 On startup it creates `playback_settings` / `chapter_progress` if missing, adds
-the newer `audio_chunks` columns, resets interrupted `generating` rows, then starts the background
-auto-audio loop. Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
+the newer `audio_chunks` columns, resets interrupted `generating` rows, drops the chunk rows of
+chapters that already have their MP3, then starts the prefetch loop (next 2 chapters of the story
+being listened to). Runtime logs go to `backend/logs/backend.log` (5 MB × 3 rotation).
 
 ## API
 

@@ -10,11 +10,18 @@ use sqlx::mysql::MySqlPool;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
-use crate::config::{Config, EDGE_VOICE, MAX_CHUNK_BYTES, MAX_EPUB_UPLOAD_BYTES};
+use crate::config::{AutoAudio, Config, EDGE_VOICE, MAX_CHUNK_BYTES, MAX_EPUB_UPLOAD_BYTES};
 use crate::import;
 use crate::jobs;
 use crate::log_line;
 use crate::tts::Tts;
+
+/// The chapter the listener last reported progress on. Prefetch only ever builds audio around
+/// this point instead of sweeping the whole library.
+pub struct ListeningAnchor {
+    pub chapter_id: String,
+    pub at: std::time::Instant,
+}
 
 pub struct AppState {
     pub cfg: Config,
@@ -22,6 +29,7 @@ pub struct AppState {
     pub jobs: Mutex<std::collections::HashMap<String, jobs::Job>>,
     pub job_keys: Mutex<std::collections::HashMap<String, String>>,
     pub start_lock: tokio::sync::Mutex<()>,
+    pub listening: Mutex<Option<ListeningAnchor>>,
     pub tts: Tts,
     pub wake: Notify,
 }
@@ -35,6 +43,7 @@ impl AppState {
             jobs: Mutex::new(Default::default()),
             job_keys: Mutex::new(Default::default()),
             start_lock: tokio::sync::Mutex::new(()),
+            listening: Mutex::new(None),
             tts,
             wake: Notify::new(),
         }
@@ -308,6 +317,7 @@ async fn runtime_info(State(state): State<Arc<AppState>>) -> Response {
         "version": env!("CARGO_PKG_VERSION"),
         "maxChunkBytes": MAX_CHUNK_BYTES,
         "chunkConcurrency": state.cfg.tts_concurrency,
+        "prefetchChapters": state.cfg.prefetch_chapters,
         "ttsStats": state.tts.stats_json(),
     }))
     .into_response()
@@ -540,6 +550,22 @@ async fn save_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id
     .bind(&chapter_id)
     .execute(&state.pool)
     .await?;
+    // Autosave is the only signal saying "someone is listening right here": prefetch follows it.
+    // A repeat save of the same chapter only refreshes the timestamp, so the loop is not woken
+    // every few seconds for nothing.
+    if state.cfg.auto_audio == AutoAudio::Prefetch {
+        let moved = match state.listening.lock() {
+            Ok(mut anchor) => {
+                let moved = anchor.as_ref().map(|current| current.chapter_id != chapter_id).unwrap_or(true);
+                *anchor = Some(ListeningAnchor { chapter_id: chapter_id.clone(), at: std::time::Instant::now() });
+                moved
+            }
+            Err(_) => false,
+        };
+        if moved {
+            state.wake.notify_one();
+        }
+    }
     Ok(Json(json!({ "message": "Playback progress saved." })).into_response())
 }
 

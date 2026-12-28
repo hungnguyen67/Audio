@@ -15,6 +15,8 @@ Environment variables with working defaults; anything not listed is a constant i
 | `FFMPEG_PATH` | auto-detect | Explicit FFmpeg binary; required for assembly |
 | `AUDIO_ROOT` | next to the executable | Project root to assume: `frontend/dist` and `backend/logs` are looked up under it |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | off | `1` retries `bind` 30 × 1 s while the port is still busy |
+| `AUTO_AUDIO` | `prefetch` | `off` builds nothing ahead of playback; `prefetch` builds the next chapters of the story being listened to |
+| `AUTO_AUDIO_PREFETCH_CHAPTERS` | `2` | Look-ahead window for `prefetch`, clamped `1..=5`; ignored when `AUTO_AUDIO=off` |
 
 Logs go to `backend/logs/backend.log`, rotated at 5 MB × 3.
 

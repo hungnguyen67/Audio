@@ -11,9 +11,9 @@ pub const CHUNK_WORD_LIMIT: usize = 30;
 pub const MAX_CHUNK_BYTES: usize = 3000;
 pub const MAX_EPUB_UPLOAD_BYTES: usize = 50 * 1024 * 1024;
 
-pub const AUTO_AUDIO_INTERVAL_SECS: u64 = 60;
-pub const AUTO_AUDIO_RETRY_MINUTES: i64 = 3;
-pub const AUTO_AUDIO_LEASE_MINUTES: i64 = 30;
+pub const PREFETCH_INTERVAL_SECS: u64 = 60;
+pub const PREFETCH_RETRY_MINUTES: i64 = 3;
+pub const GENERATION_LEASE_MINUTES: i64 = 30;
 pub const CHUNK_JOB_RETENTION_SECS: u64 = 3600;
 
 pub const TTS_MIN_REQUEST_INTERVAL_SECS: f64 = 0.5;
@@ -33,9 +33,22 @@ pub const EDGE_FAILURE_THRESHOLD: u32 = 2;
 /// How long Edge TTS stays suspended after consecutive failures (seconds).
 pub const EDGE_COOLDOWN_SECS: u64 = 600;
 
+/// How far ahead of the listener audio is built.
+///
+/// Audio is always built on demand for the chapter that is opened. `Prefetch` only adds the
+/// next few chapters of the story being listened to, so a finished chapter can hand over
+/// without a wait; the rest of the library is never touched in the background.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AutoAudio {
+    Off,
+    Prefetch,
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub host: String,
+    pub auto_audio: AutoAudio,
+    pub prefetch_chapters: usize,
     pub port: u16,
     pub wait_for_port: bool,
     pub db_host: String,
@@ -59,8 +72,22 @@ impl Config {
             .and_then(|value| value.trim().parse::<usize>().ok())
             .unwrap_or(5)
             .clamp(1, 10);
+        let auto_audio = match env::var("AUTO_AUDIO").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+            "off" | "none" | "0" | "false" | "disabled" => AutoAudio::Off,
+            _ => AutoAudio::Prefetch,
+        };
+        let prefetch_chapters = match auto_audio {
+            AutoAudio::Off => 0,
+            AutoAudio::Prefetch => env::var("AUTO_AUDIO_PREFETCH_CHAPTERS")
+                .ok()
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(2)
+                .clamp(1, 5),
+        };
         Config {
             host: env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+            auto_audio,
+            prefetch_chapters,
             port: env::var("PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(50001),
             wait_for_port: env::var("AUDIO_BACKEND_WAIT_FOR_PORT").ok().as_deref() == Some("1"),
             db_host: env::var("DB_HOST").unwrap_or_else(|_| "127.0.0.1".into()),

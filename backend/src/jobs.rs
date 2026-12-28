@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::api::{normalize_voice, ApiError, AppState};
 use crate::audio;
 use crate::config::{
-    AUTO_AUDIO_INTERVAL_SECS, AUTO_AUDIO_LEASE_MINUTES, AUTO_AUDIO_RETRY_MINUTES, CHUNK_JOB_RETENTION_SECS,
+    PREFETCH_INTERVAL_SECS, GENERATION_LEASE_MINUTES, PREFETCH_RETRY_MINUTES, CHUNK_JOB_RETENTION_SECS,
     CHUNK_WORD_LIMIT, EDGE_VOICE, MAX_CHUNK_BYTES, TTS_MAX_ATTEMPTS,
 };
 use crate::log_line;
@@ -265,11 +265,11 @@ async fn run(
     }
 
     match outcome {
-        Ok((audio_id, audio_bytes)) => {
+        Ok((audio_id, audio_bytes, dropped_chunks)) => {
             let seconds = started.elapsed().as_secs_f64();
             let characters = content.chars().count();
             log_line!(
-                "[audio {}] FINISHED chapter {} \"{}\" ({}).\n  Result: {} characters; {} bytes ({:.2} MiB) of audio.\n  Throughput: {:.2}s total; {:.1} characters/s.",
+                "[audio {}] FINISHED chapter {} \"{}\" ({}).\n  Result: {} characters; {} bytes ({:.2} MiB) of audio.\n  Throughput: {:.2}s total; {:.1} characters/s.\n  Cached chunks released: {}.",
                 job_id,
                 chapter_number,
                 label,
@@ -278,7 +278,8 @@ async fn run(
                 audio_bytes,
                 audio_bytes as f64 / (1024.0 * 1024.0),
                 seconds,
-                characters as f64 / seconds.max(f64::MIN_POSITIVE)
+                characters as f64 / seconds.max(f64::MIN_POSITIVE),
+                dropped_chunks
             );
             update(&state, &job_id, |job| {
                 job.status = "completed".into();
@@ -619,7 +620,7 @@ async fn assemble(
     voice: &str,
     content: &str,
     rate: f64,
-) -> Result<(String, usize), String> {
+) -> Result<(String, usize, u64), String> {
     let ffmpeg = audio::resolve_ffmpeg(state.cfg.ffmpeg.as_deref()).map_err(|error| error.0)?;
     let directory = audio::TempDir::new("audio-chunks-").map_err(|error| error.to_string())?;
     // Rows are streamed straight to disk, so memory stays at one chunk instead of the whole chapter.
@@ -690,9 +691,18 @@ async fn assemble(
         .execute(&mut *transaction)
         .await
         .map_err(|error| error.to_string())?;
+    // The MP3 is the finished article; the chunks it was built from are not kept. Same transaction,
+    // so a rollback leaves the chunks in place and the retry can reuse them. This is also what keeps
+    // a story delete quick: a ready chapter leaves no blobs behind to cascade through.
+    let dropped = sqlx::query("DELETE FROM audio_chunks WHERE chapter_audio_id = ?")
+        .bind(cache_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(|error| error.to_string())?
+        .rows_affected();
     transaction.commit().await.map_err(|error| error.to_string())?;
 
-    Ok((audio_id, merged.len()))
+    Ok((audio_id, merged.len(), dropped))
 }
 
 pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Value>, ApiError> {
@@ -713,10 +723,16 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
     let total = text::split_tts_content(&content, CHUNK_WORD_LIMIT, Some(MAX_CHUNK_BYTES))
         .map(|chunks| chunks.len())
         .unwrap_or(0);
-    let completed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audio_chunks WHERE chapter_audio_id = ?")
-        .bind(cache_id)
-        .fetch_one(&state.pool)
-        .await?;
+    // A finished chapter keeps no chunk rows any more, so a resumed "completed" job reports the
+    // whole file as done instead of counting to zero.
+    let completed: i64 = if mapped == "completed" {
+        total as i64
+    } else {
+        sqlx::query_scalar("SELECT COUNT(*) FROM audio_chunks WHERE chapter_audio_id = ?")
+            .bind(cache_id)
+            .fetch_one(&state.pool)
+            .await?
+    };
     let mut job = json!({
         "status": mapped,
         "completedCount": completed,
@@ -734,60 +750,96 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
     Ok(Some(job))
 }
 
-pub async fn auto_audio_loop(state: Arc<AppState>) {
+/// How long after the last progress save a chapter still counts as "being listened to".
+const LISTENING_ANCHOR_TTL: Duration = Duration::from_secs(900);
+
+/// Builds the next few chapters of the story in front of the listener, one at a time, and nothing
+/// else. The old loop walked the whole library and pre-generated every chapter it found, which is
+/// what filled the database with chunk blobs and made `DELETE` crawl. Here the work is bounded by
+/// the anchor set on playback autosave: no listener, no work.
+pub async fn prefetch_loop(state: Arc<AppState>) {
+    let window = state.cfg.prefetch_chapters;
+    if window == 0 {
+        log_line!("[prefetch] Background generation is off; a chapter is built when it is opened.");
+        return;
+    }
     log_line!(
-        "[auto audio] Background queue started; idle fallback check every {AUTO_AUDIO_INTERVAL_SECS}s."
+        "[prefetch] Building up to {window} chapter(s) ahead of the one being listened to; idle check every {PREFETCH_INTERVAL_SECS}s."
     );
     loop {
         tokio::select! {
             _ = state.wake.notified() => {}
-            _ = tokio::time::sleep(Duration::from_secs(AUTO_AUDIO_INTERVAL_SECS)) => {}
+            _ = tokio::time::sleep(Duration::from_secs(PREFETCH_INTERVAL_SECS)) => {}
         }
+        // One chapter at a time: the next one is queued after the current job finishes, so prefetch
+        // never competes with the chapter the listener is waiting for.
         let has_active = state.job_keys.lock().map(|keys| !keys.is_empty()).unwrap_or(false);
         if has_active {
             continue;
         }
-        match next_missing_chapter(&state).await {
-            Ok(Some((chapter_id, number, title, story_title))) => {
-                match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string()), 1.0).await {
+        let anchor = match state.listening.lock() {
+            Ok(anchor) => anchor.as_ref().and_then(|anchor| {
+                (anchor.at.elapsed() < LISTENING_ANCHOR_TTL).then(|| anchor.chapter_id.clone())
+            }),
+            Err(_) => None,
+        };
+        let Some(anchor_chapter_id) = anchor else { continue };
+        match next_unbuilt_chapter(&state, &anchor_chapter_id, window).await {
+            Ok(Some((chapter_id, number, title, rate))) => {
+                match start(state.clone(), chapter_id.clone(), Some(EDGE_VOICE.to_string()), rate).await {
                     Ok(_) => log_line!(
-                        "[auto audio] Queued chapter {number} \"{title}\" of story \"{story_title}\" (ID: {chapter_id})."
+                        "[prefetch] Queued chapter {number} \"{title}\" (ID: {chapter_id}) at {rate}x, {window} chapter(s) ahead of the listener."
                     ),
-                    Err(error) => log_line!("[auto audio] Could not queue chapter {chapter_id}: {}", error.message),
+                    Err(error) => {
+                        log_line!("[prefetch] Could not queue chapter {chapter_id}: {}", error.message)
+                    }
                 }
             }
             Ok(None) => {}
-            Err(error) => log_line!("Auto audio check failed: {}", error.message),
+            Err(error) => log_line!("[prefetch] Check failed: {}", error.message),
         }
     }
 }
 
-async fn next_missing_chapter(state: &AppState) -> Result<Option<(String, i64, String, String)>, ApiError> {
-    let voice = EDGE_VOICE;
+/// The nearest chapter after `anchor_chapter_id` inside the prefetch window that has no finished
+/// audio yet. Editing a chapter changes its text, so its old audio stops counting and it comes back
+/// here like any other missing one.
+async fn next_unbuilt_chapter(
+    state: &AppState,
+    anchor_chapter_id: &str,
+    window: usize,
+) -> Result<Option<(String, i64, String, f64)>, ApiError> {
+    let rate: f64 = sqlx::query_scalar::<_, f64>("SELECT CAST(playback_rate AS DOUBLE) FROM playback_settings WHERE id = 1")
+        .fetch_optional(&state.pool)
+        .await?
+        .unwrap_or(1.0)
+        .clamp(0.75, 3.0);
     let sql = format!(
-        "SELECT c.id, c.chapter_number, c.title, s.title \
-         FROM chapters c JOIN stories s ON s.id = c.story_id \
-         LEFT JOIN chapter_audios ca ON ca.chapter_id = c.id \
-           AND ca.voice = ? AND ca.content_hash = SHA2(c.content, 256) \
-           AND (ca.status = 'ready' AND ca.audio_id IS NOT NULL \
-             OR ca.status = 'generating' AND ca.updated_at >= NOW() - INTERVAL {AUTO_AUDIO_LEASE_MINUTES} MINUTE) \
-         WHERE ca.id IS NULL \
-         AND NOT EXISTS (SELECT 1 FROM chapter_audios failed_ca WHERE failed_ca.chapter_id = c.id \
-           AND failed_ca.voice = ? AND failed_ca.content_hash = SHA2(c.content, 256) \
-           AND failed_ca.status = 'error' AND failed_ca.updated_at >= NOW() - INTERVAL {AUTO_AUDIO_RETRY_MINUTES} MINUTE) \
-         AND NOT EXISTS (SELECT 1 FROM chapters earlier \
-           LEFT JOIN chapter_audios earlier_ca ON earlier_ca.chapter_id = earlier.id \
-             AND earlier_ca.voice = ? AND earlier_ca.content_hash = SHA2(earlier.content, 256) \
-             AND earlier_ca.status = 'ready' AND earlier_ca.audio_id IS NOT NULL \
-           WHERE earlier.story_id = c.story_id AND earlier.chapter_number < c.chapter_number \
-             AND earlier_ca.id IS NULL) \
-         ORDER BY c.created_at, c.chapter_number LIMIT 1"
+        "SELECT c.id, c.chapter_number, c.title \
+         FROM chapters anchor JOIN chapters c ON c.story_id = anchor.story_id \
+         LEFT JOIN chapter_audios ca ON ca.chapter_id = c.id AND ca.voice = ? AND ca.rate = ? \
+           AND ca.content_hash = SHA2(c.content, 256) AND ca.status = 'ready' AND ca.audio_id IS NOT NULL \
+         WHERE anchor.id = ? AND ca.id IS NULL \
+           AND c.chapter_number > anchor.chapter_number \
+           AND c.chapter_number <= anchor.chapter_number + ? \
+           AND NOT EXISTS (SELECT 1 FROM chapter_audios busy WHERE busy.chapter_id = c.id \
+             AND busy.voice = ? AND busy.rate = ? AND busy.status = 'generating' \
+             AND busy.updated_at >= NOW() - INTERVAL {GENERATION_LEASE_MINUTES} MINUTE) \
+           AND NOT EXISTS (SELECT 1 FROM chapter_audios failed_ca WHERE failed_ca.chapter_id = c.id \
+             AND failed_ca.voice = ? AND failed_ca.rate = ? AND failed_ca.status = 'error' \
+             AND failed_ca.updated_at >= NOW() - INTERVAL {PREFETCH_RETRY_MINUTES} MINUTE) \
+         ORDER BY c.chapter_number LIMIT 1"
     );
-    let row = sqlx::query_as::<_, (String, i64, String, String)>(&sql)
-        .bind(voice)
-        .bind(voice)
-        .bind(voice)
+    let row = sqlx::query_as::<_, (String, i64, String)>(&sql)
+        .bind(EDGE_VOICE)
+        .bind(rate)
+        .bind(anchor_chapter_id)
+        .bind(window as i64)
+        .bind(EDGE_VOICE)
+        .bind(rate)
+        .bind(EDGE_VOICE)
+        .bind(rate)
         .fetch_optional(&state.pool)
         .await?;
-    Ok(row)
+    Ok(row.map(|(chapter_id, number, title)| (chapter_id, number, title, rate)))
 }

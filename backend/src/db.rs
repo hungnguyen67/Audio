@@ -4,7 +4,7 @@ use std::time::Duration;
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions};
 use sqlx::Row;
 
-use crate::config::{Config, AUTO_AUDIO_RETRY_MINUTES};
+use crate::config::{Config, PREFETCH_RETRY_MINUTES};
 use crate::log_line;
 
 const PLAYBACK_TABLES: &[&str] = &[
@@ -64,6 +64,24 @@ pub async fn ensure_schema(pool: &MySqlPool) -> Result<(), sqlx::Error> {
     ensure_columns(pool, "chapter_progress", PROGRESS_COLUMNS).await?;
     ensure_rate_in_cache_key(pool).await?;
     ensure_audio_owned_by_chapter(pool).await
+}
+
+/// Chunks are a cache, not a record. Once a chapter's MP3 exists they are dead weight — hundreds of
+/// megabytes that every story delete then has to drag through InnoDB. Dropping them here also
+/// drains a library that was filled by the old background queue.
+pub async fn prune_assembled_chunks(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    let dropped = sqlx::query(
+        "DELETE audio_chunks FROM audio_chunks \
+         JOIN chapter_audios ca ON ca.id = audio_chunks.chapter_audio_id \
+         WHERE ca.status = 'ready' AND ca.audio_id IS NOT NULL",
+    )
+    .execute(pool)
+    .await?
+    .rows_affected();
+    if dropped > 0 {
+        log_line!("[db] Dropped {dropped} cached chunk(s) of chapters that already have their MP3.");
+    }
+    Ok(())
 }
 
 /// Every chapter audio keeps its own row. The old unique key on `content_hash` shared one row between
@@ -145,7 +163,7 @@ pub async fn recover_interrupted_jobs(pool: &MySqlPool) -> Result<(), sqlx::Erro
          error_message = COALESCE(error_message, ?), \
          updated_at = DATE_SUB(NOW(), INTERVAL {} MINUTE) \
          WHERE status = 'generating'",
-        AUTO_AUDIO_RETRY_MINUTES + 1
+        PREFETCH_RETRY_MINUTES + 1
     );
     let affected = sqlx::query(&statement)
         .bind("Backend restarted before audio generation finished.")
@@ -154,7 +172,7 @@ pub async fn recover_interrupted_jobs(pool: &MySqlPool) -> Result<(), sqlx::Erro
         .rows_affected();
     if affected > 0 {
         log_line!(
-            "[auto audio] Recovered {} interrupted job(s); they will be queued again and reuse the audio chunks already stored.",
+            "[prefetch] Recovered {} interrupted job(s); they will be queued again and reuse the audio chunks already stored.",
             affected
         );
     }

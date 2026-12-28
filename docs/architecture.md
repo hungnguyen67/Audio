@@ -28,7 +28,7 @@ Audio/
 | Module | Owns |
 | --- | --- |
 | `api.rs` | Routing, request validation, JSON shapes |
-| `jobs.rs` | Job registry, worker loop, auto-queue, stale/retry sweeps |
+| `jobs.rs` | Job registry, worker, prefetch window around the listener, stale/retry handling |
 | `audio.rs` | FFmpeg calls: trim, pause clamp, join, encode, probe |
 | `tts.rs` | Edge TTS websocket client and chunk orchestration |
 | `google_tts.rs` | The fallback reader and its chunk-size limit |

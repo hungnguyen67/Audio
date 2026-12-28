@@ -46,6 +46,9 @@ async fn main() -> ExitCode {
     if let Err(error) = db::recover_interrupted_jobs(&pool).await {
         log_line!("Could not recover the interrupted jobs: {error}");
     }
+    if let Err(error) = db::prune_assembled_chunks(&pool).await {
+        log_line!("Could not release the cached chunks of finished chapters: {error}");
+    }
 
     let state = Arc::new(AppState::new(config.clone(), pool));
     state.tts.sync_clock_skew().await;
@@ -60,7 +63,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    tokio::spawn(jobs::auto_audio_loop(state.clone()));
+    tokio::spawn(jobs::prefetch_loop(state.clone()));
     log_line!(
         "Audio Story Reader: http://{}:{} | TTS_CONCURRENCY={}",
         config.host,
