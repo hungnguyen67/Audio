@@ -27,7 +27,6 @@ One Rust binary owns the whole loop: the HTTP API, the TTS workers, the FFmpeg a
 
 ```powershell
 mysql -uroot -p < backend\migrations\001_init.sql
-mysql -uroot -p < backend\migrations\002_migration.sql
 
 cd frontend; npm install; npm run build; cd ..
 
@@ -107,7 +106,7 @@ TTS internals (token algorithm, refused voices, pause measurements) are document
 ```
 Audio/
 ├── backend/          Rust service: API, worker, import, TTS clients, FFmpeg assembly
-│   ├── migrations/   001_init.sql, 002_migration.sql
+│   ├── migrations/   001_init.sql
 │   ├── src/          api · jobs · audio · tts · google_tts · drm · import · html · text · db · config
 │   └── README.md     build toolchain and TTS notes
 ├── frontend/         React app (Vite), hand-written CSS, no UI framework
@@ -173,7 +172,7 @@ Anything else falls back to `frontend/dist/index.html`, so client routes survive
 | `chapter_progress` | Position per chapter and the `listened` latch |
 | `playback_settings` | Single row: last voice, playback rate, volume |
 
-The cache is per chapter, not global: two chapters with identical text are still generated separately. Tables from earlier prototypes (`story_progress`, `tts_blocklist`, `chapter_audios_legacy`, `douyin_*`) may survive in an upgraded database; the current code ignores them.
+The cache is per chapter, not global: two chapters with identical text are still generated separately. `001_init.sql` creates exactly these seven tables; the `douyin_*` tables in the same schema belong to a sibling project and are never touched.
 
 ## Design notes
 

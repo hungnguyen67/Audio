@@ -112,11 +112,7 @@ async fn no_content() -> StatusCode {
 pub fn normalize_voice(value: Option<&str>) -> Option<String> {
     let voice = value.unwrap_or(EDGE_VOICE).trim();
     let voice = if voice.is_empty() { EDGE_VOICE } else { voice };
-    match voice {
-        "edge:vi-VN-NamMinhNeural" => Some(EDGE_VOICE.to_string()),
-        EDGE_VOICE => Some(EDGE_VOICE.to_string()),
-        _ => None,
-    }
+    (voice == EDGE_VOICE).then(|| EDGE_VOICE.to_string())
 }
 
 /// The speeds a chapter can be read at, 1.0 being normal.

@@ -1,9 +1,6 @@
 node_modules/
 frontend/dist/
 .vite/
-*.pyc
-__pycache__/
-.venv/
 backend/target/
 .env
 backend/google-credentials.json

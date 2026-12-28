@@ -3,7 +3,7 @@ import { Link } from "../../app/router";
 import { useStories } from "../../entities/story";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
-import { VOICES } from "../../features/audio-player/config";
+import { VOICE_LABEL } from "../../features/audio-player/config";
 import { ActionButton, ConfirmDialog, toast } from "../../shared/ui";
 import { coverStyle } from "../../shared/lib/storyCover";
 import { slugOf } from "../../shared/lib/slug";
@@ -15,7 +15,7 @@ const readyOf = (story) => story.chapters.filter((chapter) => chapter.audioUrl).
 
 export function LibraryPage() {
   const { items: stories, status, refresh, remove } = useStories();
-  const { settings, play } = usePlayer();
+  const { play } = usePlayer();
   const active = useActiveStory();
 
   const [query, setQuery] = useState("");
@@ -42,7 +42,7 @@ export function LibraryPage() {
 
   // Cover colours follow the shelf order, so sorting the grid never recolours it
   const shelf = useMemo(() => new Map(stories.map((story, index) => [story.id, index])), [stories]);
-  const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
+  const voice = VOICE_LABEL;
 
   const openMenu = (event, story) => {
     const rect = event.currentTarget.getBoundingClientRect();

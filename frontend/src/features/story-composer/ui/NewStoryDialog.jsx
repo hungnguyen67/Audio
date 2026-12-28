@@ -1,13 +1,11 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FileUp, X } from "../../../shared/ui/icons";
-import { GENERATE_RATES, VOICES, usePlayer } from "../../audio-player";
+import { GENERATE_RATES, VOICE_OPTIONS, usePlayer } from "../../audio-player";
 import { Segmented, Select } from "../../../shared/ui";
 import { useComposer } from "../model/useComposer";
 import "./composer.css";
 
-const VOICE_OPTIONS = VOICES.map(({ value, label }) => ({ value, label }));
-const GENERATE_OPTIONS = GENERATE_RATES.map(({ value, label }) => ({ value, label }));
 const chNo = (number) => String(number).padStart(2, "0");
 const thousands = (value) => value.toLocaleString("en-US");
 
@@ -133,7 +131,7 @@ export function NewStoryDialog({ onClose }) {
               <span>Generate at</span>
               <Select
                 value={settings.generateRate}
-                options={GENERATE_OPTIONS}
+                options={GENERATE_RATES}
                 onChange={settings.setGenerateRate}
                 ariaLabel="Reading speed of the generated audio"
               />

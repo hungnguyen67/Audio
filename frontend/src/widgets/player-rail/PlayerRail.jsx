@@ -1,5 +1,6 @@
 import { X } from "../../shared/ui/icons";
-import { AudioControls, IDLE_STATUS, VOICES, formatTime } from "../../features/audio-player";
+import { AudioControls, IDLE_STATUS, formatTime } from "../../features/audio-player";
+import { VOICE_LABEL } from "../../features/audio-player/config";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { useActiveStory } from "../../features/audio-player/model/useActiveStory";
 import { useStories, useStory } from "../../entities/story";
@@ -56,7 +57,7 @@ export function PlayerRail() {
   const chapters = story.chapters ?? [];
   const active = playing?.id === story.id ? chapter : null;
   const target = active ?? chapters[0] ?? null;
-  const voice = VOICES.find((item) => item.value === settings.voice)?.label ?? "Hoai My";
+  const voice = VOICE_LABEL;
   const state = !current || !loaded ? "Ready" : isPlaying ? "Playing" : "Paused";
   const count = `${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`;
   // Silence reads as silence: the slider drops to zero and its value spells it out
