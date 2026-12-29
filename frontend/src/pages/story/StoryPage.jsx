@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "../../app/router";
-import { Plus } from "../../shared/ui/icons";
+import { Headphones, Plus } from "../../shared/ui/icons";
 import { useStories, useStory, storiesApi } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
@@ -35,6 +35,25 @@ function stateLabel(chapter, progress) {
   if (chapter.audioState === "generating") return "Generating audio";
   if (chapter.audioState === "error") return "Audio failed";
   return "No audio yet";
+}
+
+/** A chapter that was started and not finished: the one "where was I" has to name. */
+function isHalfway(chapter) {
+  if (chapter.listened) return false;
+  const progress = progressOf(chapter);
+  return progress > 0 && progress < LISTENED_PERCENT;
+}
+
+/** The right-hand caption of the resume block: percent behind you, minutes ahead. */
+function resumeMeta(chapter, progress, live) {
+  const total = chapter.durationSeconds || 0;
+  const left = total > 0 ? Math.max(1, Math.round((total * (100 - progress)) / 100 / 60)) : 0;
+  if (!chapter.audioUrl) {
+    return chapter.audioState === "generating" ? "Generating audio" : "No audio yet";
+  }
+  if (progress > 0) return left ? `${progress}% · ${left} min left` : `${progress}%`;
+  if (live) return left ? `${left} min left` : "Playing";
+  return total ? `${Math.round(total / 60)} min` : "Not started";
 }
 
 /**
@@ -131,9 +150,13 @@ export function StoryPage() {
   const visible = chapters.slice((visiblePage - 1) * PAGE_SIZE, visiblePage * PAGE_SIZE);
 
   // The list is a snapshot of what the server last saved, so the chapter on the <audio> has to
-  // follow the clock — but only while that chapter is one of the rows on screen: otherwise every
-  // second of playback would re-render a page whose numbers do not move.
-  const liveOnPage = loaded && !!current && visible.some((chapter) => chapter.id === current.chapterId);
+  // follow the clock — but only while that chapter is one of the rows on screen (or the one the
+  // resume block names): otherwise every second of playback would re-render a page whose numbers
+  // do not move.
+  const liveOnPage =
+    loaded &&
+    !!current &&
+    (visible.some((chapter) => chapter.id === current.chapterId) || current.chapterId === resume?.id);
   useEffect(() => {
     if (!liveOnPage) return;
     const onTime = () => setLiveSeconds(Math.floor(audio.currentTime));
@@ -163,6 +186,23 @@ export function StoryPage() {
     );
   }
 
+  const liveChapterId = loaded ? current?.chapterId ?? null : null;
+  // Where the listener left off. The bookmark wins; a story opened in a fresh browser falls back to
+  // whichever chapter the server says is half heard, and failing that to the first unheard one — so
+  // the block always names the chapter the next press is meant to resume or start.
+  const halfway = resume ?? chapters.find(isHalfway) ?? null;
+  const halfwayProgress = halfway
+    ? progressOf(halfway, liveChapterId === halfway.id ? liveSeconds : undefined)
+    : 0;
+  const halfwayDone = !!halfway && (halfway.listened || halfwayProgress >= LISTENED_PERCENT);
+  const pending = halfway
+    ? chapters.find((chapter) => chapter.number > halfway.number && !chapter.listened) ?? null
+    : null;
+  const spot = (!halfwayDone && halfway) || pending || chapters.find((chapter) => !chapter.listened) || null;
+  const spotLive = !!spot && liveChapterId === spot.id;
+  const spotProgress = spot ? progressOf(spot, spotLive ? liveSeconds : undefined) : 0;
+  const midChapter = !!spot && spotProgress > 0 && spotProgress < LISTENED_PERCENT;
+
   return (
     <div className="story">
       <header className="story-head">
@@ -185,6 +225,44 @@ export function StoryPage() {
           </button>
         </div>
       </header>
+
+      {/* Where was I: one block above the list, answering the question the shelf cannot — which
+          episode is half heard. The whole block is the transport, like a row. */}
+      {spot && (
+        <button
+          type="button"
+          className={`now${spotLive ? " is-live" : ""}`}
+          aria-label={`${spotLive && isPlaying ? "Pause" : "Play"} ${spot.title}`}
+          onClick={() => {
+            if (!spotLive) {
+              play(story.id, spot);
+              return;
+            }
+            // Live already: toggle in place, so the seconds since the last save are kept.
+            if (isPlaying) audio.pause();
+            else {
+              openRail();
+              audio.play().catch(() => {});
+            }
+          }}
+        >
+          <span className="now-kicker">
+            <Headphones width={12} height={12} aria-hidden="true" />
+            {midChapter ? "Currently listening" : "Up next"}
+          </span>
+          <span className="now-body">
+            <span className="now-no">{String(spot.number).padStart(2, "0")}</span>
+            <span className="now-title">{spot.title}</span>
+            <span className="now-meta">{resumeMeta(spot, spotProgress, spotLive)}</span>
+            <span className="now-go">
+              {spotLive && isPlaying ? "Pause" : midChapter ? "Continue" : "Start"}
+            </span>
+          </span>
+          <span className="now-bar" aria-hidden="true">
+            <i style={{ width: `${spotProgress}%` }} />
+          </span>
+        </button>
+      )}
 
       <section className="shelf">
         <div className="shelf-head">

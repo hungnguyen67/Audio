@@ -61,6 +61,114 @@
 
   /* Speed with the player put away sits on the button row; the control brings its own sizes */
 
+  /* "Where was I": one hairline block above the shelf. Square corners like every control, the accent
+     only on the number, the verb and the progress line — the title stays the same white as a row. */
+  .now {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: var(--g-sm);
+    margin-bottom: var(--g-xl);
+    padding: 14px 14px 12px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: var(--surface-c);
+    border: 1px solid var(--outline-v);
+    border-radius: 0;
+    cursor: pointer;
+    transition: background-color var(--dur-state) var(--ease-state);
+  }
+
+  .now:hover {
+    background: var(--surface-high);
+  }
+
+  .now:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .now.is-live {
+    border-color: color-mix(in srgb, var(--primary) 26%, var(--outline-v));
+  }
+
+  .now-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--outline);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    line-height: 14px;
+    text-transform: uppercase;
+  }
+
+  .now-kicker svg {
+    flex: 0 0 12px;
+    color: var(--primary);
+  }
+
+  .now-body {
+    display: flex;
+    align-items: baseline;
+    gap: var(--g-md);
+  }
+
+  .now-no {
+    flex: 0 0 auto;
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 16px;
+  }
+
+  .now-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--on-surface);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 21px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .now-meta {
+    margin-left: auto;
+    color: var(--on-variant);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .now-go {
+    flex: 0 0 auto;
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Two pixels of track: the only progress bar on the page */
+  .now-bar {
+    display: block;
+    height: 2px;
+    background: var(--outline-v);
+  }
+
+  .now-bar i {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+    transition: width var(--dur-state) var(--ease-state);
+  }
+
   /* Chapter shelf: labelled hairline, then a table of hairline-separated rows */
   .shelf-head {
     display: flex;
@@ -222,6 +330,24 @@
 
     .head-actions {
       flex-wrap: wrap;
+    }
+
+    /* Narrow: the caption drops to its own line instead of squeezing the title, the verb keeps the
+       right edge of the first one */
+    .now-body {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    .now-go {
+      margin-left: auto;
+      order: 2;
+    }
+
+    .now-meta {
+      order: 3;
+      width: 100%;
+      margin-left: 0;
     }
   }
 }
