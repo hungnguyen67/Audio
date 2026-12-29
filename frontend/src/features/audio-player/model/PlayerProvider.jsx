@@ -72,7 +72,7 @@ export function PlayerProvider({ children }) {
   const requestRef = useRef(null);
   const nextTimerRef = useRef(null);
   const loadedChapterIdRef = useRef(null);
-  const persistence = usePlaybackPersistence({ audio, loadedChapterIdRef, settings });
+  const persistence = usePlaybackPersistence({ audio, loadedChapterIdRef });
 
   const latest = useRef({});
   latest.current = { story, current, settings };

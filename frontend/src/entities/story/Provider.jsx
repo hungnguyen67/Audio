@@ -8,26 +8,61 @@ import { storiesApi } from "./api";
  */
 const StoriesContext = createContext(null);
 
+/** The fields a row can render differently by, so two reads compare on what the screen can show. */
+const CHAPTER_FIELDS = [
+  "id",
+  "number",
+  "title",
+  "audioUrl",
+  "durationSeconds",
+  "positionSeconds",
+  "listened",
+  "audioState",
+];
+
+const sameChapter = (left, right) => CHAPTER_FIELDS.every((field) => left[field] === right[field]);
+
+/**
+ * The 8 s poll runs while a chapter is still being generated, and most answers are the same list.
+ * Comparing them costs one walk; assigning a fresh array would re-render every memo below and every
+ * card on the shelf for nothing.
+ */
+const sameLibrary = (before, after) =>
+  before.length === after.length &&
+  before.every((story, index) => {
+    const next = after[index];
+    return (
+      story.id === next.id &&
+      story.title === next.title &&
+      story.description === next.description &&
+      story.chapters.length === next.chapters.length &&
+      story.chapters.every((chapter, at) => sameChapter(chapter, next.chapters[at]))
+    );
+  });
+
 export function StoriesProvider({ children }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("idle");
-  const loading = useRef(false);
+  // The skeleton belongs to the first read only; later polls are silent until something changes.
+  const filled = useRef(false);
+  const inFlight = useRef(false);
 
   /** Re-read the list. Concurrent calls collapse into the first one, like the old thunk's condition. */
   const refresh = useCallback(async () => {
-    if (loading.current) return null;
-    loading.current = true;
-    setStatus("loading");
+    if (inFlight.current) return null;
+    inFlight.current = true;
+    if (!filled.current) setStatus("loading");
     try {
       const stories = await storiesApi.list();
-      setItems(stories);
+      filled.current = true;
+      setItems((current) => (sameLibrary(current, stories) ? current : stories));
       setStatus("succeeded");
       return stories;
     } catch (error) {
       setStatus("failed");
       throw error;
     } finally {
-      loading.current = false;
+      inFlight.current = false;
     }
   }, []);
 

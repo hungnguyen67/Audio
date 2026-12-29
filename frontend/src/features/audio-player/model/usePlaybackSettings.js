@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
 import { progressApi } from "../../../entities/playback";
-import { DEFAULT_VOICE } from "../config";
+import { DEFAULT_VOICE, SETTINGS_PUSH_MS, settingsSignature } from "../config";
 
 /** Voice, speeds, volume and mute are synchronized with the shared audio element. */
 export function usePlaybackSettings(audio) {
@@ -34,12 +34,24 @@ export function usePlaybackSettings(audio) {
   /**
    * The reading speed decides which cached reading a chapter plays from, so the server has to know
    * it before a chapter is open: its prefetch queue and its "audio ready" flag both read this row.
-   * Every change is pushed, including the first one — this browser's choice is the source of truth.
+   * The first push of a page load goes out at once for that reason; every later one waits for the
+   * hand to rest, because a slider drag passes through dozens of values and used to be a PUT each.
    */
+  const pushed = useRef("");
   useEffect(() => {
-    progressApi
-      .saveSettings({ voice, playbackRate: speed, generateRate, volume })
-      .catch(() => {});
+    const body = { voice, playbackRate: speed, generateRate, volume };
+    const signature = settingsSignature(body);
+    if (signature === pushed.current) return;
+    const send = () => {
+      pushed.current = signature;
+      progressApi.saveSettings(body).catch(() => {});
+    };
+    if (!pushed.current) {
+      send();
+      return undefined;
+    }
+    const timer = setTimeout(send, SETTINGS_PUSH_MS);
+    return () => clearTimeout(timer);
   }, [voice, speed, generateRate, volume]);
 
   /** Raising the slider is an audible request, so it also lifts a mute. */

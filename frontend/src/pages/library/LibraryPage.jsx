@@ -42,7 +42,6 @@ export function LibraryPage() {
 
   // Cover colours follow the shelf order, so sorting the grid never recolours it
   const shelf = useMemo(() => new Map(stories.map((story, index) => [story.id, index])), [stories]);
-  const voice = VOICE_LABEL;
 
   const openMenu = (event, story) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -127,7 +126,7 @@ export function LibraryPage() {
                   <Link to={`/story/${story.id}`}>{story.title}</Link>
                 </h3>
                 <p className="card-meta">
-                  {`${voice} · ${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${
+                  {`${VOICE_LABEL} · ${chapters} ${chapters === 1 ? "chapter" : "chapters"} · ${
                     readyOf(story) === 0 ? "No audio" : "Audio ready"
                   }`}
                 </p>
