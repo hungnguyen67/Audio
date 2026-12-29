@@ -8,11 +8,17 @@ import { storiesApi } from "./api";
  */
 const StoriesContext = createContext(null);
 
-/** The fields a row can render differently by, so two reads compare on what the screen can show. */
-const CHAPTER_FIELDS = [
+/**
+ * The fields a row can render differently by. Two reads of the library compare on exactly these, so
+ * the 8 s poll that runs while a chapter is still generating costs no re-render when nothing moved:
+ * a fresh array would invalidate every memo below and re-draw the whole shelf.
+ */
+const SCREEN_FIELDS = [
   "id",
-  "number",
   "title",
+  "description",
+  "chapters",
+  "number",
   "audioUrl",
   "durationSeconds",
   "positionSeconds",
@@ -20,25 +26,7 @@ const CHAPTER_FIELDS = [
   "audioState",
 ];
 
-const sameChapter = (left, right) => CHAPTER_FIELDS.every((field) => left[field] === right[field]);
-
-/**
- * The 8 s poll runs while a chapter is still being generated, and most answers are the same list.
- * Comparing them costs one walk; assigning a fresh array would re-render every memo below and every
- * card on the shelf for nothing.
- */
-const sameLibrary = (before, after) =>
-  before.length === after.length &&
-  before.every((story, index) => {
-    const next = after[index];
-    return (
-      story.id === next.id &&
-      story.title === next.title &&
-      story.description === next.description &&
-      story.chapters.length === next.chapters.length &&
-      story.chapters.every((chapter, at) => sameChapter(chapter, next.chapters[at]))
-    );
-  });
+const screenOf = (stories) => JSON.stringify(stories, SCREEN_FIELDS);
 
 export function StoriesProvider({ children }) {
   const [items, setItems] = useState([]);
@@ -55,7 +43,7 @@ export function StoriesProvider({ children }) {
     try {
       const stories = await storiesApi.list();
       filled.current = true;
-      setItems((current) => (sameLibrary(current, stories) ? current : stories));
+      setItems((current) => (screenOf(current) === screenOf(stories) ? current : stories));
       setStatus("succeeded");
       return stories;
     } catch (error) {
