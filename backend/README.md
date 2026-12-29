@@ -64,7 +64,7 @@ $env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gn
 | `AUDIO_ROOT` | detected from the executable location |
 | `AUDIO_BACKEND_WAIT_FOR_PORT` | retry `bind` 30 × 1 s while the port is still busy |
 | `AUTO_AUDIO` | `prefetch` (builds the story being listened to); `off` builds nothing ahead |
-| `AUTO_AUDIO_PREFETCH_CHAPTERS` | `3` = chapters kept ready around the listener; `0` = the whole story |
+| `AUTO_AUDIO_PREFETCH_CHAPTERS` | `10` = chapters kept ready ahead of the listener (plus two behind); `0` = the whole story |
 
 On startup it creates `playback_settings` / `chapter_progress` if missing, adds
 the newer `audio_chunks` / `chapter_audios` / `audios` columns, adds the `chapters.content_digest`

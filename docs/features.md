@@ -25,7 +25,7 @@ What the interface does, screen by screen. The visual rules behind it are in [de
 - Closing the rail also pauses playback and the choice survives a reload; the top bar's player button — or pressing play anywhere — brings it back.
 - A saved position is only reused when it is at least 5 s in and more than 10 s from the end; anything else starts the chapter over. When a chapter ends, the next one starts after 700 ms.
 - If the browser refuses a media URL (`NotSupportedError`), the player re-requests it once with a fresh marker instead of asking for a second click.
-- Audio is ready before you ask for it: the backend builds the few chapters around wherever you are listening (three by default, in both directions), one chapter at a time, so pressing play returns an already-finished file. Nothing outside that window is touched, `AUTO_AUDIO_PREFETCH_CHAPTERS=0` widens it to the whole story, and `AUTO_AUDIO=off` turns the head start off.
+- Audio is ready before you ask for it: the backend builds the ten chapters ahead of wherever you are listening (plus two behind), one chapter at a time, so pressing play returns an already-finished file. Nothing outside that window is touched, `AUTO_AUDIO_PREFETCH_CHAPTERS=0` widens it to the whole story, and `AUTO_AUDIO=off` turns the head start off.
 
 ## Composer and import
 

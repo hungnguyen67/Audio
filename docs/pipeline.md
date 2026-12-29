@@ -8,7 +8,7 @@ What happens between "queue this chapter" and a playable MP3. Per-voice behaviou
 flowchart LR
   UI["React app"] -->|"POST /api/chapters/:id/audio-jobs"| API["Axum API"]
   API --> ROW["chapter_audios: generating"]
-  PREFETCH["Prefetch: next 2 chapters"] --> ROW
+  PREFETCH["Prefetch: 10 chapters ahead"] --> ROW
   ROW --> EDGE{"Edge TTS"}
   EDGE -->|"no audio / voice refused"| GOOGLE["Google Translate TTS"]
   EDGE --> FF["FFmpeg: trim, clamp pauses, encode"]
@@ -26,4 +26,4 @@ flowchart LR
 6. **Release** — the same transaction that marks the chapter `ready` deletes its `audio_chunks` rows. The MP3 is the finished article; keeping the chunks would double the bytes of every finished chapter and make a story delete drag them all out of InnoDB. A rollback leaves the chunks in place, so a retry still reuses them.
 7. **Serve** — `SHA256(voice + content + rate + assembly version)` decides whether the stored MP3 is still valid, and `GET /api/audio/:id` answers `Range` requests and `304`s from the stored hash and `audio_bytes`, without reading the file itself.
 
-Nothing is generated before it is asked for — but "asked for" starts earlier than the click. Opening a story tells the backend to build that story ahead, one chapter at a time, starting at the chapter the bookmark sits on and continuing forward; pressing play updates the same pointer, and a finished chapter hands over to a file that already exists instead of a spinner. The work never leaves the story the listener is in, and it stops once that story is complete. `AUTO_AUDIO=off` disables it; `AUTO_AUDIO_PREFETCH_CHAPTERS` caps how far around the listener it looks (default `3`, so the next chapter is ready without a 600-chapter book being rendered end to end; `0` means the whole story).
+Nothing is generated before it is asked for — but "asked for" starts earlier than the click. Opening a story tells the backend to build that story ahead, one chapter at a time, starting at the chapter the bookmark sits on and continuing forward; pressing play updates the same pointer, and a finished chapter hands over to a file that already exists instead of a spinner. The work never leaves the story the listener is in, and it stops once that story is complete. `AUTO_AUDIO=off` disables it; `AUTO_AUDIO_PREFETCH_CHAPTERS` caps how far ahead of the listener it looks (default `10`, about ten hours of listening, so the next chapter is ready without a 600-chapter book being rendered end to end; two chapters behind are kept as well, and `0` means the whole story).

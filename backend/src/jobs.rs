@@ -788,6 +788,10 @@ async fn remember_chunk_count(state: &AppState, cache_id: &str) -> Result<i64, A
 /// How long after the last signal a story still counts as "the one being listened to".
 const LISTENING_ANCHOR_TTL: Duration = Duration::from_secs(6 * 3600);
 
+/// Chapters kept behind the listener. Going forward is the point of the queue; this much is only
+/// there for a step back to the previous episode.
+const PREFETCH_BEHIND: usize = 2;
+
 /// Builds the story the listener is in, one chapter at a time, and nothing else. The old loop walked
 /// the whole library and pre-generated every chapter it found, which is what filled the database with
 /// chunk blobs and made `DELETE` crawl. Here the work is bounded by one story: no listener, no work.
@@ -797,8 +801,13 @@ pub async fn prefetch_loop(state: Arc<AppState>) {
         return;
     }
     let window = state.cfg.prefetch_chapters;
-    let reach = if window == 0 { "the whole story".to_string() } else { format!("{window} chapter(s) of the story") };
-    log_line!("[prefetch] Building {reach} around the listener; idle check every {PREFETCH_INTERVAL_SECS}s.");
+    let reach = if window == 0 {
+        "the whole story".to_string()
+    } else {
+        format!("{window} chapter(s) ahead of the listener and {PREFETCH_BEHIND} behind")
+    };
+    log_line!("[prefetch] Building {reach}; idle check every {PREFETCH_INTERVAL_SECS}s.");
+    let mut idle_reported = false;
     loop {
         tokio::select! {
             _ = state.wake.notified() => {}
@@ -830,22 +839,29 @@ pub async fn prefetch_loop(state: Arc<AppState>) {
                         }
                         log_line!(
                             "[prefetch] Queued chapter {number} \"{title}\" (ID: {chapter_id}) at {rate}x."
-                        )
+                        );
+                        idle_reported = false;
                     }
                     Err(error) => {
                         log_line!("[prefetch] Could not queue chapter {chapter_id}: {}", error.message)
                     }
                 }
             }
-            Ok(None) => {}
+            Ok(None) => {
+                // Said once per idle stretch, so the log shows the queue is caught up rather than dead.
+                if !idle_reported {
+                    log_line!("[prefetch] Everything within {reach} of the listener is built; waiting for the next step.");
+                    idle_reported = true;
+                }
+            }
             Err(error) => log_line!("[prefetch] Check failed: {}", error.message),
         }
     }
 }
 
 /// The nearest chapter of `anchor_chapter_id`'s story that has no finished audio yet: the ones after
-/// the anchor first, then the ones before it. Editing a chapter changes its text, so its old audio
-/// stops counting and it comes back here like any other missing one.
+/// the anchor first, from the anchor outward, then the couple before it. Editing a chapter changes
+/// its text, so its old audio stops counting and it comes back here like any other missing one.
 async fn next_unbuilt_chapter(
     state: &AppState,
     anchor_chapter_id: &str,
@@ -861,10 +877,14 @@ async fn next_unbuilt_chapter(
     .unwrap_or(1.0);
     let rate = crate::api::snap_generate_rate(rate);
     // `window` of 0 means the story to its end, so the distance clause is left out entirely.
+    // Otherwise the queue leans forward: many chapters ahead, a couple behind for a step back.
     let reach = if window == 0 {
         String::new()
     } else {
-        format!("AND ABS(c.chapter_number - anchor.chapter_number) <= {window} ")
+        format!(
+            "AND c.chapter_number BETWEEN anchor.chapter_number - {PREFETCH_BEHIND} \
+             AND anchor.chapter_number + {window} "
+        )
     };
     let sql = format!(
         "SELECT c.id, c.chapter_number, c.title \

@@ -79,13 +79,13 @@ impl Config {
         };
         let prefetch_chapters = match auto_audio {
             AutoAudio::Off => 0,
-            // Three chapters around the listener: the next one is always ready, and a 600-chapter
-            // book is not 17 GB of MP3 rendered before anyone listens to it. `0` still means the
-            // whole story for anyone who wants that.
+            // Ten chapters ahead of the listener: roughly ten hours of listening stays rendered, so
+            // there is never a spinner between chapters, while a 1,200-chapter book is not turned
+            // into 30 GB of MP3 nobody has heard. `0` still means the whole story.
             AutoAudio::Prefetch => env::var("AUTO_AUDIO_PREFETCH_CHAPTERS")
                 .ok()
                 .and_then(|value| value.trim().parse::<usize>().ok())
-                .unwrap_or(3)
+                .unwrap_or(10)
                 .min(200),
         };
         Config {
