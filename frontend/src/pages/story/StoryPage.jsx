@@ -287,8 +287,8 @@ export function StoryPage() {
                 // remembered from the last session still starts through play() so it can resume.
                 // A chapter without audio can never be the live one, whatever the player holds.
                 const isLive = loaded && !!chapter.audioUrl && current?.chapterId === chapter.id;
-                // The bookmark row: where this story was left off, marked even when nothing plays.
-                const isResume = resume?.id === chapter.id;
+                // The bookmark row: the chapter the block above names, marked even when nothing plays.
+                const isResume = spot?.id === chapter.id;
                 // How much of the chapter is behind you: the row's own rule tinted from the left
                 // plus the number in the status cell, so a glance tells listened from unheard.
                 const progress = progressOf(chapter, isLive ? liveSeconds : undefined);

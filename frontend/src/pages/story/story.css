@@ -73,15 +73,15 @@
     color: inherit;
     font: inherit;
     text-align: left;
-    background: var(--surface-c);
-    border: 1px solid var(--outline-v);
+    background: var(--surface-high);
+    border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--outline-v));
     border-radius: 0;
     cursor: pointer;
     transition: background-color var(--dur-state) var(--ease-state);
   }
 
   .now:hover {
-    background: var(--surface-high);
+    background: color-mix(in srgb, var(--primary) 5%, var(--surface-high));
   }
 
   .now:focus-visible {
@@ -90,14 +90,14 @@
   }
 
   .now.is-live {
-    border-color: color-mix(in srgb, var(--primary) 26%, var(--outline-v));
+    border-color: color-mix(in srgb, var(--primary) 42%, var(--outline-v));
   }
 
   .now-kicker {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: var(--outline);
+    color: var(--on-variant);
     font-family: var(--font-mono);
     font-size: 10px;
     letter-spacing: 0.16em;
@@ -269,10 +269,24 @@
     display: block;
   }
 
-  /* The bookmark row: where the story was left off. The number carries the accent, the title stays
-     white so the chapter name reads the same everywhere. */
-  .chapters-row.is-resume .cell-no {
+  /* The bookmark row: where the story was left off. The number, the label and its dot all carry the
+     accent, so scanning the status column finds the half-heard chapter without reading the numbers;
+     the title stays white so a chapter name reads the same everywhere. */
+  .chapters-row.is-resume .cell-no,
+  .chapters-row.is-resume .cell-state {
     color: var(--primary);
+  }
+
+  .chapters-row.is-resume .cell-state i {
+    background: var(--primary);
+  }
+
+  .chapters-row.is-resume:not(.is-live) {
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+  }
+
+  .chapters-row.is-resume:not(.is-live):hover {
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
   }
 
   .cell-title {
