@@ -142,13 +142,6 @@
     line-height: 16px;
   }
 
-  .sb-foot {
-    display: flex;
-    align-items: center;
-    margin-top: auto;
-    padding: var(--g-sm);
-  }
-
   /* Icon rail: labels give way to the icons */
   @media (max-width: 900px) {
     .sidebar {
@@ -164,8 +157,7 @@
     .brand-text,
     .nav-label,
     .nav-text,
-    .nav-count,
-    .user-who {
+    .nav-count {
       display: none;
     }
 
@@ -177,10 +169,6 @@
       width: 40px;
       height: 40px;
       justify-content: center;
-      padding: 0;
-    }
-
-    .sb-foot {
       padding: 0;
     }
   }

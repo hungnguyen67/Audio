@@ -1,6 +1,5 @@
 import { Link, useRouter } from "../../app/router";
 import { useStories } from "../../entities/story";
-import { AccountBadge } from "./AccountBadge";
 import "./sidebar.css";
 
 // Silhouettes come from the design config, so the nav keeps its exact look.
@@ -45,10 +44,6 @@ export function Sidebar() {
           </Link>
         ))}
       </nav>
-
-      <div className="sb-foot">
-        <AccountBadge />
-      </div>
     </aside>
   );
 }
