@@ -49,6 +49,9 @@ async fn main() -> ExitCode {
     if let Err(error) = db::prune_assembled_chunks(&pool).await {
         log_line!("Could not release the cached chunks of finished chapters: {error}");
     }
+    if let Err(error) = db::prune_orphan_audio(&pool).await {
+        log_line!("Could not release the audio of deleted chapters: {error}");
+    }
 
     let state = Arc::new(AppState::new(config.clone(), pool));
     state.tts.sync_clock_skew().await;

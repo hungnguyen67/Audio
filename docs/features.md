@@ -8,7 +8,7 @@ What the interface does, screen by screen. The visual rules behind it are in [de
 
 - Card grid, three wide on a 1440 px window — four once the player rail is put away — collapsing to an auto-fill grid on smaller screens. Each card draws a single-hue cover from its shelf position and carries the chapter count, audio readiness, and its slug.
 - Search across titles and slugs, `/` focuses the field. There is no filter bar and no sort control: the server's recency order stands, with the story in the rail pinned on top and marked *Listening*.
-- The card menu holds *Play from start* and *Delete story*; deleting asks once and takes the chapters and their audio with it.
+- The card menu holds *Play from start* and *Delete story*; deleting asks once and takes the chapters at once, while their MP3s are reclaimed in the background.
 
 ## Chapter list
 

@@ -132,6 +132,56 @@ pub async fn prune_assembled_chunks(pool: &MySqlPool) -> Result<(), sqlx::Error>
     Ok(())
 }
 
+/// Rows per delete statement when audio is dropped. One MP3 is ~15 MB off-page in InnoDB, so a batch
+/// keeps the transaction, the undo log and the binlog image small enough to commit in milliseconds.
+const AUDIO_PURGE_BATCH: usize = 4;
+
+/// Drops stored audio after the chapter or story that owned it is already gone. Deleting megabytes of
+/// blobs is the only slow part of a delete, so it happens here, behind the answer the library waits
+/// for: a book of two dozen chapters is answered in a moment and its files are gone a few seconds later.
+pub async fn purge_audio(pool: &MySqlPool, ids: Vec<String>) {
+    for batch in ids.chunks(AUDIO_PURGE_BATCH) {
+        let placeholders = vec!["?"; batch.len()].join(",");
+        let statement = format!("DELETE FROM audios WHERE id IN ({placeholders})");
+        let mut query = sqlx::query(&statement);
+        for id in batch {
+            query = query.bind(id);
+        }
+        if let Err(error) = query.execute(pool).await {
+            log_line!("[db] Could not drop {} stored audio file(s): {error}", batch.len());
+            return;
+        }
+    }
+    if !ids.is_empty() {
+        log_line!("[db] Dropped {} stored audio file(s).", ids.len());
+    }
+}
+
+/// Audio whose chapter is gone: a purge that a restart interrupted, or a file written for a chapter
+/// deleted while it was being generated. Small batches again, so a big backlog never lands as one
+/// transaction.
+pub async fn prune_orphan_audio(pool: &MySqlPool) -> Result<(), sqlx::Error> {
+    let mut dropped = 0;
+    loop {
+        // MySQL takes no placeholder for `LIMIT` and no `LIMIT` in a multi-table delete, so the size
+        // of the batch is written into the statement; it is a constant, never user input.
+        let statement = format!(
+            "DELETE FROM audios WHERE chapter_id IS NOT NULL \
+             AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.id = audios.chapter_id) \
+             LIMIT {AUDIO_PURGE_BATCH}"
+        );
+        let affected = sqlx::query(&statement).execute(pool).await?.rows_affected();
+        dropped += affected;
+        if affected == 0 {
+            break;
+        }
+    }
+    if dropped > 0 {
+        log_line!("[db] Dropped {dropped} audio file(s) whose chapter no longer exists.");
+    }
+    Ok(())
+}
+
 /// Every chapter audio keeps its own row. The old unique key on `content_hash` shared one row between
 /// chapters with the same text, so deleting either chapter deleted the other's audio too.
 async fn ensure_audio_owned_by_chapter(pool: &MySqlPool) -> Result<(), sqlx::Error> {

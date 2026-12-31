@@ -5,7 +5,7 @@
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` / `POST` | `/api/stories` | List with chapter and audio counts; create |
-| `PUT` / `DELETE` | `/api/stories/{id}` | Rename / delete (cascades to chapters and audio) |
+| `PUT` / `DELETE` | `/api/stories/{id}` | Rename / delete (cascades to chapters; their MP3s are released in the background) |
 | `POST` | `/api/stories/{id}/prefetch` | Build this story's audio ahead of the click; optional `chapterId` says where the listener left off |
 | `GET` / `PUT` / `DELETE` | `/api/chapters/{id}` | One chapter with its content |
 | `POST` | `/api/chapters` | Create or replace one chapter |

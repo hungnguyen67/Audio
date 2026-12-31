@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
 use crate::config::{AutoAudio, Config, EDGE_VOICE, MAX_CHUNK_BYTES, MAX_EPUB_UPLOAD_BYTES};
+use crate::db;
 use crate::import;
 use crate::jobs;
 use crate::log_line;
@@ -325,14 +326,20 @@ async fn update_story(State(state): State<Arc<AppState>>, Path(story_id): Path<S
 }
 
 async fn delete_story(State(state): State<Arc<AppState>>, Path(story_id): Path<String>) -> Result<Response, ApiError> {
-    sqlx::query("DELETE FROM audios WHERE chapter_id IN (SELECT id FROM chapters WHERE story_id = ?)")
-        .bind(&story_id)
-        .execute(&state.pool)
-        .await?;
+    // Collect the files while the chapters still name them, then answer: the chapters are small rows
+    // and go at once, while the megabytes of audio leave in the background.
+    let audio_ids: Vec<String> = sqlx::query_scalar(
+        "SELECT a.id FROM audios a JOIN chapters c ON c.id = a.chapter_id WHERE c.story_id = ?",
+    )
+    .bind(&story_id)
+    .fetch_all(&state.pool)
+    .await?;
     let deleted = sqlx::query("DELETE FROM stories WHERE id = ?").bind(&story_id).execute(&state.pool).await?;
     if deleted.rows_affected() == 0 {
         return Err(ApiError::not_found("Story not found."));
     }
+    let pool = state.pool.clone();
+    tokio::spawn(async move { db::purge_audio(&pool, audio_ids).await });
     Ok(Json(json!({ "message": "Story and its audio chapters have been deleted." })).into_response())
 }
 
@@ -511,30 +518,18 @@ async fn update_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Pa
 }
 
 async fn delete_chapter(State(state): State<Arc<AppState>>, Path(chapter_id): Path<String>) -> Result<Response, ApiError> {
-    let audio_ids: Vec<Option<String>> = sqlx::query_as::<_, (Option<String>,)>(
-        "SELECT audio_id FROM chapter_audios WHERE chapter_id = ? UNION SELECT id FROM audios WHERE chapter_id = ?",
-    )
-    .bind(&chapter_id)
-    .bind(&chapter_id)
-    .fetch_all(&state.pool)
-    .await?
-    .into_iter()
-    .map(|row| row.0)
-    .collect();
-    let audio_ids: Vec<String> = audio_ids.into_iter().flatten().collect();
-    if !audio_ids.is_empty() {
-        let placeholders = vec!["?"; audio_ids.len()].join(",");
-        let statement = format!("DELETE FROM audios WHERE id IN ({placeholders})");
-        let mut query = sqlx::query(&statement);
-        for id in &audio_ids {
-            query = query.bind(id);
-        }
-        query.execute(&state.pool).await?;
-    }
+    // Same order as a story delete: the row that the library and the player read goes first, the audio
+    // file behind it leaves once nothing points at it any more.
+    let audio_ids: Vec<String> = sqlx::query_scalar("SELECT id FROM audios WHERE chapter_id = ?")
+        .bind(&chapter_id)
+        .fetch_all(&state.pool)
+        .await?;
     let deleted = sqlx::query("DELETE FROM chapters WHERE id = ?").bind(&chapter_id).execute(&state.pool).await?;
     if deleted.rows_affected() == 0 {
         return Err(ApiError::not_found("Chapter not found."));
     }
+    let pool = state.pool.clone();
+    tokio::spawn(async move { db::purge_audio(&pool, audio_ids).await });
     Ok(Json(json!({ "message": "Chapter deleted." })).into_response())
 }
 
