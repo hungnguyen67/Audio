@@ -1,7 +1,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { audioApi, progressApi } from "../../../entities/playback";
-import { useStories, useStory } from "../../../entities/story";
-import { readLastPlayed, rememberLastPlayed, STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
+import { useStories, useStory, lastListened } from "../../../entities/story";
+import { STORAGE_KEYS, usePersistentState } from "../../../shared/lib/storage";
 import { resolveAudioUrl, waitForAudioUrl } from "../lib/audioJob";
 import { IDLE_STATUS } from "../config";
 import { usePlaybackPersistence } from "./usePlaybackPersistence";
@@ -56,7 +56,7 @@ export function PlayerProvider({ children }) {
   // One <audio> for the whole app, kept outside the DOM so a route change never unmounts it.
   const audio = useMemo(() => new Audio(), []);
   // Reopening the app puts the last chapter back in the rail, paused, so one press continues it.
-  const [current, setCurrent] = useState(readLastPlayed);
+  const [current, setCurrent] = useState(null);
   const [loaded, setLoaded] = useState(false); // the <audio> really holds `current`
   const [status, setStatus] = useState(IDLE_STATUS);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -67,7 +67,7 @@ export function PlayerProvider({ children }) {
 
   const story = useStory(current?.storyId);
   const chapter = story?.chapters.find((item) => item.id === current?.chapterId) ?? null;
-  const { refresh: refreshStories } = useStories();
+  const { items: stories, refresh: refreshStories } = useStories();
 
   const requestRef = useRef(null);
   const nextTimerRef = useRef(null);
@@ -106,7 +106,6 @@ export function PlayerProvider({ children }) {
         if (ok) {
           loadedChapterIdRef.current = target.id;
           setLoaded(true);
-          rememberLastPlayed(storyId, target.id, target.number);
           setStatus("");
         }
         return ok;
@@ -132,7 +131,6 @@ export function PlayerProvider({ children }) {
           signal.throwIfAborted();
           // Making the audio is not the same as asking to hear it: the chapter is armed and the
           // user presses play when they want it.
-          rememberLastPlayed(storyId, target.id, target.number);
           refreshStories(); // the list still says "No audio yet" for this chapter
           setStatus("Audio ready. Press play to start this chapter.");
           return !!url;
@@ -200,6 +198,16 @@ export function PlayerProvider({ children }) {
     latest.current.settings.setVoice(value);
     if (latest.current.current) setStatus("Voice changed. Tap a chapter to listen again.");
   }, []);
+
+  // The rail reopens where listening actually stopped: the position the server saved, so a restart, a
+  // different port or another machine all arm the same chapter. Once, and only while nothing is on
+  // air — a chapter the listener picked must never be overwritten by a slower read of the library.
+  const hydrated = useRef(false);
+  useEffect(() => {
+    if (hydrated.current || current || !stories.length) return;
+    hydrated.current = true;
+    setCurrent(lastListened(stories));
+  }, [current, stories]);
 
   // A chapter can be deleted, or its audio can fail on the server, while the player still holds
   // it. Drop it then — but a list refresh that momentarily reports no URL must not cut the sound.

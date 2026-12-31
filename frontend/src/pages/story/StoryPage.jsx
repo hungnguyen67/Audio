@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "../../app/router";
 import { Plus } from "../../shared/ui/icons";
-import { useStories, useStory, storiesApi } from "../../entities/story";
+import { useStories, useStory, resumeChapterOf, storiesApi } from "../../entities/story";
 import { ChapterEditorModal, useChapterEditor } from "../../features/chapter-editor";
 import { usePlayer } from "../../features/audio-player/model/usePlayer";
 import { slugOf } from "../../shared/lib/slug";
@@ -37,28 +37,6 @@ function stateLabel(chapter, progress) {
   return "No audio yet";
 }
 
-/** A chapter that was started and not finished: the one "where was I" has to answer with. */
-function isHalfway(chapter) {
-  if (chapter.listened) return false;
-  const progress = progressOf(chapter);
-  return progress > 0 && progress < LISTENED_PERCENT;
-}
-
-/**
- * The chapter the listener left off on, when it still exists. A deleted chapter hands the mark to
- * its successor (the episode that slid up into its place), and failing that to its predecessor —
- * so the bookmark always lands on a real row instead of on a hole in the list.
- */
-function resumeChapter(chapters, storyId, last) {
-  if (!chapters.length || last?.storyId !== storyId) return null;
-  const exact = chapters.find((chapter) => chapter.id === last.chapterId);
-  if (exact) return exact;
-  if (!Number.isInteger(last.number)) return null;
-  const after = chapters.find((chapter) => chapter.number > last.number);
-  if (after) return after;
-  return chapters.findLast((chapter) => chapter.number < last.number) ?? null;
-}
-
 const pageOfIndex = (index) => (index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1);
 
 export function StoryPage() {
@@ -71,16 +49,14 @@ export function StoryPage() {
   const [liveSeconds, setLiveSeconds] = useState(0);
 
   const chapters = story?.chapters ?? [];
-  // The chapter the bookmark points at: the page the list has to open on, so a story left at
-  // episode 7 on its second page does not greet the listener with page 1 again.
-  const resume = resumeChapter(chapters, storyId, current);
-  // A browser that never played this story has no bookmark, so the chapter the server still holds a
-  // position for is the only clue — and the same one the prefetch below sends as its anchor.
-  const anchor = resume ?? chapters.findLast(isHalfway) ?? null;
+  // The chapter listening stopped on, taken from the position the server saved: the page the list has
+  // to open on, so a story left at episode 7 on its second page does not greet the listener with
+  // page 1 again. It is the same chapter the rail arms and the prefetch below names.
+  const anchor = resumeChapterOf(chapters);
   const anchorPage = pageOfIndex(anchor ? chapters.findIndex((chapter) => chapter.id === anchor.id) : -1);
-  // The page is derived rather than stored, because every input arrives late: the bookmark after the
-  // player hydrates, the chapters after the detail fetch. A one-shot jump can fire on the first empty
-  // answer and then refuses to correct itself, which is page 1 for a story you left on page 2.
+  // The page is derived rather than stored, because every input arrives late: the anchor after the
+  // first read of the list, the chapters after the detail fetch. A one-shot jump can fire on the first
+  // empty answer and then refuses to correct itself, which is page 1 for a story you left on page 2.
   // Instead the anchor's page is the answer until the reader picks one by hand, pinned to this visit.
   const [picked, setPicked] = useState(null);
   const page = picked?.storyId === storyId ? picked.page : anchorPage;
@@ -89,12 +65,12 @@ export function StoryPage() {
   // building this story's audio ahead of the click — one chapter at a time, and nothing else in the
   // library. Sent once per story; the resume chapter is only a hint about where to start.
   const prefetched = useRef(null);
-  const resumeId = resume?.id ?? null;
+  const anchorId = anchor?.id ?? null;
   useEffect(() => {
     if (prefetched.current === storyId || !chapters.length) return;
     prefetched.current = storyId;
-    storiesApi.prefetch(storyId, resumeId).catch(() => {});
-  }, [chapters.length, resumeId, storyId]);
+    storiesApi.prefetch(storyId, anchorId).catch(() => {});
+  }, [anchorId, chapters.length, storyId]);
 
   // The chapter on air is the deepest layer, so the pager must name the page it sits on: play
   // episode 7 from the rail and the list turns to "Page 2 of 3" instead of leaving that row behind

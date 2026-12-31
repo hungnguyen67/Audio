@@ -225,13 +225,14 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
         Option<f64>,
         Option<f64>,
         Option<bool>,
+        Option<NaiveDateTime>,
         Option<String>,
     )> = sqlx::query_as(
         "SELECT s.id, s.title, s.description, CAST(s.created_at AS DATETIME) AS story_created, \
          c.id, c.chapter_number, c.title, CAST(c.created_at AS DATETIME) AS chapter_created, \
          ready.audio_id, CAST(ready.duration_seconds AS DOUBLE) AS duration_seconds, \
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
-         cp.listened, latest.status AS audio_state \
+         cp.listened, CAST(cp.updated_at AS DATETIME) AS progress_updated, latest.status AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
          CROSS JOIN (SELECT COALESCE(MAX(cfg_ps.voice), 'edge:vi-VN-HoaiMyNeural') AS voice, \
           COALESCE(MAX(cfg_ps.generate_rate), 1.00) AS rate \
@@ -277,7 +278,10 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
                 "durationSeconds": row.9,
                 "positionSeconds": row.10,
                 "listened": row.11.unwrap_or(false),
-                "audioState": row.12,
+                // When that position was last written: the list picks the chapter touched last, which
+                // is the only answer to "where was I" that survives a restart or another device.
+                "progressUpdatedAt": row.12.map(iso),
+                "audioState": row.13,
                 "createdAt": row.7.map(iso),
             });
             if let Some(chapters) = stories.last_mut().and_then(|story| story["chapters"].as_array_mut()) {

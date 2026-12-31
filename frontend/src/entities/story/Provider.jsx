@@ -23,6 +23,7 @@ const SCREEN_FIELDS = [
   "durationSeconds",
   "positionSeconds",
   "listened",
+  "progressUpdatedAt",
   "audioState",
 ];
 
