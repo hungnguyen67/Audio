@@ -12,7 +12,7 @@ One Rust binary owns the whole loop: the HTTP API, the TTS workers, the FFmpeg a
   <img alt="Speech" src="https://img.shields.io/badge/Speech-Edge%20TTS%20%2B%20Google%20fallback-2f81f7">
 </p>
 
-![Story page: chapter list on the left, player rail on the right](docs/story.png)
+![Story page: chapter list on the left, player rail on the right](docs/images/story.png)
 
 ## Quick start
 
@@ -45,7 +45,7 @@ Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one 
 
 | Library | New story |
 | --- | --- |
-| ![Library](docs/library.png) | ![Composer](docs/new-story.png) |
+| ![Library](docs/images/library.png) | ![Composer](docs/images/new-story.png) |
 
 ## Docs
 
