@@ -8,7 +8,7 @@ Environment variables with working defaults; anything not listed is a constant i
 | --- | --- | --- |
 | `HOST` / `PORT` | `127.0.0.1` / `50001` | Bind address of the API |
 | `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | MySQL location |
-| `DB_USER` / `DB_PASSWORD` | `root` / `123456` | MySQL credentials |
+| `DB_USER` / `DB_PASSWORD` | `root` / — | MySQL credentials; `DB_PASSWORD` is required and has no default, so the binary stops with instructions instead of falling back to somebody else's password |
 | `DB_NAME` | `audio_story` | Database name |
 | `TTS_CONCURRENCY` | `5` | Parallel chunks, clamped `1..=10`; also sizes the DB pool |
 | `AUDIO_PAUSE_SECONDS` | `0.75` | Longest pause kept between sentences, clamped `0.1..=1.5` |
@@ -20,4 +20,4 @@ Environment variables with working defaults; anything not listed is a constant i
 
 Logs go to `backend/logs/backend.log`, rotated at 5 MB × 3.
 
-`backend/.env` is read if present; only `.env.example` ships in the repository. The launcher exports `FFMPEG_PATH` itself, so a normal `.\start-local.ps1` needs no variables set by hand.
+`.env` in the repository root (or `backend/.env`, or plain environment variables) is read by the launcher, which imports it before starting anything; only `.env.example` ships in the repository, so a clone keeps its own credentials out of git. The launcher also exports `FFMPEG_PATH` and creates the database named by `DB_NAME` with `backend/migrations/001_init.sql`, so a normal `.\start-local.ps1` needs no variables set by hand.

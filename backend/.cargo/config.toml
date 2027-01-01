@@ -1,14 +1,12 @@
-# This machine has no Visual Studio / MSVC linker, so the backend is built for the
-# GNU (MinGW-w64) target with the portable toolchain in %USERPROFILE%\mingw\w64devkit.
+# The GNU (MinGW-w64) target keeps the build independent of Visual Studio: MSVC does
+# not have to be installed and the produced exe is self-contained (`+crt-static` means
+# no libgcc_s / libwinpthread DLLs next to it).
 #
-# `-L` points at the MinGW import libraries (libkernel32.a, ...) so rustc reuses them
-# instead of asking dlltool for a generated import library, and `+crt-static` makes the
-# produced exe self-contained (no libgcc_s / libwinpthread DLLs next to it).
+# Nothing here points at a specific machine. If a MinGW-w64 toolchain is unpacked
+# anywhere, start-local.ps1 exports MINGW_DIR and passes its `lib` folder through
+# RUSTFLAGS; without one, rustc links against whatever `gcc` it finds on PATH.
 [build]
 target = "x86_64-pc-windows-gnu"
 
 [target.x86_64-pc-windows-gnu]
-rustflags = [
-    "-C", "target-feature=+crt-static",
-    "-L", "C:/Users/Dell/mingw/w64devkit/lib",
-]
+rustflags = ["-C", "target-feature=+crt-static"]

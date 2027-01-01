@@ -97,7 +97,10 @@ impl Config {
             db_host: env::var("DB_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
             db_port: env::var("DB_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(3306),
             db_user: env::var("DB_USER").unwrap_or_else(|_| "root".into()),
-            db_password: env::var("DB_PASSWORD").unwrap_or_else(|_| "123456".into()),
+            // No default: a password baked into the source would be everybody's password.
+            // `main` refuses to start until the variable is set, so a clone is never
+            // silently talking to a database with the author's credentials.
+            db_password: env::var("DB_PASSWORD").unwrap_or_default(),
             db_name: env::var("DB_NAME").unwrap_or_else(|_| "audio_story".into()),
             frontend_root,
             log_path: root.join("backend").join("logs").join("backend.log"),

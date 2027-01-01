@@ -25,6 +25,12 @@ use crate::config::Config;
 async fn main() -> ExitCode {
     let config = Config::from_env();
     logging::init(&config.log_path);
+    if std::env::var_os("DB_PASSWORD").is_none() {
+        log_line!(
+            "DB_PASSWORD is not set. Copy .env.example to .env, put your MySQL password in it, then start again."
+        );
+        return ExitCode::FAILURE;
+    }
 
     let pool = match db::connect(&config).await {
         Ok(pool) => pool,

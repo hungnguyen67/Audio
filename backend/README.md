@@ -23,39 +23,44 @@ tables in sync.
 The binary is built for `x86_64-pc-windows-gnu` with a static CRT, so it needs no MSVC, no
 `libgcc_s.dll` and no `libwinpthread.dll`.
 
-Prerequisites on this machine (already installed):
+Prerequisites (any machine):
 
-1. **rustup** with the `stable-x86_64-pc-windows-gnu` toolchain (`%USERPROFILE%\.cargo`,
-   `%USERPROFILE%\.rustup`). `start-local.ps1` adds it to `PATH` for the build.
-2. **w64devkit** unpacked at `%USERPROFILE%\mingw\w64devkit` (`as.exe`, `gcc`, `ar`).
-   `rust-toolchain.toml` and `.cargo/config.toml` pin the toolchain, the target and the
-   `-L` flag that lets `rustc` reuse the MinGW import libraries instead of calling `dlltool`.
-3. **`libgcc_eh.a` placeholder** at
-   `%USERPROFILE%\mingw\w64devkit\lib\gcc\x86_64-w64-mingw32\16.2.0\libgcc_eh.a`
-   (empty archive, `ar rcs ...`): w64devkit ships `libgcc.a` only, and the GNU linker driver
-   asks for `libgcc_eh.a`. Re-create it if w64devkit is reinstalled.
+1. **rustup** with the `stable-x86_64-pc-windows-gnu` toolchain:
+   `rustup toolchain install stable-x86_64-pc-windows-gnu`. `rust-toolchain.toml` and
+   `.cargo/config.toml` pin the toolchain and the target; `start-local.ps1` puts cargo on `PATH`
+   for the build.
+2. **A MinGW-w64 linker.** `gcc` / `as` reachable on `PATH` is enough. If yours sits in a portable
+   tree, set `MINGW_DIR` to it: the launcher adds `<MINGW_DIR>\bin` to `PATH` and passes
+   `<MINGW_DIR>\lib` through `RUSTFLAGS`, so `rustc` reuses the import libraries instead of calling
+   `dlltool` for each one.
+3. **`libgcc_eh.a`** in that tree — w64devkit ships `libgcc.a` only, while the GNU linker driver
+   asks for `libgcc_eh.a`; create it once with `ar rcs libgcc_eh.a` in
+   `<MINGW_DIR>\lib\gcc\x86_64-w64-mingw32\<version>\`.
 
 `..\start-local.ps1` rebuilds the release binary whenever it is missing or older than
 `src\*.rs`, then starts backend and frontend. To build or test by hand:
 
 ```powershell
-$env:PATH = "$env:USERPROFILE\mingw\w64devkit\bin;$env:USERPROFILE\.rustup\toolchains\stable-x86_64-pc-windows-gnu\lib\rustlib\x86_64-pc-windows-gnu\bin\self-contained;" + $env:PATH
-& "$env:USERPROFILE\.cargo\bin\cargo.exe" build --release   # target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
-& "$env:USERPROFILE\.cargo\bin\cargo.exe" test              # 21 unit tests
+cargo build --release   # target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
+cargo test              # 21 unit tests
 ```
 
 ## Run
 
 ```powershell
-$env:DB_NAME = "audio_story"; $env:PORT = "50001"; .\target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
+$env:PORT = "50001"; .\target\x86_64-pc-windows-gnu\release\audio-story-backend.exe
 ```
+
+Credentials come from the environment (or from the `.env` the launcher imports, one level above
+this crate). `DB_PASSWORD` has no default: without it the binary exits with a one-line message
+instead of guessing a password.
 
 | Variable | Default |
 | --- | --- |
 | `HOST` | `127.0.0.1` |
 | `PORT` | `50001` |
 | `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` |
-| `DB_USER` / `DB_PASSWORD` | `root` / `123456` |
+| `DB_USER` / `DB_PASSWORD` | `root` / **required** |
 | `DB_NAME` | `audio_story` |
 | `TTS_CONCURRENCY` | `5` (clamped to `1..=10`, also sizes the MySQL pool) |
 | `TTS_FALLBACK` / `TTS_FALLBACK_LANG` / `TTS_FALLBACK_MAX_CHARS` | `google` / voice language / `190` |

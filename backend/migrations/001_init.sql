@@ -1,8 +1,6 @@
-CREATE DATABASE IF NOT EXISTS audio_story
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE audio_story;
+-- Applied to the database named by DB_NAME (start-local.ps1 creates it first):
+--   mysql --defaults-extra-file=... audio_story < backend/migrations/001_init.sql
+-- The name is not repeated here, so a clone can run its own database.
 
 CREATE TABLE IF NOT EXISTS stories (
   id CHAR(32) NOT NULL PRIMARY KEY,

@@ -16,30 +16,36 @@ One Rust binary owns the whole loop: the HTTP API, the TTS workers, the FFmpeg a
 
 ## Quick start
 
+Nothing here is tied to one machine: the database password, the toolchain, FFmpeg and the MySQL
+client are discovered at run time, and the backend refuses to start until `DB_PASSWORD` is set — no
+credential is baked into the code.
+
 | Need | Notes |
 | --- | --- |
 | Windows 10/11 + PowerShell 7 | `start-local.ps1` is the supported launcher |
-| Rust, `stable-x86_64-pc-windows-gnu` | See [`backend/README.md`](backend/README.md) for the GNU target setup |
-| w64devkit | Unpacked at `%USERPROFILE%\mingw\w64devkit`; provides `as.exe` at link time |
+| Rust (`stable-x86_64-pc-windows-gnu`) | `rustup toolchain install stable-x86_64-pc-windows-gnu`; see [`backend/README.md`](backend/README.md) |
+| MinGW-w64 linker | Only when `gcc` is not already on `PATH`: unzip w64devkit, then point `MINGW_DIR` at it |
 | Node.js 20.19+ (or 22.12+) | Required by Vite 7 |
 | MySQL 8.0+ | Local instance, `utf8mb4`; audio is stored in it |
-| FFmpeg | No PATH work needed: `start-local.ps1` finds it and exports `FFMPEG_PATH` |
+| FFmpeg | `start-local.ps1` finds it and exports `FFMPEG_PATH` |
 
 ```powershell
-mysql -uroot -p < backend\migrations\001_init.sql
-
-cd frontend; npm install; npm run build; cd ..
-
-.\start-local.ps1          # rebuild the backend if sources changed, then run it
+Copy-Item .env.example .env      # then fill in DB_PASSWORD
+.\start-local.ps1
 ```
 
-Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one port is enough; `npm run dev` in `frontend/` adds a hot-reloading server on 50000 that proxies `/api` to 50001.
+The launcher reads `.env`, creates the database and its tables, runs `npm ci` and `npm run build`
+when they are still missing, rebuilds the backend when its sources are newer, then starts both
+servers.
+
+Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one port is enough; the launcher also runs `npm run dev` on 50000 for a hot-reloading copy that proxies `/api` to 50001.
 
 | Flag | Does |
 | --- | --- |
-| `-CheckOnly` | Report whether the release binary is stale, start nothing |
+| `-CheckOnly` | Report what is missing or stale, start nothing |
 | `-RestartBackend` | Stop the running backend, then start a fresh one |
 | `-NoConsole` | Hide the console windows (background use) |
+| `-BackendPort` / `-FrontendPort` | Move the API (default 50001) or the dev server (default 50000) |
 
 ## Screens
 
