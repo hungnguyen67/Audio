@@ -43,6 +43,8 @@ pub struct Job {
     pub total_chunks: usize,
     pub active_chunks: Vec<ActiveChunk>,
     pub voice: String,
+    /// The reading the job builds; the player divides its speed by it.
+    pub rate: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub final_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,13 +54,14 @@ pub struct Job {
 }
 
 impl Job {
-    fn new(voice: String) -> Self {
+    fn new(voice: String, rate: f64) -> Self {
         Job {
             status: "processing".into(),
             completed_count: 0,
             total_chunks: 0,
             active_chunks: Vec::new(),
             voice,
+            rate,
             final_url: None,
             message: None,
             finished_at: None,
@@ -131,6 +134,7 @@ pub async fn start(
             return Ok(Json(json!({
                 "status": "ready",
                 "url": audio_url(&audio_id),
+                "rate": rate,
             }))
             .into_response());
         }
@@ -140,14 +144,18 @@ pub async fn start(
     let existing_job = state.job_keys.lock().ok().and_then(|keys| keys.get(&job_key).cloned());
     if let Some(job_id) = existing_job {
         transaction.commit().await?;
-        return Ok((StatusCode::ACCEPTED, Json(json!({ "status": "processing", "jobId": job_id }))).into_response());
+        return Ok((
+            StatusCode::ACCEPTED,
+            Json(json!({ "status": "processing", "jobId": job_id, "rate": rate })),
+        )
+            .into_response());
     }
     if let Some((cache_id, _, status, _, generation_active)) = cache.clone() {
         if status == "generating" && generation_active != 0 {
             transaction.commit().await?;
             return Ok((
                 StatusCode::ACCEPTED,
-                Json(json!({ "status": "processing", "jobId": cache_id })),
+                Json(json!({ "status": "processing", "jobId": cache_id, "rate": rate })),
             )
                 .into_response());
         }
@@ -197,7 +205,7 @@ pub async fn start(
             keys.insert(job_key.clone(), job_id.clone());
         }
         if let Ok(mut registry) = state.jobs.lock() {
-            registry.insert(job_id.clone(), Job::new(voice.clone()));
+            registry.insert(job_id.clone(), Job::new(voice.clone(), rate));
         }
     }
     tokio::spawn(run(
@@ -212,7 +220,11 @@ pub async fn start(
         content,
         rate,
     ));
-    Ok((StatusCode::ACCEPTED, Json(json!({ "status": "processing", "jobId": job_id }))).into_response())
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({ "status": "processing", "jobId": job_id, "rate": rate })),
+    )
+        .into_response())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -718,13 +730,13 @@ async fn assemble(
 pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Value>, ApiError> {
     // The count was written when the run started; reading it keeps a poll to one short row instead of
     // pulling the chapter text and splitting it again on every tick.
-    let cache: Option<(String, Option<String>, String, Option<i64>)> = sqlx::query_as(
-        "SELECT status, audio_id, voice, CAST(total_chunks AS SIGNED) FROM chapter_audios WHERE id = ?",
+    let cache: Option<(String, Option<String>, String, Option<i64>, f64)> = sqlx::query_as(
+        "SELECT status, audio_id, voice, CAST(total_chunks AS SIGNED), CAST(rate AS DOUBLE) FROM chapter_audios WHERE id = ?",
     )
     .bind(cache_id)
     .fetch_optional(&state.pool)
     .await?;
-    let Some((status, audio_id, voice, stored_total)) = cache else { return Ok(None) };
+    let Some((status, audio_id, voice, stored_total, rate)) = cache else { return Ok(None) };
     let mapped = match status.as_str() {
         "generating" => "processing",
         "ready" => "completed",
@@ -751,6 +763,7 @@ pub async fn persisted_job(state: &AppState, cache_id: &str) -> Result<Option<Va
         "totalChunks": total,
         "activeChunks": [],
         "voice": voice,
+        "rate": rate,
     });
     if mapped == "completed" {
         if let Some(audio_id) = audio_id {
@@ -867,15 +880,9 @@ async fn next_unbuilt_chapter(
     anchor_chapter_id: &str,
     window: usize,
 ) -> Result<Option<(String, i64, String, f64)>, ApiError> {
-    // The listening speed is a stretch applied in the browser; baking it into the files would both
-    // double the tempo on playback and leave the cache holding readings nothing ever asks for.
-    let rate = sqlx::query_scalar::<_, f64>(
-        "SELECT CAST(generate_rate AS DOUBLE) FROM playback_settings WHERE id = 1",
-    )
-    .fetch_optional(&state.pool)
-    .await?
-    .unwrap_or(1.0);
-    let rate = crate::api::snap_generate_rate(rate);
+    // The same reading the player will ask for: rendering ahead at the saved preference while the
+    // player plays at the speed-matched one would build files nothing ever opens.
+    let rate = crate::api::read_playback_settings(&state.pool).await.map(|settings| settings.render_rate())?;
     // `window` of 0 means the story to its end, so the distance clause is left out entirely.
     // Otherwise the queue leans forward: many chapters ahead, a couple behind for a step back.
     let reach = if window == 0 {

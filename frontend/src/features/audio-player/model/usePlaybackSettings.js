@@ -4,7 +4,7 @@ import { progressApi } from "../../../entities/playback";
 import { DEFAULT_VOICE, SETTINGS_PUSH_MS, settingsSignature } from "../config";
 
 /** Voice, speeds, volume and mute are synchronized with the shared audio element. */
-export function usePlaybackSettings(audio) {
+export function usePlaybackSettings(audio, renderRate = 1) {
   const [voice, setVoice] = usePersistentState(STORAGE_KEYS.voice, DEFAULT_VOICE);
   const [speed, setSpeed] = usePersistentState(STORAGE_KEYS.playbackRate, 1);
   const [generateRate, setGenerateRate] = usePersistentState(STORAGE_KEYS.generateRate, 1);
@@ -18,10 +18,15 @@ export function usePlaybackSettings(audio) {
   }, [setVoice, voice]);
 
   useEffect(() => {
+    // The file is already read `renderRate` times faster than normal, so the element carries only the
+    // remainder. That keeps `speed` the speed the listener actually hears, and stops a slow reading
+    // from being stretched a second time — the smearing that made fast playback sound rough.
     // defaultPlaybackRate: swapping `src` resets playbackRate to this value.
-    audio.defaultPlaybackRate = speed;
-    audio.playbackRate = speed;
-  }, [audio, speed]);
+    const stretch = speed / renderRate;
+    audio.defaultPlaybackRate = stretch;
+    audio.playbackRate = stretch;
+    audio.preservesPitch = true;
+  }, [audio, speed, renderRate]);
 
   useEffect(() => {
     audio.volume = volume;

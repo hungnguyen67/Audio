@@ -153,6 +153,64 @@ pub fn snap_generate_rate(value: f64) -> f64 {
         .unwrap_or(1.0)
 }
 
+/// How far the browser may stretch a finished file before its time-stretch starts to smear.
+pub const MAX_STRETCH: f64 = 1.15;
+
+/// The speed a chapter is really read at for a listener who plays at `playback_rate`.
+///
+/// The speed slider is a stretch of a finished file, and stretching a 0.9 reading by 1.5 puts half
+/// again as much on top of a reading that was already slow: the voice goes woolly and the pauses
+/// start to swallow consonants. So the file is rendered as close to the listening speed as the four
+/// readings allow, and the browser is left carrying only the remainder (`playback_rate / this`).
+/// A reading the listener picked that is faster than that is kept, because listening slower than the
+/// file is a stretch the ear forgives.
+pub fn render_rate(generate_rate: f64, playback_rate: f64) -> f64 {
+    let wanted = playback_rate.clamp(0.75, 3.0) / MAX_STRETCH;
+    let fastest = GENERATE_RATES.iter().copied().fold(f64::MIN, f64::max);
+    let enough = GENERATE_RATES
+        .iter()
+        .copied()
+        .filter(|rate| *rate >= wanted - 1e-9)
+        .min_by(f64::total_cmp)
+        .unwrap_or(fastest);
+    enough.max(snap_generate_rate(generate_rate))
+}
+
+/// The shared settings row, read as one struct because four routes need it.
+pub struct PlaybackSettings {
+    pub voice: String,
+    pub playback_rate: f64,
+    pub generate_rate: f64,
+}
+
+impl PlaybackSettings {
+    /// The reading this listener's current speed should be served from.
+    pub fn render_rate(&self) -> f64 {
+        render_rate(self.generate_rate, self.playback_rate)
+    }
+}
+
+pub async fn read_playback_settings(pool: &MySqlPool) -> Result<PlaybackSettings, ApiError> {
+    let row: Option<(String, f64, f64)> = sqlx::query_as(
+        "SELECT voice, CAST(playback_rate AS DOUBLE), CAST(generate_rate AS DOUBLE) \
+         FROM playback_settings WHERE id = 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(match row {
+        Some((voice, playback_rate, generate_rate)) => PlaybackSettings {
+            voice: normalize_voice(Some(&voice)).unwrap_or_else(|| EDGE_VOICE.to_string()),
+            playback_rate,
+            generate_rate: snap_generate_rate(generate_rate),
+        },
+        None => PlaybackSettings {
+            voice: EDGE_VOICE.to_string(),
+            playback_rate: 1.0,
+            generate_rate: 1.0,
+        },
+    })
+}
+
 fn iso(timestamp: NaiveDateTime) -> String {
     timestamp.format("%Y-%m-%dT%H:%M:%S").to_string()
 }
@@ -212,7 +270,10 @@ fn missing_parent_row(error: &sqlx::Error) -> bool {
 
 async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, ApiError> {
     // Every chapter carries its length and how far it was listened to, so the list can show progress
-    // without asking each client to download the audio headers first.
+    // without asking each client to download the audio headers first. The reading in force is the one
+    // the player will ask for at this listener's speed, so the list and the player cannot disagree
+    // about which chapter has audio.
+    let settings = read_playback_settings(&state.pool).await?;
     let rows: Vec<(
         String,
         String,
@@ -235,9 +296,7 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
          CAST(cp.position_seconds AS DOUBLE) AS position_seconds, \
          cp.listened, CAST(cp.updated_at AS DATETIME) AS progress_updated, latest.status AS audio_state \
          FROM stories s LEFT JOIN chapters c ON c.story_id = s.id \
-         CROSS JOIN (SELECT COALESCE(MAX(cfg_ps.voice), 'edge:vi-VN-HoaiMyNeural') AS voice, \
-          COALESCE(MAX(cfg_ps.generate_rate), 1.00) AS rate \
-          FROM playback_settings cfg_ps WHERE cfg_ps.id = 1) cfg \
+         CROSS JOIN (SELECT ? AS voice, ? AS rate) cfg \
          LEFT JOIN LATERAL (SELECT state_ca.status FROM chapter_audios state_ca \
           WHERE state_ca.chapter_id = c.id AND state_ca.content_hash = c.content_digest \
           AND state_ca.voice = cfg.voice AND state_ca.rate = cfg.rate \
@@ -251,6 +310,8 @@ async fn list_stories(State(state): State<Arc<AppState>>) -> Result<Response, Ap
          LEFT JOIN chapter_progress cp ON cp.chapter_id = c.id \
          ORDER BY s.created_at DESC, s.id, c.chapter_number",
     )
+    .bind(&settings.voice)
+    .bind(settings.render_rate())
     .fetch_all(&state.pool)
     .await?;
 
@@ -566,6 +627,9 @@ async fn get_playback_state(State(state): State<Arc<AppState>>, Path(chapter_id)
         "voice": voice,
         "playbackRate": playback_rate,
         "generateRate": generate_rate,
+        // The reading this speed should be served from: the player asks for it and divides the
+        // listening speed by it, so the file is stretched by as little as the cache allows.
+        "renderRate": render_rate(generate_rate, playback_rate),
         "volume": volume,
         "positionSeconds": position_seconds,
     }))
@@ -685,7 +749,11 @@ async fn start_audio_job(
     Path(chapter_id): Path<String>,
     axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<Response, ApiError> {
-    let rate = normalize_rate(query.get("rate").map(String::as_str))?;
+    let requested = normalize_rate(query.get("rate").map(String::as_str))?;
+    // The server decides the reading, not the caller: a client that asks for 1.0 while this listener
+    // plays at 2x would otherwise book a second copy of the chapter that nothing else reads.
+    let saved = read_playback_settings(&state.pool).await?;
+    let rate = render_rate(requested.max(saved.generate_rate), saved.playback_rate);
     // A click on "play" also says where the listener is: the rest of that story can be built while
     // this chapter is being spoken, so the next click does not wait for a spinner.
     if state.cfg.auto_audio == AutoAudio::Prefetch {

@@ -63,7 +63,10 @@ export function PlayerProvider({ children }) {
   // The rail can be put away, and that choice outlives a reload: a rejected player must not come
   // back on its own. Only an explicit play or the topbar's player button brings it back.
   const [railOpen, setRailOpen] = usePersistentState(STORAGE_KEYS.railOpen, true);
-  const settings = usePlaybackSettings(audio);
+  // The speed the loaded file is read at. The element divides the listening speed by it, so a
+  // chapter is stretched by the browser only for what the four available readings cannot cover.
+  const [renderRate, setRenderRate] = useState(1);
+  const settings = usePlaybackSettings(audio, renderRate);
 
   const story = useStory(current?.storyId);
   const chapter = story?.chapters.find((item) => item.id === current?.chapterId) ?? null;
@@ -115,7 +118,11 @@ export function PlayerProvider({ children }) {
         const saved = await progressApi.getPlaybackState(target.id);
         signal.throwIfAborted();
         latest.current.settings.apply(saved);
-        const source = await resolveAudioUrl(target.id, saved.voice, latest.current.settings.generateRate, {
+        // The server picks the reading that matches this listening speed; asking for anything else
+        // would book a second copy of the chapter and stretch it anyway.
+        const rate = Number(saved.renderRate) > 0 ? Number(saved.renderRate) : latest.current.settings.generateRate;
+        setRenderRate(rate);
+        const source = await resolveAudioUrl(target.id, saved.voice, rate, {
           signal,
         });
         if (source.jobId) {
@@ -125,8 +132,7 @@ export function PlayerProvider({ children }) {
             onProgress: (progress) => {
               setStatus(`Chapter ${target.number} · ${progress}`);
             },
-            onJobNotFound: () =>
-              audioApi.createJob(target.id, saved.voice, latest.current.settings.generateRate),
+            onJobNotFound: () => audioApi.createJob(target.id, saved.voice, rate),
           });
           signal.throwIfAborted();
           // Making the audio is not the same as asking to hear it: the chapter is armed and the
