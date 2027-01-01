@@ -13,6 +13,6 @@ The landing page is [`../README.md`](../README.md) — start there for requireme
 | [design-notes.md](design-notes.md) | Visual rules the interface obeys, and what it refuses to ship |
 | [troubleshooting.md](troubleshooting.md) | The failures that actually happen, with the fix |
 
-Screenshots referenced from the README live in [`images/`](images/): `library.png`, `story.png`, `new-story.png` (1440 × 900, 1×).
+Screenshots referenced from the README live in [`images/`](images/): `library.png`, `story.png`, `new-story.png` (1440 px wide, 1×, cropped to the content — `story.png` is 1440 × 760, the other two 1440 × 820).
 
 TTS internals — token algorithm, refused voices, pause measurements — are in [`../backend/README.md`](../backend/README.md).
