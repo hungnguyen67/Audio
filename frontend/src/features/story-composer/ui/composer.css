@@ -73,57 +73,36 @@
     padding: var(--g-lg) var(--g-xl) var(--g-md);
   }
 
-  .ctabs {
-    align-self: flex-start;
-  }
-
+  /* One source surface for the whole panel: the drop target owns the height that the
+     tab strip and the compact file button used to leave empty. */
   .cpanel {
     display: flex;
     min-height: 0;
     flex: 1;
-    flex-direction: column;
-    gap: var(--g-sm);
-    padding-top: var(--g-md);
   }
 
-  .ctext {
-    width: 100%;
-    min-height: 0;
-    flex: 1;
-    padding: 0;
-    color: var(--on-surface);
-    background: none;
-    border: 0;
-    outline: 0;
-    font-family: var(--font-body);
-    font-size: 15px;
-    line-height: 26px;
-    resize: none;
-  }
-
-  .ctext::placeholder {
-    color: #3b3e48;
-  }
-
-  .cdrop {
+  .csource {
     display: flex;
     width: 100%;
-    flex: 0 0 auto;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: var(--g-md);
-    padding: var(--g-lg);
+    padding: var(--g-xl);
     color: var(--on-variant);
     background: transparent;
-    border: 1px dashed #343843;
+    border: 1px dashed var(--line-strong);
     border-radius: var(--r);
-    text-align: left;
+    text-align: center;
     transition:
       border-color var(--dur-state) var(--ease-state),
       background var(--dur-state) var(--ease-state),
       color var(--dur-state) var(--ease-state);
   }
 
-  .cdrop:hover {
+  .csource:hover {
     color: var(--on-surface);
     background: rgb(255 180 171 / 0.04);
     border-color: rgb(255 180 171 / 0.5);
@@ -131,43 +110,41 @@
 
   .cdrop-mark {
     display: grid;
-    width: 40px;
-    height: 40px;
-    flex: 0 0 40px;
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
     place-items: center;
     color: var(--primary);
     background: rgb(255 180 171 / 0.14);
     border-radius: var(--r);
   }
 
-  .cdrop b {
+  .csource b {
     display: block;
     color: var(--on-surface);
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
-    line-height: 20px;
+    line-height: 22px;
   }
 
-  .cdrop small {
+  .csource small {
     display: block;
+    margin-top: var(--g-xs);
     color: var(--outline);
     font-family: var(--font-body);
-    font-size: 12px;
-    line-height: 18px;
+    font-size: 12.5px;
+    line-height: 19px;
   }
 
-  /* What the source resolved to, under the control that fetched it */
-  .cnote {
-    color: var(--outline);
-    font-family: var(--font-body);
-    font-size: 12px;
-    line-height: 18px;
-  }
-
-  .cnote b {
-    color: var(--on-variant);
+  .csource-swap {
+    display: inline-block;
+    margin-top: var(--g-md);
+    padding-bottom: 2px;
+    color: var(--primary);
+    font-size: 12.5px;
     font-weight: 500;
+    border-bottom: 1px solid rgb(255 180 171 / 0.4);
   }
 
   .cside {

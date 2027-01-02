@@ -8,11 +8,6 @@ import {
 } from "../../../shared/lib/textChapters";
 import { toast } from "../../../shared/ui";
 
-const TABS = [
-  { id: "file", label: "Upload file" },
-  { id: "paste", label: "Paste text" },
-];
-
 const count = (text) => text.trim().length;
 const minutesOf = (characters) =>
   Math.max(1, Math.round(characters / ESTIMATED_CHARACTERS_PER_MINUTE));
@@ -55,16 +50,14 @@ export function useComposer({ onClose }) {
   const titleRef = useRef(null);
   const fileRef = useRef(null);
 
-  const [tab, setTab] = useState("file");
   const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [imported, setImported] = useState(null); // { text, note }
+  const [imported, setImported] = useState(null); // { name, note, text }
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [reading, setReading] = useState(false);
 
-  const source = tab === "paste" ? text : imported?.text ?? "";
+  const source = imported?.text ?? "";
   const characters = count(source);
 
   const episodes = useMemo(() => {
@@ -92,13 +85,13 @@ export function useComposer({ onClose }) {
     [episodes],
   );
 
-  const adopt = (nextText, note) => {
+  const adopt = (nextText, note, name) => {
     if (!nextText.trim()) {
       setImported(null);
       toast.error("Nothing to read", "The source had no usable text.");
       return;
     }
-    setImported({ text: nextText, note });
+    setImported({ name, note, text: nextText });
   };
 
   const pickFile = async (file) => {
@@ -108,14 +101,13 @@ export function useComposer({ onClose }) {
       if (/\.epub$/i.test(file.name)) {
         const result = await chaptersApi.importEpub(file);
         const chapters = result.chapters ?? [];
-        adopt(
-          chapters.map((chapter) => chapter.content).filter(Boolean).join("\n\n"),
-          `${file.name} · ${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} read`,
-        );
+        const book = chapters.map((chapter) => chapter.content).filter(Boolean).join("\n\n");
+        const label = `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`;
+        adopt(book, `${label} · ${count(book).toLocaleString("en-US")} characters`, file.name);
         if (!title.trim() && result.storyTitle) setTitle(result.storyTitle.trim());
       } else {
         const raw = await file.text();
-        adopt(raw, `${file.name} · ${count(raw).toLocaleString("en-US")} characters read`);
+        adopt(raw, `${count(raw).toLocaleString("en-US")} characters`, file.name);
         if (!title.trim() && /\.txt$/i.test(file.name)) {
           setTitle(file.name.replace(/\.txt$/i, "").replace(/[_-]+/g, " ").trim());
         }
@@ -136,7 +128,7 @@ export function useComposer({ onClose }) {
       return;
     }
     if (!episodes.length || busy) {
-      toast.error("Nothing to read yet", "Paste a text or pick a file first.");
+      toast.error("Nothing to read yet", "Pick a text or an e-book file first.");
       return;
     }
 
@@ -178,14 +170,9 @@ export function useComposer({ onClose }) {
   };
 
   return {
-    tabs: TABS,
-    tab,
-    setTab,
     title,
     setTitle,
     titleRef,
-    text,
-    setText,
     imported,
     pickFile,
     fileRef,

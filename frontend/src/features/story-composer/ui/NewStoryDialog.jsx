@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FileUp, X } from "../../../shared/ui/icons";
 import { GENERATE_RATES, VOICE_OPTIONS, usePlayer } from "../../audio-player";
-import { Segmented, Select } from "../../../shared/ui";
+import { Select } from "../../../shared/ui";
 import { useComposer } from "../model/useComposer";
 import "./composer.css";
 
@@ -17,9 +17,8 @@ export function NewStoryDialog({ onClose }) {
   const { settings, changeVoice } = usePlayer();
   const composer = useComposer({ onClose });
   const {
-    tabs, tab, setTab, title, setTitle, titleRef, text, setText, imported,
-    pickFile, fileRef, rows, characters, minutes,
-    busy, progress, reading, create,
+    title, setTitle, titleRef, imported, pickFile, fileRef,
+    rows, characters, minutes, busy, progress, reading, create,
   } = composer;
 
   useEffect(() => {
@@ -66,54 +65,36 @@ export function NewStoryDialog({ onClose }) {
 
         <div className="composer-body">
           <div className="cwrite">
-            <Segmented
-              className="ctabs"
-              label="Where the text comes from"
-              value={tab}
-              options={tabs}
-              onChange={setTab}
-            />
-
-            {tab === "paste" && (
-              <div className="cpanel" role="tabpanel">
-                <textarea
-                  className="ctext"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder="Paste the story here. Chapters split on blank lines — or let us find the breaks."
-                  aria-label="Story text"
-                />
-              </div>
-            )}
-
-            {tab === "file" && (
-              <div className="cpanel" role="tabpanel">
-                <button type="button" className="cdrop" onClick={() => fileRef.current?.click()}>
-                  <span className="cdrop-mark">
-                    <FileUp size={18} strokeWidth={1.7} aria-hidden="true" />
-                  </span>
+            <div className="cpanel">
+              <button type="button" className="csource" onClick={() => fileRef.current?.click()}>
+                <span className="cdrop-mark">
+                  <FileUp size={22} strokeWidth={1.6} aria-hidden="true" />
+                </span>
+                {imported ? (
                   <span>
-                    <b>{reading ? "Reading the file…" : "Choose a text file"}</b>
-                    <small>.txt or .epub · up to 50 MB · nothing leaves this device</small>
+                    <b>{imported.name}</b>
+                    <small>{imported.note}</small>
+                    <span className="csource-swap">Choose another file</span>
                   </span>
-                </button>
-                {imported?.note && (
-                  <p className="cnote">
-                    <b>Read</b> · {imported.note}
-                  </p>
+                ) : (
+                  <span>
+                    <b>{reading ? "Reading the file…" : "Drop a .txt or .epub here"}</b>
+                    <small>Up to 50 MB · parsed on this machine · nothing leaves the device</small>
+                    <span className="csource-swap">Or browse for a file</span>
+                  </span>
                 )}
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".txt,.epub,text/plain,application/epub+zip"
-                  className="visually-hidden"
-                  onChange={(event) => {
-                    pickFile(event.target.files?.[0]);
-                    event.target.value = "";
-                  }}
-                />
-              </div>
-            )}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,.epub,text/plain,application/epub+zip"
+                className="visually-hidden"
+                onChange={(event) => {
+                  pickFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </div>
           </div>
 
           <aside className="cside">
@@ -158,7 +139,7 @@ export function NewStoryDialog({ onClose }) {
                   </>
                 ) : (
                   <p className="cplan-empty">
-                    Nothing to read yet. Paste a text and the chapters appear here.
+                    Nothing to read yet. Add a file and every chapter appears here with its length.
                   </p>
                 )}
               </div>
