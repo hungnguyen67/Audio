@@ -217,6 +217,19 @@ function Test-DatabasePassword {
     }
 }
 
+function Assert-DatabaseServer([string]$HostName, [string]$Port) {
+    $client = [System.Net.Sockets.TcpClient]::new()
+    $reachable = $false
+    try {
+        try { $reachable = $client.ConnectAsync($HostName, [int]$Port).Wait(2000) } catch { $reachable = $false }
+    } finally {
+        $client.Dispose()
+    }
+    if (-not $reachable) {
+        throw "MySQL is not listening on ${HostName}:${port}. Start the MySQL service first (elevated PowerShell: 'net start MySQL94', or services.msc), then run this script again."
+    }
+}
+
 function Initialize-Database {
     Test-DatabasePassword
     $mysql = Resolve-Mysql
@@ -229,6 +242,7 @@ function Initialize-Database {
     $user = if ($env:DB_USER) { $env:DB_USER } else { 'root' }
     $database = if ($env:DB_NAME) { $env:DB_NAME } else { 'audio_story' }
     $connection = @("--host=$hostName", "--port=$port", "--user=$user", '--protocol=TCP')
+    Assert-DatabaseServer -HostName $hostName -Port $port
     $previousPassword = $env:MYSQL_PWD
     $env:MYSQL_PWD = $env:DB_PASSWORD
     try {
