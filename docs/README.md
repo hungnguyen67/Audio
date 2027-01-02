@@ -13,6 +13,6 @@ The landing page is [`../README.md`](../README.md) — start there for requireme
 | [design-notes.md](design-notes.md) | Visual rules the interface obeys, and what it refuses to ship |
 | [troubleshooting.md](troubleshooting.md) | The failures that actually happen, with the fix |
 
-The README carries one image, [`images/overview.png`](images/overview.png) — 1600 × 600, 31 KB, shown at full column width (≈ 860 × 322) with no `width` attribute, so it sits flush with the text instead of leaving side margins: a typographic banner ("Text in. Audiobook out.") whose lines run to about 90 % of the canvas, with a 1 px `#26282f` edge so the near-black field still reads as an image on GitHub's dark background. No screenshot, no sample data, so it cannot go stale when the interface changes.
+The README carries one image, [`images/overview.png`](images/overview.png) — 1600 × 600, 28 KB, shown at full column width (≈ 880 × 330) with no `width` attribute: a typographic banner, mark centred above "Text in. / Audiobook out." set at 148 px with the word *out.* in the accent, and a single dim mono line of specs along the bottom. No screenshot, no sample data, so it cannot go stale when the interface changes.
 
 TTS internals — token algorithm, refused voices, pause measurements — are in [`../backend/README.md`](../backend/README.md).
