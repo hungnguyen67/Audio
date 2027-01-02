@@ -12,8 +12,6 @@ One Rust binary owns the whole loop: the HTTP API, the TTS workers, the FFmpeg a
   <img alt="Speech" src="https://img.shields.io/badge/Speech-Edge%20TTS%20%2B%20Google%20fallback-2f81f7">
 </p>
 
-![Audio Story Studio: the story page with its chapter list, the playing row and the player rail](docs/images/overview.png)
-
 ## Quick start
 
 Nothing here is tied to one machine: the database password, the toolchain, FFmpeg and the MySQL

@@ -13,6 +13,6 @@ The landing page is [`../README.md`](../README.md) — start there for requireme
 | [design-notes.md](design-notes.md) | Visual rules the interface obeys, and what it refuses to ship |
 | [troubleshooting.md](troubleshooting.md) | The failures that actually happen, with the fix |
 
-The README carries one image, [`images/overview.png`](images/overview.png) — 1600 × 900, 1×: the live story page (chapter list, playing row, player rail) set into a typographic cover. There are no separate per-screen shots to keep in sync.
+The README ships without screenshots: the interface changes faster than a PNG survives, so every page is described in text under [`features.md`](features.md) instead.
 
 TTS internals — token algorithm, refused voices, pause measurements — are in [`../backend/README.md`](../backend/README.md).
