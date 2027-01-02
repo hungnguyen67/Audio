@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview.png" width="720" alt="Audio Story — text in, audiobook out">
+  <img src="docs/images/overview.png" alt="Audio Story — text in, audiobook out">
 </p>
 
 ## What it does
