@@ -12,7 +12,7 @@ One Rust binary owns the whole loop: the HTTP API, the TTS workers, the FFmpeg a
   <img alt="Speech" src="https://img.shields.io/badge/Speech-Edge%20TTS%20%2B%20Google%20fallback-2f81f7">
 </p>
 
-![Story page: chapter list on the left, player rail on the right](docs/images/story.png)
+![Audio Story Studio: the story page with its chapter list, the playing row and the player rail](docs/images/overview.png)
 
 ## Quick start
 
@@ -46,12 +46,6 @@ Open <http://127.0.0.1:50001>. The binary serves `frontend/dist` itself, so one 
 | `-RestartBackend` | Stop the running backend, then start a fresh one |
 | `-NoConsole` | Hide the console windows (background use) |
 | `-BackendPort` / `-FrontendPort` | Move the API (default 50001) or the dev server (default 50000) |
-
-## Screens
-
-| Library | New story |
-| --- | --- |
-| ![Library](docs/images/library.png) | ![Composer](docs/images/new-story.png) |
 
 ## Docs
 
